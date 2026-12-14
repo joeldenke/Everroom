@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Take a change in Everroom from branch to merged - check, docs, PR, merge to main, preview for the owner, tick the roadmap. Use when a roadmap item or fix is done, or the owner says "skeppa", "merga" or "lägg ut".
+description: Take a change in Everroom from branch to merged - check, docs, PR, merge to main, deploy to Cloudflare, tick the roadmap. Use when a roadmap item or fix is done, or the owner says "skeppa", "merga" or "lägg ut".
 ---
 
 Run these in order. Stop and tell the owner if a step fails; never skip one to get through.

@@ -1,8 +1,9 @@
 # Everroom – instructions for Claude
 
 Everroom is a community where people meet: they visit cafés and hubs, hang out with others in rooms and play board
-games and other things that bring people together (formerly Orkide, ADR 0001). First comes the website, on Cloudflare Workers. The owner develops only from a phone, so everything must build, run and be
-checked in a cloud session, and localhost never reaches the phone.
+games and other things that bring people together (formerly Orkide, ADR 0001). First comes the website, on Cloudflare
+Workers. The owner develops only from a phone, so everything must build, run and be checked in a cloud session, and
+localhost never reaches the phone.
 
 **Language:** talk to the owner in Swedish. Instruction files (`CLAUDE.md`, `.claude/**`), code, comments, commits,
 branches and PRs are in English. User-facing text lives in text files, never hardcoded, in English and Swedish.
