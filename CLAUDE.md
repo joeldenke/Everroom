@@ -14,8 +14,8 @@ and only there (read only the item it points to). What each feature does: `docs/
 `GLOSSARY.md`; use its words in code, comments and texts. Decisions and why: `docs/adr/`. Name and domain:
 `docs/domain.md`.
 Stack (ADR 0002): SvelteKit (Svelte 5, TypeScript) on Cloudflare Workers (`adapter-cloudflare`, pages prerendered as
-static assets, deployed with `cf deploy --prebuilt`), Paraglide for Swedish (`/`) and English (`/en/`), Vitest and
-Playwright. Rules: `.claude/rules/web.md`.
+static assets, deployed by Workers Builds on every push to `main`), Paraglide for Swedish (`/`) and English (`/en/`),
+Vitest and Playwright. Live: https://everroom.spiroomaster.workers.dev. Rules: `.claude/rules/web.md`.
 - `src/routes/` – pages and their end-to-end tests (`*.e2e.ts`). `src/lib/` – components and pure logic, tested
   next to them (`*.spec.ts` in Node, `*.svelte.spec.ts` in Chromium). `messages/` – all texts.
 - `_headers` – security headers for every asset; the CSP is `csp` in `vite.config.ts`.

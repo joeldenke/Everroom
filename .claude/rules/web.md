@@ -18,4 +18,5 @@ paths:
 - Playwright uses the preinstalled Chromium: `@playwright/test` stays pinned to 1.63.0 (the same as Caralune); bump
   only together with the browser.
 - Cloudflare: the `cf` CLI (skill `cloudflare:cf-cli`), never a Wrangler configuration file. `cf` cannot build
-  SvelteKit yet: `npm run build`, then `cf deploy --prebuilt`.
+  SvelteKit yet: Workers Builds runs `npm run build`, then `npx cf deploy --prebuilt`. Never deploy from a session
+  (ADR 0002 says why).

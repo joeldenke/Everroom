@@ -12,9 +12,12 @@ headers and has no preview per pull request.
 - **SvelteKit** (Svelte 5, TypeScript strict) with `@sveltejs/adapter-cloudflare`: a Cloudflare Worker with static
   assets. Pages are prerendered (`prerender = true` in `+layout.ts`) and served as assets; the Worker renders the rest
   (the 404 page now, server routes and rooms later). The site is served from the root.
-- **Deploy** with Cloudflare's `cf` CLI: `npm run build`, then `cf deploy --prebuilt` (the adapter writes Build Output
-  v1 in `.cloudflare/output/v1`; `cf` cannot build SvelteKit itself yet). The cloud session deploys after a merge, with
-  the API token saved as a network secret for `api.cloudflare.com` (never in the repository).
+- **Deploy** with Workers Builds (Cloudflare's Git integration on the Worker `everroom`): every push to `main` runs
+  `npm run build`, then `npx cf deploy --prebuilt` (the adapter writes Build Output v1 in `.cloudflare/output/v1`;
+  `cf` cannot build SvelteKit itself yet). The site is at https://everroom.spiroomaster.workers.dev. A cloud session
+  cannot deploy itself: its proxy puts the API token on every request to `api.cloudflare.com`, which replaces the
+  short-lived token that the asset upload uses. The session's token (a network secret, never in the repository) is
+  for reading builds and changing settings.
 - **Security:** SvelteKit's `csp` (hashes for prerendered pages, nonces for rendered ones; only our own scripts and
   styles, plus the hash of the route announcer's style attribute) and `_headers` (nosniff, referrer policy, permissions
   policy, frame denial, HSTS, immutable caching of `/_app/immutable/`).
