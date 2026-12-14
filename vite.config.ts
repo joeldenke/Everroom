@@ -1,13 +1,8 @@
-import process from 'node:process';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
-import adapter from '@sveltejs/adapter-static';
+import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
-
-// The Pages deploy sets BASE_PATH (/Everroom); dev, preview and tests serve from the root.
-const base = process.argv.includes('dev') ? '' : (process.env.BASE_PATH ?? '');
-const origin = ':protocol://:domain(.*)::port?';
 
 export default defineConfig({
 	plugins: [
@@ -16,27 +11,30 @@ export default defineConfig({
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true),
 			},
-			// GitHub Pages: every page is prerendered, 404.html replaces Pages' own 404 page (ADR 0002).
-			adapter: adapter({ pages: process.env.PAGES_DIR ?? 'build', fallback: '404.html' }),
-			// Absolute paths: the language switch strips the base from Paraglide's hrefs (routeOf).
-			paths: { base: base as '' | `/${string}`, relative: false },
+			// Cloudflare Workers with static assets: prerendered pages are assets, the Worker serves the rest (ADR 0002).
+			adapter: adapter(),
+			// Only our own code runs: scripts and styles get hashes (prerendered) or nonces (rendered by the Worker).
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self'],
+					// 'unsafe-hashes' allows only this one style attribute: SvelteKit's route announcer for screen readers.
+					'style-src': ['self', 'unsafe-hashes', 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='],
+					'img-src': ['self', 'data:'],
+					'font-src': ['self'],
+					'connect-src': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self'],
+				},
+			},
 		}),
 
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
 			strategy: ['url', 'cookie', 'baseLocale'],
-			// Locales sit after the base path: /Everroom/en/... (the default patterns expect them first).
-			urlPatterns: [
-				{
-					pattern: `${origin}${base}/:path(.*)?`,
-					localized: [
-						['en', `${origin}${base}/en/:path(.*)?`],
-						['sv', `${origin}${base}/:path(.*)?`],
-					],
-				},
-			],
-			trailingSlash: 'always',
 			emitTsDeclarations: true,
 		}),
 	],

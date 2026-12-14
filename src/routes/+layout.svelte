@@ -20,6 +20,10 @@
 </main>
 
 <style>
+	:global(#app) {
+		display: contents;
+	}
+
 	:global(body) {
 		margin: 0;
 		font-family: system-ui, sans-serif;

@@ -4,7 +4,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# SvelteKit and Vite
+# SvelteKit, Vite and Cloudflare build output
+/.cloudflare
 /.svelte-kit
 /build
 vite.config.ts.timestamp-*

@@ -11,6 +11,6 @@ found; only the registrar's checkout confirms it (premium prices and reserved na
 | everroom.social, everroom.club, everroom.cafe, everroom.place, everroom.games | Probably free |
 | joineverroom.com | Probably free |
 
-Open: whether to buy one now (the site runs on joeldenke.github.io/Everroom until then; ADR 0002 says how a custom
-domain changes the base path). Before buying, also search the name in the Swedish (PRV) and EU (EUIPO) trademark
+Open: whether to buy one now (the site runs on its workers.dev address until then; a domain is added in Cloudflare
+without code changes, ADR 0002). Before buying, also search the name in the Swedish (PRV) and EU (EUIPO) trademark
 registers for classes 41 and 42.

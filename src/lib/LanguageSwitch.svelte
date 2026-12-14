@@ -3,9 +3,9 @@
 	import { resolve } from '$app/paths';
 	import { getLocale, locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { localeName, routeOf } from './locale';
+	import { localeName } from './locale';
 
-	/** The path of the page being shown (with the base path), so each link leads to the same page in another language. */
+	/** The path of the page being shown, so each link leads to the same page in another language. */
 	let { pathname }: { pathname: string } = $props();
 
 	const current = $derived(getLocale());
@@ -16,7 +16,7 @@
 		{#each locales as locale (locale)}
 			<li>
 				<a
-					href={resolve(routeOf(localizeHref(pathname, { locale }), resolve('/')) as Path)}
+					href={resolve(localizeHref(pathname, { locale }) as Path)}
 					hreflang={locale}
 					lang={locale}
 					aria-current={locale === current ? 'true' : undefined}

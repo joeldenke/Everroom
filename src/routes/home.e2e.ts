@@ -40,3 +40,25 @@ test('a page that does not exist says so and leads home', async ({ page }) => {
 	await page.getByRole('link', { name: 'Till startsidan' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Everroom' })).toBeVisible();
 });
+
+test('pages run without errors under the content security policy', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('console', (message) => {
+		if (message.type() === 'error') errors.push(message.text());
+	});
+	page.on('pageerror', (error) => errors.push(error.message));
+
+	for (const path of ['/', '/en/']) {
+		await page.goto(path);
+		await page.waitForLoadState('networkidle');
+	}
+	expect(errors).toEqual([]);
+});
+
+test('every response carries the security headers', async ({ request }) => {
+	const response = await request.get('/');
+
+	expect(response.headers()['x-content-type-options']).toBe('nosniff');
+	expect(response.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin');
+	expect(response.headers()['x-frame-options']).toBe('DENY');
+});

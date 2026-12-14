@@ -1,8 +1,7 @@
 # Everroom – instructions for Claude
 
 Everroom is a community where people meet: they visit cafés and hubs, hang out with others in rooms and play board
-games and other things that bring people together (formerly Orkide, ADR 0001). First comes the website, live at
-https://joeldenke.github.io/Everroom/. The owner develops only from a phone, so everything must build, run and be
+games and other things that bring people together (formerly Orkide, ADR 0001). First comes the website, on Cloudflare Workers. The owner develops only from a phone, so everything must build, run and be
 checked in a cloud session, and localhost never reaches the phone.
 
 **Language:** talk to the owner in Swedish. Instruction files (`CLAUDE.md`, `.claude/**`), code, comments, commits,
@@ -13,11 +12,12 @@ What Everroom believes in: `docs/beliefs.md` (decides close calls). What gets bu
 and only there (read only the item it points to). What each feature does: `docs/specs/<area>.md`. Terms:
 `GLOSSARY.md`; use its words in code, comments and texts. Decisions and why: `docs/adr/`. Name and domain:
 `docs/domain.md`.
-Stack (ADR 0002): SvelteKit (Svelte 5, TypeScript) prerendered with `adapter-static` to GitHub Pages under
-`/Everroom`, Paraglide for Swedish (`/`) and English (`/en/`), Vitest and Playwright. Rules: `.claude/rules/web.md`.
+Stack (ADR 0002): SvelteKit (Svelte 5, TypeScript) on Cloudflare Workers (`adapter-cloudflare`, pages prerendered as
+static assets, deployed with `cf deploy --prebuilt`), Paraglide for Swedish (`/`) and English (`/en/`), Vitest and
+Playwright. Rules: `.claude/rules/web.md`.
 - `src/routes/` – pages and their end-to-end tests (`*.e2e.ts`). `src/lib/` – components and pure logic, tested
   next to them (`*.spec.ts` in Node, `*.svelte.spec.ts` in Chromium). `messages/` – all texts.
-- `.github/workflows/pages.yml` – deploys `main` to GitHub Pages.
+- `_headers` – security headers for every asset; the CSP is `csp` in `vite.config.ts`.
 
 ## Area rules
 `.claude/rules/<area>.md` holds each area's rules and pitfalls, loaded for files matching its `paths`
@@ -46,7 +46,7 @@ Every line read stays for the rest of the session, and this file is in every cal
 - Never push to `main`: branch and PR. The PR title becomes a line in the release notes. GitHub: REST only
   (`gh api repos/.../pulls`); GraphQL and `gh pr create` don't work here.
 - **Done** means `scripts/check-q.sh` green for the PR's latest commit (lint, types, unit and component tests, build,
-  end-to-end with axe), then merged and live on Pages. Never say something works without one; say what was not
+  end-to-end with axe), then merged and deployed to Cloudflare. Never say something works without one; say what was not
   tested (a real phone, until the owner has tried it).
 - **Merge** only when the owner asks.
 

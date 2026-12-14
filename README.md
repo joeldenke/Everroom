@@ -1,7 +1,7 @@
 # Everroom
 
 A community where people meet: cafés and hubs to visit, rooms to hang out in, board games and other things that
-bring people together. The website comes first: https://joeldenke.github.io/Everroom/
+bring people together. The website comes first, on Cloudflare Workers (ADR 0002).
 
 Plan: `docs/roadmap/order.md`; beliefs: `docs/beliefs.md`; decisions: `docs/adr/`.
 
