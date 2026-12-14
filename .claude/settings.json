@@ -1,0 +1,48 @@
+{
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
+  "extraKnownMarketplaces": {
+    "knowledge-work-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/knowledge-work-plugins"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "design@knowledge-work-plugins": false,
+    "product-management@knowledge-work-plugins": false,
+    "engineering@knowledge-work-plugins": false,
+    "legal@knowledge-work-plugins": false,
+    "marketing@knowledge-work-plugins": false,
+    "data@knowledge-work-plugins": false
+  },
+  "enabledMcpjsonServers": [
+    "pubmed"
+  ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/read-guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash-guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
