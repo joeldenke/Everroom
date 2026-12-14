@@ -8,6 +8,12 @@
         "source": "github",
         "repo": "anthropics/knowledge-work-plugins"
       }
+    },
+    "cloudflare": {
+      "source": {
+        "source": "github",
+        "repo": "cloudflare/skills"
+      }
     }
   },
   "enabledPlugins": {
@@ -19,7 +25,8 @@
     "engineering@knowledge-work-plugins": false,
     "legal@knowledge-work-plugins": false,
     "marketing@knowledge-work-plugins": false,
-    "data@knowledge-work-plugins": false
+    "data@knowledge-work-plugins": false,
+    "cloudflare@cloudflare": true
   },
   "enabledMcpjsonServers": [
     "svelte",
