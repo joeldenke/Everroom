@@ -22,6 +22,7 @@
     "data@knowledge-work-plugins": false
   },
   "enabledMcpjsonServers": [
+    "svelte",
     "pubmed"
   ],
   "hooks": {
@@ -43,6 +44,17 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash-guard.py\"",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sync-main.sh\"",
+            "timeout": 30
           }
         ]
       }
