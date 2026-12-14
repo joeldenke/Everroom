@@ -1,0 +1,9 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"site_title": "Everroom",
+	"site_tagline": "En community där människor möts – på kaféer och hubbar, i rum att hänga i och kring brädspel.",
+	"home_status": "Vi bygger Everroom just nu.",
+	"language_nav_label": "Språk",
+	"error_title": "Sidan finns inte",
+	"error_home": "Till startsidan"
+}

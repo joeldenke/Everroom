@@ -1,0 +1,42 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+test('the home page is in Swedish by default', async ({ page }) => {
+	await page.goto('/');
+
+	await expect(page.locator('html')).toHaveAttribute('lang', 'sv');
+	await expect(page.getByRole('heading', { level: 1, name: 'Everroom' })).toBeVisible();
+	await expect(page.getByText('En community där människor möts')).toBeVisible();
+});
+
+test('the language switch leads to English and back', async ({ page }) => {
+	await page.goto('/');
+
+	await page.getByRole('navigation', { name: 'Språk' }).getByRole('link', { name: 'English' }).click();
+	await expect(page).toHaveURL(/\/en\/?$/);
+	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+	await expect(page.getByText('A community where people meet')).toBeVisible();
+
+	await page.getByRole('navigation', { name: 'Language' }).getByRole('link', { name: 'Svenska' }).click();
+	await expect(page.locator('html')).toHaveAttribute('lang', 'sv');
+});
+
+for (const path of ['/', '/en']) {
+	test(`${path} has no accessibility violations (WCAG 2.2 AA)`, async ({ page }) => {
+		await page.goto(path);
+
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+			.analyze();
+		expect(results.violations).toEqual([]);
+	});
+}
+
+test('a page that does not exist says so and leads home', async ({ page }) => {
+	await page.goto('/finns-inte/');
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Sidan finns inte' })).toBeVisible();
+	await expect(page).toHaveTitle('Sidan finns inte – Everroom');
+	await page.getByRole('link', { name: 'Till startsidan' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Everroom' })).toBeVisible();
+});
