@@ -47,11 +47,16 @@ Every line read stays for the rest of the session, and this file is in every cal
   resort, shortened to a reference once a rule guards it.
 
 ## Skills and MCP
-MCP: PubMed for the research behind any advice. Context7 for current library docs before writing code against them.
-UI critique and polish: vendored `impeccable` (no scripts; limits in `.claude/skills/VENDORED.md`).
-Finding new skills: vendored `find-skills` (vercel-labs/skills; vendor what it finds, never `npx skills add`).
-Swift: vendored skills `swiftui-pro`, `swift-concurrency-pro`, `swift-testing-pro`, `swiftui-liquid-glass` (pinned in
-`.claude/skills/VENDORED.md`); Everroom's rules win over them.
+MCP: PubMed for the research behind any advice; Context7 for current library docs before writing code against a
+library. All vendored skills are pinned in `.claude/skills/VENDORED.md` (with their limits); Everroom's rules win.
+- Design before code: `grill-with-docs` (with `grilling`, `domain-modeling`) for a new feature or open question;
+  logic with `tdd`, test first; hard bugs with `diagnosing-bugs`.
+- Web quality: `web-design-guidelines` (UI review against Vercel's Web Interface Guidelines), `web-quality-audit`
+  (the umbrella), `accessibility` (WCAG 2.2, AA is the floor), `performance`, `core-web-vitals`, `seo`,
+  `best-practices`. Run `web-quality-audit` before a page ships.
+- UI critique and polish: `impeccable` (no scripts). E2E: `playwright-best-practices`.
+- Finding new skills: `find-skills` (vercel-labs/skills; vendor what it finds, never `npx skills add`).
+- Swift: `swiftui-pro`, `swift-concurrency-pro`, `swift-testing-pro`, `swiftui-liquid-glass`.
 
 ## Tests
 - Logic: plain unit tests, test first. Logic testable without a UI lives in pure modules with unit tests.
