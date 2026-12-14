@@ -1,6 +1,24 @@
-build/
 node_modules/
 .cache/
 __pycache__/
 .DS_Store
+Thumbs.db
+
+# SvelteKit, Vite and Cloudflare build output
+/.cloudflare
+/.svelte-kit
+/build
+vite.config.ts.timestamp-*
+
+# Playwright
+test-results/
+playwright-report/
+
+# Paraglide (generated)
+src/lib/paraglide
+project.inlang/cache/
+
+# Env
 .env
+.env.*
+!.env.example

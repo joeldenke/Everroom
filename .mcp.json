@@ -1,8 +1,12 @@
 {
-  "mcpServers": {
-    "pubmed": {
-      "type": "http",
-      "url": "https://pubmed.mcp.claude.com/mcp"
-    }
-  }
+	"mcpServers": {
+		"svelte": {
+			"type": "http",
+			"url": "https://mcp.svelte.dev/mcp"
+		},
+		"pubmed": {
+			"type": "http",
+			"url": "https://pubmed.mcp.claude.com/mcp"
+		}
+	}
 }

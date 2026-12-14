@@ -1,0 +1,9 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"site_title": "Everroom",
+	"site_tagline": "A community where people meet – at cafés and hubs, in rooms to hang out in and over board games.",
+	"home_status": "We are building Everroom right now.",
+	"language_nav_label": "Language",
+	"error_title": "This page does not exist",
+	"error_home": "To the home page"
+}

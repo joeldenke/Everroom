@@ -8,6 +8,12 @@
         "source": "github",
         "repo": "anthropics/knowledge-work-plugins"
       }
+    },
+    "cloudflare": {
+      "source": {
+        "source": "github",
+        "repo": "cloudflare/skills"
+      }
     }
   },
   "enabledPlugins": {
@@ -19,9 +25,11 @@
     "engineering@knowledge-work-plugins": false,
     "legal@knowledge-work-plugins": false,
     "marketing@knowledge-work-plugins": false,
-    "data@knowledge-work-plugins": false
+    "data@knowledge-work-plugins": false,
+    "cloudflare@cloudflare": true
   },
   "enabledMcpjsonServers": [
+    "svelte",
     "pubmed"
   ],
   "hooks": {
@@ -43,6 +51,17 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash-guard.py\"",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sync-main.sh\"",
+            "timeout": 30
           }
         ]
       }

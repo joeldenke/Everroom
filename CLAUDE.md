@@ -1,16 +1,24 @@
 # Everroom – instructions for Claude
 
-Everroom is new: what it is gets written here once the owner has decided (`docs/beliefs.md`). The owner develops
-only from a phone, so everything must build, run and be checked in a cloud session, and localhost never reaches the
-phone.
+Everroom is a community where people meet: they visit cafés and hubs, hang out with others in rooms and play board
+games and other things that bring people together (formerly Orkide, ADR 0001). First comes the website, on Cloudflare
+Workers. The owner develops only from a phone, so everything must build, run and be checked in a cloud session, and
+localhost never reaches the phone.
 
 **Language:** talk to the owner in Swedish. Instruction files (`CLAUDE.md`, `.claude/**`), code, comments, commits,
 branches and PRs are in English. User-facing text lives in text files, never hardcoded, in English and Swedish.
 
 ## Structure
 What Everroom believes in: `docs/beliefs.md` (decides close calls). What gets built next: `docs/roadmap/order.md`,
-and only there (read only the item it points to). What each feature does: `docs/specs/<area>.md`.
-Stack: not chosen yet; the first roadmap item decides it with an ADR in `docs/adr/`. Until then, write no app code.
+and only there (read only the item it points to). What each feature does: `docs/specs/<area>.md`. Terms:
+`GLOSSARY.md`; use its words in code, comments and texts. Decisions and why: `docs/adr/`. Name and domain:
+`docs/domain.md`.
+Stack (ADR 0002): SvelteKit (Svelte 5, TypeScript) on Cloudflare Workers (`adapter-cloudflare`, pages prerendered as
+static assets, deployed by Workers Builds on every push to `main`), Paraglide for Swedish (`/`) and English (`/en/`),
+Vitest and Playwright. Live: https://everroom.spiroomaster.workers.dev. Rules: `.claude/rules/web.md`.
+- `src/routes/` – pages and their end-to-end tests (`*.e2e.ts`). `src/lib/` – components and pure logic, tested
+  next to them (`*.spec.ts` in Node, `*.svelte.spec.ts` in Chromium). `messages/` – all texts.
+- `_headers` – security headers for every asset; the CSP is `csp` in `vite.config.ts`.
 
 ## Area rules
 `.claude/rules/<area>.md` holds each area's rules and pitfalls, loaded for files matching its `paths`
@@ -32,43 +40,60 @@ Every line read stays for the rest of the session, and this file is in every cal
   in the PR, `docs/roadmap/`, a spec or a rule file.
 
 ## Workflow
+- **Latest main first:** the SessionStart hook `.claude/hooks/sync-main.sh` puts the session branch on the latest
+  `origin/main`. If it warns, sync by hand before any work.
+- **Design before code:** a new feature or open question starts with `/grill-with-docs`; logic is written with
+  `/tdd`, test first. Ship with skill `ship`.
 - Never push to `main`: branch and PR. The PR title becomes a line in the release notes. GitHub: REST only
   (`gh api repos/.../pulls`); GraphQL and `gh pr create` don't work here.
-- **Done** means a green check for the PR's latest commit. Never say something works without one; say what was not
+- **Done** means `scripts/check-q.sh` green for the PR's latest commit (lint, types, unit and component tests, build,
+  end-to-end with axe), then merged and deployed to Cloudflare. Never say something works without one; say what was not
   tested (a real phone, until the owner has tried it).
 - **Merge** only when the owner asks.
 
 ## Quality
-- Every compiler warning fails the build. No deprecated APIs in new code, no disabled lint rules or suppressions
-  without the owner's ok.
-- `.editorconfig`: no wildcard imports, trailing commas, 120 characters.
+- Every warning fails the check (`svelte-check --fail-on-warnings`, ESLint `strictTypeChecked`). No `any`, no
+  non-null `!`, no deprecated APIs in new code, no disabled lint rules or suppressions without the owner's ok.
+- Prettier formats (tabs, trailing commas, 120 characters): `npm run format`.
+- **Accessible by default:** semantic HTML, keyboard reachable, touch targets of 44 px, contrast AA, a small phone
+  first; axe finds no WCAG 2.2 AA violations on any page.
 - **The ladder:** a new kind of mistake is fixed and made impossible in the same PR, first step that works: 1) an API
   or type, 2) a lint rule, 3) an architecture test, 4) a hook; prose under the area's *Known pitfalls* only as a last
   resort, shortened to a reference once a rule guards it.
 
 ## Skills and MCP
-MCP: PubMed for the research behind any advice; Context7 for current library docs before writing code against a
-library. All vendored skills are pinned in `.claude/skills/VENDORED.md` (with their limits); Everroom's rules win.
+Plugins: `frontend-design` (pages, layout), Playwright MCP (look at and screenshot the site), Context7 MCP (library
+docs), `cloudflare` (cloudflare/skills: Workers, Pages, Durable Objects, Wrangler skills and the Cloudflare MCP;
+set up from developers.cloudflare.com/agent-setup). MCP: Svelte (`mcp.svelte.dev`; offline:
+`npx @sveltejs/mcp get-documentation <section>`) for Svelte and SvelteKit docs before writing code against them,
+PubMed for the research behind any advice. All vendored skills are pinned in `.claude/skills/VENDORED.md` (with
+their limits); Everroom's rules win.
 - Design before code: `grill-with-docs` (with `grilling`, `domain-modeling`) for a new feature or open question;
   logic with `tdd`, test first; hard bugs with `diagnosing-bugs`.
 - Web quality: `web-design-guidelines` (UI review against Vercel's Web Interface Guidelines), `web-quality-audit`
   (the umbrella), `accessibility` (WCAG 2.2, AA is the floor), `performance`, `core-web-vitals`, `seo`,
   `best-practices`. Run `web-quality-audit` before a page ships.
+- Svelte: `svelte-core-bestpractices`, `svelte-code-writer` (docs and autofixer; run the autofixer on every new or
+  changed component).
 - UI critique and polish: `impeccable` (no scripts). E2E: `playwright-best-practices`.
 - Finding new skills: `find-skills` (vercel-labs/skills; vendor what it finds, never `npx skills add`).
 - Swift: `swiftui-pro`, `swift-concurrency-pro`, `swift-testing-pro`, `swiftui-liquid-glass`.
 
 ## Tests
-- Logic: plain unit tests, test first. Logic testable without a UI lives in pure modules with unit tests.
-- Every UI preview is screenshot-tested once the stack has them. Record only for intentional UI changes, review the
-  diff and say in the PR where.
+- `scripts/check-q.sh` runs everything (one line per step, full log in `.cache/check.log`). While iterating:
+  `npx vitest run <file>`, `npx playwright test <file>`.
+- Logic: unit tests, test first; logic testable without a UI lives in pure modules in `src/lib/`.
+- Components: Vitest browser tests with `vitest-browser-svelte`. Pages: Playwright on a small phone, with axe.
 
 ## Rules
 - **No hardcoded text:** all shown or spoken text from text files; no emojis in the UI, vector icons instead, with an
   accessible label (none when decorative).
-- **No medical claims:** general advice only, never a diagnosis; advice on when to seek care stays.
+- **Safe rooms:** anything where people meet (rooms, chat, voice) ships with reporting, blocking and moderation from
+  its first version, never later.
 - **No AI:** the product has no language model, on device or in the cloud, without the owner's ok.
-- **Privacy first:** no analytics, trackers or ad SDKs; what is stored about a person is the least it needs.
+- **Privacy first:** no analytics, trackers or ad SDKs; what is stored about a person is the least it needs, said
+  plainly in the privacy text.
 - **No secrets in the repo:** keys and passwords live in GitHub secrets or the host's secret store.
 - Change a storage format only with a new version and a migration.
+- Mechanics may be inspired by other products; names, art and texts are always our own.
 - New dependencies: pinned, justified in the PR description.

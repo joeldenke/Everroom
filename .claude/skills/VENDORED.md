@@ -11,6 +11,7 @@ change upstream never reaches a session unreviewed. Everroom's `CLAUDE.md` and `
 | `swiftui-liquid-glass` | github.com/FloWritesCode/fwc-swiftui-skills (`skills/`) | 3a6c74be7bf9cbc6b19c2025922f6b364542c000 | MIT |
 | `find-skills` | github.com/vercel-labs/skills (`skills/`) | d6a9216cb6f70efaec9906aa923dd4a3d4b1f5a3 | MIT |
 | `impeccable` | github.com/pbakaus/impeccable (`.claude/skills/impeccable/`) | b6f94b3a206a42612e5550ddeb96342cd05ec9ff | Apache-2.0 (`LICENSE`) |
+| `svelte-core-bestpractices`, `svelte-code-writer` | github.com/sveltejs/ai-tools, as `sv` 1.10.0 writes them (`sv add ai-tools`) | sv 1.10.0 | MIT |
 | `web-design-guidelines` | github.com/vercel-labs/agent-skills (`skills/`) | 18e8440f8e9eebe072fe1617bf19af957e942a97 | MIT (README; no LICENSE file upstream) |
 | `web-quality-audit`, `accessibility`, `performance`, `core-web-vitals`, `seo`, `best-practices` | github.com/addyosmani/web-quality-skills (`skills/`) | afa8da942115f2961fdbfa80807ea0b232ff6c00 | MIT (`LICENSE` in each) |
 | `playwright-best-practices` | github.com/currents-dev/playwright-best-practices-skill | 0b75b5835a87de1fdd202ba965f3bc5a27738fdf | MIT (`LICENSE`) |
@@ -35,3 +36,5 @@ against a local build in the session's Chromium, never against a host the owner 
 third-party analytics are examples only: Everroom has none (*Privacy first*).
 
 `playwright-best-practices` uses the preinstalled Chromium: never `npx playwright install`.
+
+`svelte-code-writer` runs `npx @sveltejs/mcp`, which is a pinned dev dependency: npx uses the installed version.

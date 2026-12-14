@@ -1,62 +1,90 @@
 #!/usr/bin/env python3
-"""Prints the outline of one long file with line numbers, so an agent reads only the range it needs.
+"""Prints the outline of one file with line numbers, so an agent reads only the range it needs.
 
-A long file costs thousands of tokens to read and a few hundred to outline. For each kind of file:
+A long file costs thousands of tokens to read and a few hundred to outline.
 
-    .kt, .kts   declarations (class, object, interface, fun, val, var, typealias), nested ones too, with the lines
-                each one spans, so `Read` with offset and limit fetches exactly that declaration
-    .py         classes and functions
-    .md         headings
-    .xml        resource names grouped by prefix (strings.xml and the like), other files by top-level elements
+    .svelte                its <script>, <style> and <svelte:head> blocks, and the script's declarations
+    .ts, .tsx, .js, .mjs   functions, classes, interfaces, types, consts and their members; describe/it in tests
+    .py                    classes and functions
+    .md                    headings
 
-    python3 scripts/outline.py src/app/Room.kt
-    python3 scripts/outline.py docs/roadmap/order.md --match room  # only entries containing "room"
-    python3 scripts/outline.py src/model/Room.kt --depth 0  # top-level declarations only
+    python3 scripts/outline.py src/game/keeper/keeper.ts
+    python3 scripts/outline.py src/game/keeper/keeper.test.ts --match ledge
+    python3 scripts/outline.py docs/specs/game.md --depth 0
 """
 
 import argparse
 import re
 import sys
-from collections import OrderedDict
 from pathlib import Path
 
-KOTLIN = re.compile(
-    r"^(\s*)(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|internal|protected|data|sealed|enum|value|abstract|open|"
-    r"inline|override|suspend|const|lateinit|operator|infix|tailrec|expect|actual|annotation|companion|inner|fun)\s+)*"
-    r"(class|object|interface|fun|val|var|typealias)\b\s*(?:<[^>]*>\s*)?((?:[\w.<>?, ]+\.)?(?:`[^`]+`|\w+))?"
+TS = re.compile(
+    r"^(\s*)(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?"
+    r"(function|class|interface|type|enum|const|let)\s+(\w+)"
 )
+TS_MEMBER = re.compile(
+    r"^(\s+)(?:(?:public|private|protected|readonly|static|async|override)\s+)*(get\s+|set\s+)?(\w+)\s*\([^;]*\)\s*"
+    r"(?::\s*[^={]+)?\{\s*$"
+)
+TS_TEST = re.compile(r"^(\s*)(describe|it|test)\(\s*['\"`]([^'\"`]+)")
 PYTHON = re.compile(r"^(\s*)(?:async\s+)?(class|def)\s+(\w+)")
 HEADING = re.compile(r"^(#{1,6})\s+(.*)")
-RESOURCE = re.compile(r"<(string|plurals|string-array|color|dimen|style|integer|bool|item)\s[^>]*name=\"([^\"]+)\"")
-ELEMENT = re.compile(r"^(\s{0,8})<([\w.:-]+)")
+KEYWORDS = {"if", "for", "while", "switch", "catch", "function", "return", "constructor"}
 
 
-def code_entries(lines: list[str], pattern: re.Pattern, max_depth: int, indent: int) -> list[tuple[int, int, str]]:
-    """(first line, depth, text) for each declaration no deeper than max_depth. Locals in function bodies are
-    skipped by depth: a declaration counts only when it is indented as a member, not inside a body."""
+def ts_entries(lines, max_depth):
     found = []
-    in_function_at = None  # indentation of the function whose body we are in
+    body_at = None  # indentation of the function or test whose body we are in
     for number, line in enumerate(lines, 1):
-        match = pattern.match(line)
+        kind = name = None
+        match = TS_TEST.match(line) or TS.match(line)
+        if match:
+            kind, name = match.group(2), match.group(3)
+        else:
+            member = TS_MEMBER.match(line)
+            if member and member.group(3) not in KEYWORDS:
+                match, kind, name = member, (member.group(2) or "").strip() or "method", member.group(3)
         if not match:
             continue
-        width = len(match.group(1).expandtabs(4))
-        if in_function_at is not None and width > in_function_at:
+        width = len(match.group(1).expandtabs(2))
+        if body_at is not None and width > body_at:
             continue
-        in_function_at = width if match.group(2) in ("fun", "def") else None
-        depth = width // indent
-        if depth > max_depth:
+        body_at = width if kind in ("function", "method", "get", "set", "it", "test") else None
+        depth = width // 2
+        if depth > max_depth or (kind in ("const", "let") and depth > 0):
             continue
-        name = match.group(3) or ""
-        if match.group(2) == "object" and not name:
-            name = "(companion)"
-        if match.group(2) in ("val", "var") and depth > 0 and "by " not in line and "get()" not in line:
-            continue  # plain member properties are noise; top-level ones and delegates stay
-        found.append((number, depth, f"{match.group(2)} {name}".strip()))
+        found.append((number, depth, f"{kind} {name}"))
     return found
 
 
-def with_spans(entries: list[tuple[int, int, str]], total: int) -> list[str]:
+def py_entries(lines, max_depth):
+    found = []
+    body_at = None
+    for number, line in enumerate(lines, 1):
+        match = PYTHON.match(line)
+        if not match:
+            continue
+        width = len(match.group(1).expandtabs(4))
+        if body_at is not None and width > body_at:
+            continue
+        body_at = width if match.group(2) == "def" else None
+        if width // 4 <= max_depth:
+            found.append((number, width // 4, f"{match.group(2)} {match.group(3)}"))
+    return found
+
+
+def md_entries(lines, max_depth):
+    found, fenced = [], False
+    for number, line in enumerate(lines, 1):
+        if line.startswith("```"):
+            fenced = not fenced
+        match = None if fenced else HEADING.match(line)
+        if match and len(match.group(1)) - 1 <= max_depth + 1:
+            found.append((number, len(match.group(1)) - 1, match.group(2)))
+    return found
+
+
+def with_spans(entries, total):
     """Each entry as 'first-last  text', where last is the line before the next entry at the same depth or above."""
     out = []
     for index, (first, depth, text) in enumerate(entries):
@@ -68,40 +96,21 @@ def with_spans(entries: list[tuple[int, int, str]], total: int) -> list[str]:
         out.append(f"{first}-{last}".ljust(11) + "  " * depth + text)
     return out
 
-
-def xml_entries(lines: list[str]) -> list[str]:
-    names = [(n, m.group(1), m.group(2)) for n, line in enumerate(lines, 1) if (m := RESOURCE.search(line))]
-    resources = [entry for entry in names if entry[1] != "item"]
-    if len(resources) < 5:
-        tops = [(n, m.group(2)) for n, line in enumerate(lines, 1) if (m := ELEMENT.match(line))]
-        return [f"{n}".ljust(11) + tag for n, tag in tops[:80]]
-    groups: "OrderedDict[str, list[int]]" = OrderedDict()
-    for number, _, name in resources:
-        groups.setdefault(name.split("_")[0], []).append(number)
-    return [
-        f"{numbers[0]}-{numbers[-1]}".ljust(11) + f"{prefix}_* ({len(numbers)})"
-        for prefix, numbers in groups.items()
-    ]
+SVELTE_BLOCK = re.compile(r"^<(script|style|svelte:head)\b")
 
 
-def outline(path: Path, max_depth: int = 2) -> list[str]:
+def outline(path: Path, max_depth: int) -> list[str]:
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     suffix = path.suffix.lower()
-    if suffix in (".kt", ".kts"):
-        return with_spans(code_entries(lines, KOTLIN, max_depth, 4), len(lines))
+    if suffix in (".ts", ".tsx", ".js", ".mjs", ".cjs"):
+        return with_spans(ts_entries(lines, max_depth), len(lines))
+    if suffix == ".svelte":
+        blocks = [(n, 0, line.strip()) for n, line in enumerate(lines, 1) if SVELTE_BLOCK.match(line)]
+        return with_spans(sorted(blocks + ts_entries(lines, max_depth)), len(lines))
     if suffix == ".py":
-        return with_spans(code_entries(lines, PYTHON, max_depth, 4), len(lines))
+        return with_spans(py_entries(lines, max_depth), len(lines))
     if suffix == ".md":
-        entries, fenced = [], False
-        for number, line in enumerate(lines, 1):
-            if line.startswith("```"):
-                fenced = not fenced
-            match = None if fenced else HEADING.match(line)
-            if match and len(match.group(1)) - 1 <= max_depth + 1:
-                entries.append((number, len(match.group(1)) - 1, match.group(2)))
-        return with_spans(entries, len(lines))
-    if suffix == ".xml":
-        return xml_entries(lines)
+        return with_spans(md_entries(lines, max_depth), len(lines))
     return []
 
 

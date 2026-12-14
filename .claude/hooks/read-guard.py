@@ -10,6 +10,7 @@ when it is really needed. PDFs and notebooks always pass. Any error lets the rea
 An image costs about width x height / 750 tokens. One larger than MAX_SIDE px on a side or MAX_PIXELS in all (a
 full-resolution preview, screenshot or diff) is denied with a pointer to scripts/ai_image.py, which halves it and
 cuts tall images into readable tiles. Its tiles always pass, so does `ai_image.py --scale 1` for full detail.
+Generated files (build/, .svelte-kit/, src/lib/paraglide/, node_modules/, package-lock.json) are always denied.
 """
 
 import json
@@ -23,6 +24,7 @@ MAX_SIDE = 1300  # the same limits as scripts/ai_image.py, so its tiles pass
 MAX_PIXELS = 1_300_000
 IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 ALWAYS_ALLOWED = (".pdf", ".ipynb")
+GENERATED_DIRS = {"build", ".svelte-kit", "paraglide", "node_modules"}
 
 
 def image_size(path):
@@ -75,6 +77,13 @@ def main() -> None:
             return
         if path.lower().endswith(IMAGES):
             check_image(path)
+            return
+        parts = os.path.normpath(path).split(os.sep)
+        if GENERATED_DIRS.intersection(parts) or os.path.basename(path) == "package-lock.json":
+            deny(
+                f"{os.path.basename(path)} is generated (build output, SvelteKit or Paraglide output, or the "
+                f"lockfile). Read the source in src/, messages/ or package.json instead."
+            )
             return
         if tool_input.get("offset") is not None or tool_input.get("limit") is not None:
             return
