@@ -29,4 +29,5 @@ headers and has no preview per pull request.
 ## Consequences
 - Rooms in real time can live in the same Worker later (Durable Objects; SvelteKit's adapter cannot export their
   classes yet, so they may need a second Worker), decided in their own ADR.
-- A custom domain is added in Cloudflare when the owner buys one (`docs/domain.md`); the code does not change.
+- The custom domains everroom.se and www.everroom.se are set on the Worker in the dashboard (`docs/domain.md`); the
+  code only names https://everroom.se as the canonical address.

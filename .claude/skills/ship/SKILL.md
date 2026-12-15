@@ -18,6 +18,6 @@ Run these in order. Stop and tell the owner if a step fails; never skip one to g
 7. **Deploy.** The merge starts Workers Builds on Cloudflare (`npm run build`, `npx cf deploy --prebuilt`; ADR 0002).
    Follow it through the API (the token is a network secret for `api.cloudflare.com`):
    `GET /accounts/<account>/builds/workers/<worker tag>/builds`. When it has succeeded, open
-   https://everroom.spiroomaster.workers.dev with Playwright on a phone viewport, then give the owner the link.
+   https://everroom.se with Playwright on a phone viewport, then give the owner the link.
 8. **Report** to the owner in Swedish, briefly: what to look at, the link, what was not tested. Then take the next
    roadmap item.

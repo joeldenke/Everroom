@@ -62,3 +62,26 @@ test('every response carries the security headers', async ({ request }) => {
 	expect(response.headers()['referrer-policy']).toBe('strict-origin-when-cross-origin');
 	expect(response.headers()['x-frame-options']).toBe('DENY');
 });
+
+for (const [path, canonical] of [
+	['/', 'https://everroom.se/'],
+	['/en', 'https://everroom.se/en'],
+] as const) {
+	test(`${path} names everroom.se as its canonical address, with both languages`, async ({ page }) => {
+		await page.goto(path);
+
+		await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical);
+		await expect(page.locator('link[rel="alternate"][hreflang="sv"]')).toHaveAttribute(
+			'href',
+			'https://everroom.se/',
+		);
+		await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute(
+			'href',
+			/^https:\/\/everroom\.se\/en\/?$/,
+		);
+		await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveAttribute(
+			'href',
+			'https://everroom.se/',
+		);
+	});
+}
