@@ -7,10 +7,19 @@ still open.
   both say *Everroom*. Its roots are Orkide, the orchid (ADR 0001, `docs/brand.md`).
 - **Guest** – anyone inside Everroom. Never "user" in texts.
 - **Regular** – a guest who comes back. Being a regular gives no rank or power over others. *Draft.*
-- **Host** – a guest trusted to keep the room kind: welcomes, calms, and acts on reports. *Draft.*
-- **Room** – a space inside Everroom where guests are together at the same time (a quiet reading room, a game room,
-  a workshop). *Draft.*
-- **Table** – a small group inside a room doing one thing together: a board game, a puzzle, a pairing session.
-  *Draft.*
-- **Café** – a real-world place that welcomes Everroom guests. *Draft.*
+- **Host** – a guest trusted to keep a room kind: welcomes, calms, and acts on reports. A host can mute a guest,
+  move a guest out of a room and suspend an account. At first, hosts are named by the owner. *Draft.*
+- **World** – the 3D Everroom a guest steps into from the website: cafés to walk into, built in code.
+- **Café** – a house in the world that a guest walks into: warm, lamplit, with the orchid in the window. A café holds
+  one or more rooms. Not a real-world place (that is a **Place**).
+- **Room** – a space inside a café where guests are together at the same time (a reading room, a game room, a
+  workshop). A room holds about twelve guests; when it is full, another copy of the same room opens, so nobody is
+  turned away.
+- **Table** – a few chairs in a room, two to six, where guests sit down to do one thing together and talk. Sitting
+  down at a table is how guests join its talk.
+- **Free chair** – an empty chair at a table: the invitation to sit down.
+- **Gesture** – a small wordless sign every guest can make, with or without an account: wave, raise a cup, nod.
+- **Block** – a guest hides another guest completely, both ways; the blocked guest is not told.
+- **Report** – a guest tells the hosts about something unkind; the latest lines of the talk go with it.
+- **Place** – a real-world café or venue that welcomes Everroom guests. *Draft.*
 - **Hub** – a real-world place run with or for Everroom, with regular events. *Draft.*
