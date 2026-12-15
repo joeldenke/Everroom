@@ -38,7 +38,8 @@ export default defineConfig(
 		},
 	},
 	{
-		ignores: ['src/lib/paraglide/'],
+		// generated code and vendored skills
+		ignores: ['src/lib/paraglide/', '.claude/skills/'],
 	},
 	{
 		rules: {

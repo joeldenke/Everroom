@@ -75,7 +75,10 @@ their limits); Everroom's rules win.
   `best-practices`. Run `web-quality-audit` before a page ships.
 - Svelte: `svelte-core-bestpractices`, `svelte-code-writer` (docs and autofixer; run the autofixer on every new or
   changed component).
-- UI critique and polish: `impeccable` (no scripts). E2E: `playwright-best-practices`.
+- UI critique and polish: `impeccable` (no scripts); interaction and motion polish: `emil-design-eng`.
+- Illustration (hand-written SVG, no image models): `illustration-halftone-line`, `illustration-grainy-gouache`,
+  `illustration-line-interior`, `illustration-vintage-emblem`, in `docs/brand.md`'s palette.
+- E2E: `playwright-best-practices`.
 - Finding new skills: `find-skills` (vercel-labs/skills; vendor what it finds, never `npx skills add`).
 - Swift: `swiftui-pro`, `swift-concurrency-pro`, `swift-testing-pro`, `swiftui-liquid-glass`.
 
