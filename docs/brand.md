@@ -18,6 +18,8 @@ months. Everroom keeps that: slow growth over hype, roots in nature, a place tha
 a quiet mark, not a logo visitors must learn.
 The mark (`docs/art/mark.svg`; `static/favicon.svg` is its small form): a moss arch with lamplight inside and the
 orchid growing on the wooden threshold.
+The orchid always stands in the window: every picture of a room has it in a pot on the sill, drawn with the mark's
+bloom (three pointed sepals, two broad petals, a linen lip, a lamplight column) in orchid `#b04a7f`.
 
 ## Who walks in
 Anyone. We write first for the person who is alone tonight: lonely, between jobs, new in town, awake at 3 a.m.
@@ -50,7 +52,7 @@ Old-fashioned, cosy and rooted in nature: a reading room, a greenhouse and a caf
   against deep forest. Night is not a dark theme of day; it is the same room after sunset.
 - **Pictures:** drawn, not photographed; no stock people, no generated images. Drawn in code with the vendored
   `illustration-*` skills in this palette. The hero (`docs/art/hero.svg`, from `art/hero.mjs`): a fox host at the
-  café table by the night window, a game between two mugs, a free chair under the lamp. Change the script, never
+  café table by the night window, a game between two mugs, a free chair under the lamp, the orchid on the sill. Change the script, never
   the SVG.
 - **Motion:** slow and small (a flickering lamp, steam, a leaf). Off under reduced motion.
 

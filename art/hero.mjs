@@ -88,10 +88,23 @@ const extraDefs = [
 		[0, 0, 1, 0],
 	),
 	lin('gPetal', [
-		[0, '#FBE3EE'],
-		[0.6, '#F0BCD5'],
-		[1, '#C9659A'],
+		[0, '#DE92B8'],
+		[0.55, '#B04A7F'],
+		[1, '#8E3566'],
 	]),
+	lin('gPetalLow', [
+		[0, '#A7447A'],
+		[1, '#7F2D5B'],
+	]),
+	lin(
+		'gPetalSide',
+		[
+			[0, '#93396B'],
+			[0.5, '#B04A7F'],
+			[1, '#CF76A4'],
+		],
+		[0, 1, 0, 0],
+	),
 	lin(
 		'gPot',
 		[
@@ -370,28 +383,40 @@ const steam = (x, y) =>
 		[x + 2, y - 16],
 		[x - 3, y - 26],
 	])}" fill="none" stroke="${CREAM}" stroke-width="1.25" stroke-linecap="round" opacity="0.85"/>`;
-const contacts = `<g fill="#3E2414" opacity="0.38"><ellipse cx="${mug2x}" cy="255.6" rx="13" ry="1.8"/><ellipse cx="${mx}" cy="257" rx="14" ry="1.8"/><ellipse cx="118" cy="256" rx="17" ry="1.9"/></g>`;
+const contacts = `<g fill="#3E2414" opacity="0.38"><ellipse cx="${mug2x}" cy="255.6" rx="13" ry="1.8"/><ellipse cx="${mx}" cy="257" rx="14" ry="1.8"/></g>`;
 
-const bloom = (x, y, s, rot) => `<g transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${s})">
-<ellipse cx="0" cy="-11" rx="4.6" ry="9.6" fill="url(#${p}gPetal)"/><ellipse cx="-7" cy="7" rx="4" ry="9" transform="rotate(35 -7 7)" fill="url(#${p}gPetal)"/><ellipse cx="7" cy="7" rx="4" ry="9" transform="rotate(-35 7 7)" fill="url(#${p}gPetal)"/>
-<path d="M0 0 C-5 -9 -19 -12 -20 -3 C-21 5 -9 6 0 1 Z" fill="url(#${p}gPetal)"/><path d="M0 0 C5 -9 19 -12 20 -3 C21 5 9 6 0 1 Z" fill="url(#${p}gPetal)"/>
-<path d="M-4 2 C-5 8 -2 11 0 11.5 C2 11 5 8 4 2 C2 4 -2 4 -4 2 Z" fill="#9C3A6C"/><ellipse cx="0" cy="2.6" rx="2" ry="1.6" fill="#F2C46D"/></g>`;
+// ---------- the orchid in the window ----------
+// The mark's bloom (docs/art/mark.svg): three pointed sepals, two broad petals, a linen lip and a lamplight column.
+// It always stands on the sill (docs/brand.md), in front of the frame and behind everyone in the room.
+const SEPAL = 'M0 0C-5.6-5-6.4-16 0-23C6.4-16 5.600-5 0 0Z';
+const PETAL = 'M0 0C-11.5-3.5-13.5-18.5 0-21C13.5-18.5 11.500-3.500 0 0Z';
+const bloom = (
+	x,
+	y,
+	s,
+	rot,
+) => `<g transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${s})" stroke="#7C2C58" stroke-width="${f(0.5 / s)}" stroke-linejoin="round">
+<path d="${SEPAL}" fill="url(#${p}gPetal)"/><path d="${SEPAL}" transform="rotate(126)" fill="url(#${p}gPetalLow)"/><path d="${SEPAL}" transform="rotate(-126)" fill="url(#${p}gPetalLow)"/>
+<path d="${PETAL}" transform="rotate(74)" fill="url(#${p}gPetalSide)"/><path d="${PETAL}" transform="rotate(-74)" fill="url(#${p}gPetalSide)"/>
+<path d="M0-1C-3.6 0-4.6 5.400-2 8.600C-1.1 7.200 1.100 7.200 2 8.600C4.600 5.400 3.600 0 0-1Z" fill="${CREAM}" stroke="none"/><circle cy="-1.2" r="2.300" fill="#F2C46D" stroke-width="${f(0.8 / s)}"/></g>`;
+const ox = 290; // the pot's centre on the sill (y 206)
 const orchid =
+	`<ellipse cx="${ox}" cy="206.4" rx="15" ry="1.6" fill="#3E2414" opacity="0.4"/>` +
 	grained(
 		p,
-		`<path d="M104 236 L132 236 L128 256 L108 256 Z" fill="url(#${p}gPot)"/><rect x="101" y="231" width="34" height="7" rx="2" fill="url(#${p}gPot)"/>
-<path d="M118 232 C104 228 92 230 84 238 C96 236 108 236 118 234 Z" fill="url(#${p}gOlv)"/><path d="M118 232 C132 226 146 228 152 236 C140 234 128 234 118 234 Z" fill="url(#${p}gOlv)"/><path d="M118 231 C110 222 100 218 92 220 C100 226 110 230 118 232 Z" fill="url(#${p}gOlv)"/>`,
+		`<path d="M${ox - 10} 191 L${ox + 10} 191 L${ox + 7.5} 206 L${ox - 7.5} 206 Z" fill="url(#${p}gPot)"/><rect x="${ox - 12}" y="187" width="24" height="5" rx="1.6" fill="url(#${p}gPot)"/>
+<path d="M${ox} 188 C${ox - 9} 180 ${ox - 22} 180 ${ox - 29} 190 C${ox - 19} 187 ${ox - 9} 188 ${ox} 190 Z" fill="url(#${p}gOlv)"/><path d="M${ox} 188 C${ox + 8} 179 ${ox + 19} 178 ${ox + 26} 187 C${ox + 17} 185 ${ox + 8} 187 ${ox} 190 Z" fill="url(#${p}gOlv)"/><path d="M${ox} 188 C${ox - 6} 176 ${ox - 15} 170 ${ox - 22} 171 C${ox - 14} 177 ${ox - 6} 183 ${ox} 189 Z" fill="url(#${p}gOlv)"/>`,
 	) +
 	`<path d="${smooth([
-		[118, 230],
-		[116, 196],
-		[112, 164],
-		[118, 136],
-		[134, 118],
-	])}" fill="none" stroke="#2E3B14" stroke-width="2.2" stroke-linecap="round"/>` +
+		[ox, 187],
+		[ox + 1, 164],
+		[ox + 5, 142],
+		[ox + 13, 122],
+		[ox + 25, 108],
+	])}" fill="none" stroke="#33441C" stroke-width="1.8" stroke-linecap="round"/>` +
 	grained(
 		p,
-		`${bloom(113, 178, 1, -12)}${bloom(112, 148, 0.95, -4)}${bloom(124, 124, 0.85, 10)}<ellipse cx="136" cy="116" rx="3.4" ry="4.4" fill="#C9659A"/>`,
+		`${bloom(ox + 2, 163, 0.68, -8)}${bloom(ox + 8, 134, 0.6, 6)}${bloom(ox + 18, 111, 0.5, 16)}<ellipse cx="${ox + 27}" cy="106" rx="2.4" ry="3.2" transform="rotate(40 ${ox + 27} 106)" fill="#B04A7F"/>`,
 	);
 
 // ---------- assemble ----------
@@ -451,6 +476,7 @@ const body = [
 	pool,
 	windowPane,
 	frame,
+	orchid,
 	lamp,
 	chair,
 	`<g clip-path="url(#${p}aboveTable)">${torso}${sleeves}</g>${head}`,
@@ -463,7 +489,6 @@ const body = [
 	paws,
 	steam(mx - 1, 220),
 	steam(mx + 5, 218),
-	orchid,
 ].join('\n');
 
 fs.mkdirSync(path.dirname(out), { recursive: true });
