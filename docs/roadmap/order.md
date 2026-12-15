@@ -21,7 +21,9 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
 
 6. **The world, designed** – `/grill-with-docs` with the owner before any code: what a guest sees first, how they
    move on a phone, what a café and a room are in 3D (`GLOSSARY.md`), how many people share a space, how guests
-   meet and talk, and how safety works there from day one (*Safe by default*: reporting, blocking, hosts). Ends in
+   meet and talk, and how safety works there from day one (*Safe by default*: reporting, blocking, hosts), and the
+   owner's idea of shared planting (2026-12-15): guests plant and tend plants together and help each other's grow,
+   very calm and harmonious, with the seasons and never as a chore (beliefs 5–7). Ends in
    ADRs: the 3D engine (three.js, as in Caralune, is the first candidate) and real-time presence (Cloudflare
    Durable Objects, ADR 0002), and the art direction in 3D (`docs/brand.md`: old-fashioned, cosy, rooted in
    nature).
@@ -29,5 +31,5 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
    as a preview.
 
 ## Later
-Accounts, cafés and hubs on a map, rooms where people hang out (a backend, see ADR 0002), board games in rooms,
-events at real places.
+Accounts, cafés and hubs on a map, rooms where people hang out (a backend, see ADR 0002), shared planting (item 6),
+board games in rooms, events at real places.
