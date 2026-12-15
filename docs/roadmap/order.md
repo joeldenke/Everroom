@@ -19,15 +19,17 @@ What gets built next, in order. Take the first item that is not done; each item 
 The owner's direction (2026-12-15): Everroom is a 3D place in the browser where people walk around, settle into
 cosy cafés and hang out together. The website (milestone 1) is its front door.
 
-6. **The world, designed** – `/grill-with-docs` with the owner before any code: what a guest sees first, how they
-   move on a phone, what a café and a room are in 3D (`GLOSSARY.md`), how many people share a space, how guests
-   meet and talk, and how safety works there from day one (*Safe by default*: reporting, blocking, hosts). Ends in
-   ADRs: the 3D engine (three.js, as in Caralune, is the first candidate) and real-time presence (Cloudflare
-   Durable Objects, ADR 0002), and the art direction in 3D (`docs/brand.md`: old-fashioned, cosy, rooted in
-   nature).
+6. ~~**The world, designed**~~ – done: `docs/specs/world.md`, `GLOSSARY.md`, ADR 0004 (plain three.js), 0005 (each
+   room a Durable Object) and 0006 (art direction in 3D).
 7. **One café to walk in** – a single 3D café, alone, on a phone: walk, sit down, the lamp lit. Shown to the owner
    as a preview.
+8. **Together in a room** – presence in real time (ADR 0005), gestures, block, report and hosts, the 2D view.
+9. **Accounts and table talk** – a name and a sign-in link, 18 and over (its own ADR), text talk at a table.
+10. **The card table** – Spanish skitgubbe for two to five, decided in the room object.
+11. **Patience at the table** – with others watching and giving a tip.
+12. **The apron** – a guest can be the café's barista.
+13. **The cabin** – a small house in the forest for at most six.
+14. **Pinball** – one machine in the café, others watching, no names on scores.
 
 ## Later
-Accounts, cafés and hubs on a map, rooms where people hang out (a backend, see ADR 0002), board games in rooms,
-events at real places.
+Places and hubs on a map, private cabins for friends, voice, more card and board games, events at real places.

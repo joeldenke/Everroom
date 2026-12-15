@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SessionStart: put the session on the latest origin/main so no session starts on stale code.
-# - Branch not on origin yet and clean tree: reset it to origin/main (a fresh session has nothing of its own).
-# - Branch already pushed: merge origin/main into it (abort on conflict and say so).
+# - Branch with no commits of its own (not ahead of origin/main) and clean tree: move it to origin/main.
+# - Branch with commits of its own (pushed or not): merge origin/main into it (abort on conflict and say so).
+#   Never reset a branch that is ahead: a resumed session's unpushed commits would be lost.
 # - Dirty tree: touch nothing, only warn.
 set -u
 cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}" || exit 0
@@ -18,7 +19,7 @@ if [ "$branch" = "main" ]; then
   git merge -q --ff-only FETCH_HEAD && echo "sync-main: main is at $(git log --oneline -1)"
   exit 0
 fi
-if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+if [ -n "$(git rev-list FETCH_HEAD..HEAD)" ]; then
   if git merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then
     echo "sync-main: merged latest origin/main into $branch ($(git log --oneline -1 FETCH_HEAD))."
   else
