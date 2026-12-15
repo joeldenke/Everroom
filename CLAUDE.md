@@ -62,9 +62,10 @@ Every line read stays for the rest of the session, and this file is in every cal
   resort, shortened to a reference once a rule guards it.
 
 ## Skills and MCP
-Plugins: `frontend-design` (pages, layout), Playwright MCP (look at and screenshot the site), Context7 MCP (library
-docs), `cloudflare` (cloudflare/skills: Workers, Pages, Durable Objects, Wrangler skills and the Cloudflare MCP;
-set up from developers.cloudflare.com/agent-setup). MCP: Svelte (`mcp.svelte.dev`; offline:
+Plugins: `frontend-design` (pages, layout), `design` (anthropics/knowledge-work-plugins: design critique, UX,
+design systems), Playwright MCP (look at and screenshot the site), Context7 MCP (library docs), `cloudflare`
+(cloudflare/skills: Workers, Pages, Durable Objects, Wrangler skills and the Cloudflare MCP; set up from
+developers.cloudflare.com/agent-setup). MCP: Svelte (`mcp.svelte.dev`; offline:
 `npx @sveltejs/mcp get-documentation <section>`) for Svelte and SvelteKit docs before writing code against them,
 PubMed for the research behind any advice. All vendored skills are pinned in `.claude/skills/VENDORED.md` (with
 their limits); Everroom's rules win.
