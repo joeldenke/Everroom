@@ -16,6 +16,8 @@ chair at a table, and someone is playing a game or building something you can jo
 Everroom grew out of Orkide (ADR 0001). An orchid grows slowly, holds on with roots in the open air, and blooms for
 months. Everroom keeps that: slow growth over hype, roots in nature, a place that lasts. The orchid in the doorway is
 a quiet mark, not a logo visitors must learn.
+The mark (`docs/art/mark.svg`; `static/favicon.svg` is its small form): a moss arch with lamplight inside and the
+orchid growing on the wooden threshold.
 
 ## Who walks in
 Anyone. We write first for the person who is alone tonight: lonely, between jobs, new in town, awake at 3 a.m.
