@@ -128,8 +128,8 @@
 		<section aria-labelledby="places">
 			<h2 id="places">{m.cafe_places_heading()}</h2>
 			{#each places as place (place.id)}
-				<h3>{placeName[place.id]()}</h3>
-				<ul class="seats">
+				<h3 id="place-{place.id}">{placeName[place.id]()}</h3>
+				<ul class="seats" aria-labelledby="place-{place.id}">
 					{#each place.seats as seat (seat.id)}
 						<li>
 							<button

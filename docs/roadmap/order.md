@@ -22,8 +22,8 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
 6. ~~**The world, designed**~~ – done: `docs/specs/world.md`, `GLOSSARY.md`, ADR 0004 (plain three.js), 0005 (each
    room a Durable Object) and 0006 (art direction in 3D, superseded the same day by 0007: realistic light and
    materials, from the café study in `.claude/skills/pbr-character-lab/examples/cafe/`).
-7. **One café to walk in** – the café study made walkable, alone, on a phone: walk, sit down, the lamp lit. Shown to the owner
-   as a preview.
+7. ~~**One café to walk in**~~ – done: `/cafe` (`src/lib/world/`), the café study walkable alone on a phone: tap to
+   walk and sit, arrow keys, the fox host at the counter, day and evening by the clock, the 2D list of places.
 8. **Together in a room** – presence in real time (ADR 0005), gestures, block, report and hosts, the 2D view.
 9. **Accounts and table talk** – a name and a sign-in link, 18 and over (its own ADR), text talk at a table.
 10. **The card table** – Spanish skitgubbe for two to five, decided in the room object.

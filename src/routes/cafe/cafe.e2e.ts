@@ -27,7 +27,9 @@ test('a guest sits down from the list of places and stands up again', async ({ p
 	await page.goto('/cafe');
 	const doorTable = page.getByRole('heading', { level: 3, name: 'Bordet vid dörren' });
 	await expect(doorTable).toBeVisible();
-	const seat = page.locator('h3:has-text("Bordet vid dörren") + ul').getByRole('button', { name: 'Plats 1' });
+	const seat = page
+		.getByRole('list', { name: 'Bordet vid dörren', exact: true })
+		.getByRole('button', { name: 'Plats 1' });
 	await seat.click();
 	// the guest walks there first, then sits
 	await expect(page.getByRole('status')).toHaveText('Du sitter: Bordet vid dörren, plats 1.', { timeout: 30_000 });
@@ -49,7 +51,9 @@ test('without WebGL the café is still there as a list', async ({ page }) => {
 	});
 	await page.goto('/cafe');
 	await expect(page.getByText('Din webbläsare kan inte visa kaféet i 3D')).toBeVisible({ timeout: 30_000 });
-	const seat = page.locator('h3:has-text("Fönstersoffan") + ul').getByRole('button', { name: 'Plats 2' });
+	const seat = page
+		.getByRole('list', { name: 'Fönstersoffan', exact: true })
+		.getByRole('button', { name: 'Plats 2' });
 	await seat.click();
 	await expect(page.getByRole('status')).toHaveText('Du sitter: Fönstersoffan, plats 2.');
 });

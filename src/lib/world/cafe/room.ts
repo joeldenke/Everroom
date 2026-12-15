@@ -150,9 +150,14 @@ function wall(b: Batch, X: CafeRecord, w: Wall, name: WallName): void {
 			M((x0 + x1) / 2, (y0 + y1) / 2, 0),
 			{ ao: (p) => roomAO(p) },
 		);
-		b.add('paint', new THREE.BoxGeometry(x1 - x0, y1 - y0, T - 0.01), M((x0 + x1) / 2, (y0 + y1) / 2, -T / 2 - 0.006), {
-			color: '#2a2018',
-		});
+		b.add(
+			'paint',
+			new THREE.BoxGeometry(x1 - x0, y1 - y0, T - 0.01),
+			M((x0 + x1) / 2, (y0 + y1) / 2, -T / 2 - 0.006),
+			{
+				color: '#2a2018',
+			},
+		);
 	};
 	// solid spans between openings, and plaster above/below each opening
 	let x = -half;
@@ -256,7 +261,8 @@ function windowUnit(b: Batch, X: CafeRecord, w: Wall, o: Opening, name: WallName
 	const y0 = o.y0 + 0.025;
 	const y1 = o.y1 - 0.03;
 	const tr = y1 - 0.5;
-	for (const xx of [x0 + 0.035, x1 - 0.035]) b.add('oak', cbox(0.07, y1 - y0, 0.06, 0.004), M(xx, (y0 + y1) / 2, gz), t(1));
+	for (const xx of [x0 + 0.035, x1 - 0.035])
+		b.add('oak', cbox(0.07, y1 - y0, 0.06, 0.004), M(xx, (y0 + y1) / 2, gz), t(1));
 	b.add('oak', cbox(0.08, tr - y0, 0.065, 0.004), M(o.c, (y0 + tr) / 2, gz), t(1));
 	b.add('oak', cbox(iw, 0.09, 0.06, 0.004), M(o.c, y0 + 0.045, gz), t());
 	b.add('oak', cbox(iw, 0.07, 0.06, 0.004), M(o.c, y1 - 0.035, gz), t());

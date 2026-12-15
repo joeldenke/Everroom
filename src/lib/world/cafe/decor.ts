@@ -18,7 +18,8 @@ import {
 	type Vec3,
 } from './kit';
 
-const world = (b: Batch, x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyMatrix4(b.top);
+const world = (b: Batch, x: number, y: number, z: number): THREE.Vector3 =>
+	new THREE.Vector3(x, y, z).applyMatrix4(b.top);
 
 export interface LanternOptions {
 	r?: number;
@@ -425,9 +426,14 @@ export function orchid(b: Batch): void {
 		const p = spike.getPoint(t);
 		const bud = i >= n - 2;
 		if (bud) {
-			b.add('orchid', sphere(0.011 - (i - n + 2) * 0.003, 10, 8), M(p.x, p.y - 0.015, p.z + 0.01, 0, 0, 0, 1, 1.3, 1), {
-				color: '#e9b8cf',
-			});
+			b.add(
+				'orchid',
+				sphere(0.011 - (i - n + 2) * 0.003, 10, 8),
+				M(p.x, p.y - 0.015, p.z + 0.01, 0, 0, 0, 1, 1.3, 1),
+				{
+					color: '#e9b8cf',
+				},
+			);
 			continue;
 		}
 		b.push(M(p.x, p.y - 0.025, p.z + 0.018, 0.15, rr(-0.35, 0.35) + 0.1, rr(-0.2, 0.2)));
@@ -438,7 +444,11 @@ export function orchid(b: Batch): void {
 		for (const s of [-1, 1])
 			b.add('orchid', petal(0.036 * S, 0.019 * S, { cup: 0.25, bend: 0.12 }), M(0, 0, 0, 0, 0, s * 2.35));
 		for (const s of [-1, 1])
-			b.add('orchid', petal(0.04 * S, 0.046 * S, { cup: 0.18, bend: 0.1, tip: 0.8 }), M(0, 0, 0.002, 0, 0, s * 1.35));
+			b.add(
+				'orchid',
+				petal(0.04 * S, 0.046 * S, { cup: 0.18, bend: 0.1, tip: 0.8 }),
+				M(0, 0, 0.002, 0, 0, s * 1.35),
+			);
 		b.add('orchidLip', petal(0.022 * S, 0.02 * S, { cup: 0.7, bend: 0.4 }), M(0, -0.002, 0.006, 0.2, 0, Math.PI));
 		b.add('ceramic', sphere(0.004, 8, 6), M(0, 0.006, 0.007), { color: '#f2e6b0' });
 		b.pop();

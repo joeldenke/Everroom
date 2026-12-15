@@ -110,7 +110,8 @@ export function chesterfield(b: Batch, X: CafeRecord, mat: PieceKey, W = 2.15, D
 			softBox(armW, ah, D - 0.02, 0.05, [2, 9, 14], tufted(btn, 0.022, 0.03, 'x', -s)),
 			M(s * (W / 2 - armW / 2), 0.35 + ah / 2, 0),
 		);
-		for (const [z, y] of btn) b.add(mat, sphere(0.012, 6, 4), M(s * (W / 2 - armW) + s * 0.006, 0.35 + ah / 2 + y, z));
+		for (const [z, y] of btn)
+			b.add(mat, sphere(0.012, 6, 4), M(s * (W / 2 - armW) + s * 0.006, 0.35 + ah / 2 + y, z));
 		b.add(
 			mat,
 			softBox(armW + 0.07, 0.17, D + 0.02, 0.082, [4, 3, 9], pillow(0.008, 0.004)),
@@ -155,7 +156,11 @@ export function rolledSofa(
 		M(0, 0.35 + (backH - 0.35) / 2, -D / 2 + backD / 2),
 	);
 	for (const s of [-1, 1]) {
-		b.add(mat, softBox(armW, armH - 0.35, D, 0.04, [2, 4, 6]), M(s * (W / 2 - armW / 2), 0.35 + (armH - 0.35) / 2 - 0.04, 0));
+		b.add(
+			mat,
+			softBox(armW, armH - 0.35, D, 0.04, [2, 4, 6]),
+			M(s * (W / 2 - armW / 2), 0.35 + (armH - 0.35) / 2 - 0.04, 0),
+		);
 		// the scroll: a fat roll overhanging outwards, with a pleated front fan
 		b.add(
 			mat,
@@ -173,7 +178,11 @@ export function rolledSofa(
 			M(x, 0.35 + 0.075, -D / 2 + backD + cd / 2 + 0.02),
 		);
 		// back cushion leaning against the back
-		b.add(mat, softBox(cw - 0.02, 0.44, 0.17, 0.07, [8, 8, 3], pillow(0, 0.03)), M(x, 0.5 + 0.2, -D / 2 + backD + 0.07, -0.2));
+		b.add(
+			mat,
+			softBox(cw - 0.02, 0.44, 0.17, 0.07, [8, 8, 3], pillow(0, 0.03)),
+			M(x, 0.5 + 0.2, -D / 2 + backD + 0.07, -0.2),
+		);
 	}
 	if (scatter) {
 		// scatter cushions in the corners

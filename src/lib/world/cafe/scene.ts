@@ -3,7 +3,22 @@
 // study used to place them is still drawn (and dropped), so the rest of the sequence (bottles, jars, cushions) is the
 // study's own.
 import * as THREE from 'three';
-import { Batch, M, rr, rnd, cyl, cbox, box, lathe, ROOM, resetSeed, newRecord, type CafeRecord, type LightSpec, type PlacedKind } from './kit';
+import {
+	Batch,
+	M,
+	rr,
+	rnd,
+	cyl,
+	cbox,
+	box,
+	lathe,
+	ROOM,
+	resetSeed,
+	newRecord,
+	type CafeRecord,
+	type LightSpec,
+	type PlacedKind,
+} from './kit';
 import { buildRoom, WALLS, oakTint } from './room';
 import {
 	chesterfield,
@@ -336,12 +351,18 @@ export function buildCafe(): Cafe {
 			b.add('painting', p, M(0, 0, 0.012), { keepUv: true, ao: 1 });
 			const f = 0.075;
 			for (const s of [-1, 1]) {
-				b.add('brass', cbox(w + 2 * f, f, 0.045, 0.012, 2), M(0, s * (h / 2 + f / 2), 0.0), { color: '#b08a58' });
+				b.add('brass', cbox(w + 2 * f, f, 0.045, 0.012, 2), M(0, s * (h / 2 + f / 2), 0.0), {
+					color: '#b08a58',
+				});
 				b.add('brass', cbox(f, h, 0.045, 0.012, 2), M(s * (w / 2 + f / 2), 0, 0.0), { color: '#b08a58' });
 			}
 			b.add('matte', box(w + 0.02, h + 0.02, 0.02), M(0, 0, -0.005), { color: '#2a1d14' });
 			// picture wire from the rail
-			b.add('brass', cyl(0.0015, 0.0015, ROOM_H - 0.2 - y - h / 2, 4), M(0, (ROOM_H - 0.2 + y + h / 2) / 2 - y, -0.012));
+			b.add(
+				'brass',
+				cyl(0.0015, 0.0015, ROOM_H - 0.2 - y - h / 2, 4),
+				M(0, (ROOM_H - 0.2 + y + h / 2) / 2 - y, -0.012),
+			);
 		});
 	};
 	painting(WALLS.right.m, 0.3, 2.15, 1.25, 0.85, 0);

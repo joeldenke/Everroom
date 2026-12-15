@@ -61,7 +61,8 @@ export type FilamentMaterial = THREE.MeshStandardMaterial | THREE.MeshPhysicalMa
 /** Filament material parameters → MeshPhysicalMaterial (or MeshStandardMaterial where no physical lobe shows). */
 export function filament(p: FilamentParams, lab: LabUniforms): FilamentMaterial {
 	// MeshPhysicalMaterial only where a physical lobe shows (clear coat, sheen, cloth); MeshStandardMaterial elsewhere
-	const physical = !!(p.clearCoat || p.sheenColor || p.cloth || p.physical);
+	const physical =
+		(p.clearCoat ?? 0) > 0 || p.sheenColor !== undefined || p.cloth !== undefined || p.physical === true;
 	const bc = p.baseColor ?? [1, 1, 1];
 	const base: THREE.MeshStandardMaterialParameters = {
 		color: typeof bc === 'string' ? srgb(bc) : new THREE.Color(bc[0], bc[1], bc[2]),
@@ -184,7 +185,10 @@ function patch(m: FilamentMaterial, p: FilamentParams, lab: LabUniforms): void {
 				'#include <common>',
 				'#include <common>\nattribute float ao;\nvarying float vAO;\nattribute vec3 litE;\nattribute vec3 litD;\nuniform float bakeMix;\nvarying vec3 vLit;',
 			)
-			.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO = ao;\nvLit = mix( litE, litD, bakeMix );');
+			.replace(
+				'#include <begin_vertex>',
+				'#include <begin_vertex>\nvAO = ao;\nvLit = mix( litE, litD, bakeMix );',
+			);
 		if (grain) {
 			shader.vertexShader = shader.vertexShader
 				.replace('#include <common>', '#include <common>\nvarying vec3 vGrainP;\nattribute vec2 gInfo;')

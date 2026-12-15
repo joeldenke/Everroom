@@ -244,7 +244,8 @@ export function petal(
 // ------------------------------------------------------------------ batch
 function prep(src: THREE.BufferGeometry): THREE.BufferGeometry {
 	const g = src.index ? src : src.setIndex([...Array(src.getAttribute('position').count).keys()]);
-	for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+	for (const k of Object.keys(g.attributes))
+		if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
 	if (!g.hasAttribute('normal')) g.computeVertexNormals();
 	return g;
 }
@@ -347,7 +348,12 @@ export class Batch {
 			this.pop();
 		}
 	}
-	add(key: PieceKey, geom: THREE.BufferGeometry, m: THREE.Matrix4 | null = null, opt: AddOptions = {}): THREE.BufferGeometry {
+	add(
+		key: PieceKey,
+		geom: THREE.BufferGeometry,
+		m: THREE.Matrix4 | null = null,
+		opt: AddOptions = {},
+	): THREE.BufferGeometry {
 		const mk: MaterialKey = isAlias(key) ? ALIAS[key] : key;
 		const g = prep(geom.clone());
 		const mat = m ? this.top.clone().multiply(m) : this.top;
@@ -378,7 +384,8 @@ export class Batch {
 		g.setAttribute('ao', new THREE.BufferAttribute(aoArr, 1));
 		g.setAttribute('gInfo', new THREE.BufferAttribute(gArr, 2));
 		// two zones, so the sofa corner (east, behind the start view) is frustum-culled as a whole
-		const c = new THREE.Box3().setFromBufferAttribute(pos).getCenter(new THREE.Vector3());
+		g.computeBoundingBox();
+		const c = (g.boundingBox ?? new THREE.Box3()).getCenter(new THREE.Vector3());
 		const zone: Zone = c.x > 2.3 && c.z < 2.4 && c.y < 3.3 ? 'E' : 'W';
 		const pk = `${mk}|${zone}`;
 		let part = this.parts.get(pk);
@@ -401,7 +408,10 @@ export class Batch {
 			if (withUv)
 				for (const g of list)
 					if (!g.hasAttribute('uv'))
-						g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+						g.setAttribute(
+							'uv',
+							new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2),
+						);
 			const geo = mergeGeometries(list, false);
 			geo.computeBoundingSphere();
 			const mat = materials[key];
@@ -440,10 +450,7 @@ export function roomAO(p: THREE.Vector3): number {
 	const dz = ROOM.z - Math.abs(p.z);
 	const dy = Math.min(p.y, ROOM.h - p.y);
 	const e = (d: number): number => Math.exp(-Math.max(d, 0) / 0.35);
-	return (
-		1 -
-		0.3 * Math.max(e(dx) * e(dy) * 1.0, e(dz) * e(dy), e(dx) * e(dz), 0.5 * e(dy), 0.5 * e(dx), 0.5 * e(dz))
-	);
+	return 1 - 0.3 * Math.max(e(dx) * e(dy) * 1.0, e(dz) * e(dy), e(dx) * e(dz), 0.5 * e(dy), 0.5 * e(dx), 0.5 * e(dz));
 }
 
 /** Occluders for the light bake: boxes in local space under a transform. */

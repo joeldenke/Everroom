@@ -39,7 +39,12 @@ export function counter(b: Batch, X: CafeRecord, L = 5.2, D = 0.62, H = 1.07): v
 		b.add('oak', cbox(0.1, y1 - y0, 0.03, 0.004), M(-L / 2 + 0.05 + i * pitch, (y0 + y1) / 2, fz), t(1));
 	for (let i = 0; i < n; i++) {
 		const cx = -L / 2 + 0.1 + i * pitch + (pitch - 0.1) / 2;
-		b.add('oak', frustum(pitch - 0.12, 0.02, y1 - y0 - 0.02, 0.05), M(cx, (y0 + y1) / 2, fz - 0.002, Math.PI / 2), t(1));
+		b.add(
+			'oak',
+			frustum(pitch - 0.12, 0.02, y1 - y0 - 0.02, 0.05),
+			M(cx, (y0 + y1) / 2, fz - 0.002, Math.PI / 2),
+			t(1),
+		);
 	}
 	// end panels
 	for (const s of [-1, 1])
@@ -99,7 +104,12 @@ export function backBar(b: Batch, X: CafeRecord, L = 5.2): void {
 	const mw = L - 0.3;
 	b.add('mirror', box(mw, my1 - my0, 0.01), M(0, (my0 + my1) / 2, -D / 2 + 0.03));
 	for (const s of [-1, 1])
-		b.add('oak', cbox(0.08, my1 - my0 + 0.16, 0.04, 0.008), M(s * (mw / 2 + 0.04), (my0 + my1) / 2, -D / 2 + 0.04), t(1));
+		b.add(
+			'oak',
+			cbox(0.08, my1 - my0 + 0.16, 0.04, 0.008),
+			M(s * (mw / 2 + 0.04), (my0 + my1) / 2, -D / 2 + 0.04),
+			t(1),
+		);
 	b.add('oak', cbox(mw + 0.16, 0.08, 0.04, 0.008), M(0, my0 - 0.04, -D / 2 + 0.04), t());
 	b.add('oak', cbox(mw + 0.16, 0.08, 0.04, 0.008), M(0, my1 + 0.04, -D / 2 + 0.04), t());
 	// open shelves on carved brackets
@@ -142,7 +152,8 @@ export function espressoMachine(b: Batch): void {
 			32,
 		),
 	);
-	for (const y of [by + 0.02, by + 0.24, by + 0.45]) b.add('brass', torus(0.208, 0.009, 10, 32), M(0, y, 0, Math.PI / 2));
+	for (const y of [by + 0.02, by + 0.24, by + 0.45])
+		b.add('brass', torus(0.208, 0.009, 10, 32), M(0, y, 0, Math.PI / 2));
 	const dy = by + 0.47;
 	b.add(
 		'brass',
@@ -182,7 +193,11 @@ export function espressoMachine(b: Batch): void {
 	b.add('chrome', torus(0.26, 0.006, 8, 32), M(0, dy + 0.025, 0, Math.PI / 2));
 	for (let k = 0; k < 8; k++) {
 		const a = (k / 8) * Math.PI * 2;
-		b.add('chrome', cyl(0.004, 0.004, 0.06, 8), M(Math.cos(a) * 0.235, dy + 0.025, Math.sin(a) * 0.235, 0, -a, Math.PI / 2));
+		b.add(
+			'chrome',
+			cyl(0.004, 0.004, 0.06, 8),
+			M(Math.cos(a) * 0.235, dy + 0.025, Math.sin(a) * 0.235, 0, -a, Math.PI / 2),
+		);
 	}
 	// two groups facing +z, angled out from the boiler
 	for (const s of [-1, 1]) {

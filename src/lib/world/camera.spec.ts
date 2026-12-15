@@ -5,12 +5,13 @@ import { arrive, type Guest } from './guest.js';
 const at = (x: number, z: number, facing: number): Guest => ({ ...arrive(), x, z, facing });
 
 describe('the follow camera', () => {
-	it('starts above and behind the guest, looking at it', () => {
+	it('starts above and behind the guest, looking past it into the room', () => {
 		const g = at(1.6, 1, Math.PI); // facing −z
 		const c = framing(g);
 		expect(c.z).toBeGreaterThan(g.z + 1);
 		expect(c.y).toBeGreaterThan(1.8);
-		expect(Math.hypot(c.tx - g.x, c.tz - g.z)).toBeLessThan(0.6);
+		expect(c.tz).toBeLessThan(g.z);
+		expect(Math.hypot(c.tx - g.x, c.tz - g.z)).toBeLessThan(1.5);
 	});
 
 	it('stays inside the room by a wall', () => {
@@ -21,6 +22,13 @@ describe('the follow camera', () => {
 			expect(Math.abs(p.z)).toBeLessThanOrEqual(CAMERA_BOUNDS.z);
 		}
 		expect(Math.abs(c.z)).toBeLessThanOrEqual(CAMERA_BOUNDS.z);
+	});
+
+	it('keeps its distance by a wall, swinging round instead of pressing against it', () => {
+		for (const g of [arrive(), at(-5.4, 0, Math.PI / 2), at(4.4, -3.6, 0), at(-5, -3.8, Math.PI * 0.75)]) {
+			const c = framing(g);
+			expect(Math.hypot(c.x - g.x, c.z - g.z), `${String(g.x)},${String(g.z)}`).toBeGreaterThan(1.9);
+		}
 	});
 
 	it('eases after a moving guest, calmly', () => {
