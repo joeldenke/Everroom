@@ -46,7 +46,10 @@ Old-fashioned, cosy and rooted in nature: a reading room, a greenhouse and a caf
   (orchid, fern, ivy) as ornament at the edges, never behind text.
 - **Light:** one warm light source per picture, from a lamp or a window. Day is greenhouse light; night is lamplight
   against deep forest. Night is not a dark theme of day; it is the same room after sunset.
-- **Pictures:** drawn, not photographed; no stock people, no generated images.
+- **Pictures:** drawn, not photographed; no stock people, no generated images. Drawn in code with the vendored
+  `illustration-*` skills in this palette. The hero (`docs/art/hero.svg`, from `art/hero.mjs`): a fox host at the
+  café table by the night window, a game between two mugs, a free chair under the lamp. Change the script, never
+  the SVG.
 - **Motion:** slow and small (a flickering lamp, steam, a leaf). Off under reduced motion.
 
 ## Never
