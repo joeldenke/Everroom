@@ -16,6 +16,8 @@ change upstream never reaches a session unreviewed. Everroom's `CLAUDE.md` and `
 | `web-quality-audit`, `accessibility`, `performance`, `core-web-vitals`, `seo`, `best-practices` | github.com/addyosmani/web-quality-skills (`skills/`) | afa8da942115f2961fdbfa80807ea0b232ff6c00 | MIT (`LICENSE` in each) |
 | `playwright-best-practices` | github.com/currents-dev/playwright-best-practices-skill | 0b75b5835a87de1fdd202ba965f3bc5a27738fdf | MIT (`LICENSE`) |
 | `grill-with-docs`, `grilling`, `domain-modeling`, `tdd`, `diagnosing-bugs` | github.com/mattpocock/skills (as vendored in Orkide) | d65391149dbb5fe76478e76fa8d5122b2aa5a70e | MIT (`LICENSE` in each) |
+| `illustration-halftone-line`, `illustration-grainy-gouache`, `illustration-line-interior`, `illustration-vintage-emblem` | github.com/mengto/skills (`agent-skills/illustration/`; `demo/` left out) | f83641b8d988b3fb63e20365fd3d47d9cb29dbb7 | MIT (`LICENSE`) |
+| `emil-design-eng` | github.com/emilkowalski/skills (`skills/`) | 8660acef2380863cd8a6f40febd208e4f396d0d2 | MIT (`LICENSE`) |
 
 To update one: clone the upstream at its newest commit, read the diff (skills are instructions: look for anything
 that runs commands, fetches, or contradicts Everroom's rules), copy it over and change the commit here.
@@ -38,3 +40,8 @@ third-party analytics are examples only: Everroom has none (*Privacy first*).
 `playwright-best-practices` uses the preinstalled Chromium: never `npx playwright install`.
 
 `svelte-code-writer` runs `npx @sveltejs/mcp`, which is a pinned dev dependency: npx uses the installed version.
+
+The `illustration-*` skills draw hand-written SVG from Node kits in their `scripts/` (no network, no image models);
+`render.mjs` uses the preinstalled Playwright. Their palettes and subjects (coding scenes, a hot-pink card) are
+starting points: Everroom's look is `docs/brand.md` (moss, linen, wood, orchid, lamplight; old-fashioned, rooted in
+nature), and it wins. They are ignored by ESLint (`eslint.config.js`).
