@@ -1,0 +1,10 @@
+import { build } from 'rolldown';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+const out = await build({ input: 'src/main.js', write: false, output: { format: 'esm', minify: !process.env.DEV, codeSplitting: false } });
+const js = out.output[0].code;
+const meta = readFileSync('data.json', 'utf8');
+const data = readFileSync('data.bin.gz').toString('base64');
+const html = readFileSync('template.html', 'utf8').replace('__META__', () => meta).replace('__DATA__', () => data).replace('__JS__', () => js.replace(/<\/script/g, '<\\/script'));
+mkdirSync('dist', { recursive: true });
+writeFileSync('dist/vela.html', html);
+console.log('js', (js.length / 1e3).toFixed(0), 'kB; html', (html.length / 1e6).toFixed(2), 'MB');
