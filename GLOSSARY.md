@@ -10,6 +10,8 @@ still open.
 - **Host** – a guest trusted to keep a room kind: welcomes, calms, and acts on reports. A host can mute a guest,
   move a guest out of a room and suspend an account. At first, hosts are named by the owner. *Draft.*
 - **World** – the 3D Everroom a guest steps into from the website: cafés to walk into, built in code.
+- **The fox host** – the fox who stands by the counter in every café and welcomes guests with a few written lines.
+  A figure of the house, not a guest and not a **Host**; it does not chat.
 - **Café** – a house in the world that a guest walks into: warm, lamplit, with the orchid in the window. A café holds
   one or more rooms. Not a real-world place (that is a **Place**).
 - **Room** – a space inside a café where guests are together at the same time (a reading room, a game room, a

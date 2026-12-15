@@ -19,12 +19,8 @@ What gets built next, in order. Take the first item that is not done; each item 
 The owner's direction (2026-12-15): Everroom is a 3D place in the browser where people walk around, settle into
 cosy cafés and hang out together. The website (milestone 1) is its front door.
 
-6. **The world, designed** – `/grill-with-docs` with the owner before any code: what a guest sees first, how they
-   move on a phone, what a café and a room are in 3D (`GLOSSARY.md`), how many people share a space, how guests
-   meet and talk, and how safety works there from day one (*Safe by default*: reporting, blocking, hosts). Ends in
-   ADRs: the 3D engine (three.js, as in Caralune, is the first candidate) and real-time presence (Cloudflare
-   Durable Objects, ADR 0002), and the art direction in 3D (`docs/brand.md`: old-fashioned, cosy, rooted in
-   nature).
+6. ~~**The world, designed**~~ – done: `docs/specs/world.md`, `GLOSSARY.md`, ADR 0004 (plain three.js), 0005 (each
+   room a Durable Object) and 0006 (art direction in 3D).
 7. **One café to walk in** – a single 3D café, alone, on a phone: walk, sit down, the lamp lit. Shown to the owner
    as a preview.
 
