@@ -80,6 +80,8 @@ their limits); Everroom's rules win.
   `illustration-line-interior`, `illustration-vintage-emblem`, in `docs/brand.md`'s palette.
 - 3D characters in code (three.js shapes, no model files): `character-3d` (Everroom's own; the fox host is its
   example).
+- Physically based characters in code (SMPL-style rig, Filament materials, ARKit expressions, lip-sync):
+  `pbr-character-lab` (ported from Caralune; worked example in its `examples/vela/`).
 - E2E: `playwright-best-practices`.
 - Finding new skills: `find-skills` (vercel-labs/skills; vendor what it finds, never `npx skills add`).
 - Swift: `swiftui-pro`, `swift-concurrency-pro`, `swift-testing-pro`, `swiftui-liquid-glass`.
