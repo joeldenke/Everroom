@@ -38,8 +38,8 @@ export default defineConfig(
 		},
 	},
 	{
-		// generated code and vendored skills
-		ignores: ['src/lib/paraglide/', '.claude/skills/'],
+		// generated code, vendored skills and the illustration generators in art/ (plain Node scripts)
+		ignores: ['src/lib/paraglide/', '.claude/skills/', 'art/'],
 	},
 	{
 		rules: {
