@@ -6,9 +6,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 type Vec3 = [number, number, number];
 
 export interface FoxScene {
-	wave: () => void;
-	/** Glides the camera to the orchid on the sill, or back; returns true when it is close. */
-	toggleOrchid: () => boolean;
 	dispose: () => void;
 }
 
@@ -98,20 +95,17 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	scene.background = new THREE.Color(C.night);
 	scene.fog = new THREE.Fog(C.night, 8, 18);
 	const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-	camera.position.set(1.5, 1.5, 5.4);
+	camera.position.set(1.05, 1.25, 4.1);
 	const controls = new OrbitControls(camera, canvas);
-	controls.target.set(0, 1, -0.3);
+	controls.target.set(0, 0.92, -0.45);
 	controls.enablePan = false;
 	controls.enableZoom = false; // the page scrolls on a phone; turning is enough
 	controls.enableDamping = true;
 	controls.maxPolarAngle = Math.PI * 0.52;
-	controls.autoRotate = !calm;
-	controls.autoRotateSpeed = 0.9;
-	let goal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
-	controls.addEventListener('start', () => {
-		controls.autoRotate = false;
-		goal = null;
-	});
+	// The room has a wall behind the fox, so the guest turns within the doorway, not around it.
+	controls.minAzimuthAngle = -0.75;
+	controls.maxAzimuthAngle = 0.85;
+	controls.minPolarAngle = Math.PI * 0.3;
 
 	const M = {
 		dark: mat(C.bark, { roughness: 0.7 }),
@@ -261,7 +255,8 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	const [leftEar, rightEar] = ears;
 
 	// The room: a round wooden floor, a rug and one hanging lamp.
-	add(scene, new THREE.CylinderGeometry(1.62, 1.68, 0.1, 64), M.wood, [0, -0.05, 0], [1, 1, 1], [0, 0, 0], false);
+	// Seen through the page's arch, the room runs past every edge: a wide floor and a wall, no stage.
+	add(scene, new THREE.BoxGeometry(12, 0.1, 8), M.wood, [0, -0.05, 0], [1, 1, 1], [0, 0, 0], false);
 	add(
 		scene,
 		new THREE.CylinderGeometry(0.95, 0.95, 0.012, 64),
@@ -314,7 +309,12 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 
 	// The window: a moss wall shaped like the mark's arch, a wooden frame, the night outside.
 	const WZ = -1.22;
-	const wallShape = archShape(1, 0, 1.3);
+	const wallShape = new THREE.Shape();
+	wallShape.moveTo(-6, 0);
+	wallShape.lineTo(-6, 5);
+	wallShape.lineTo(6, 5);
+	wallShape.lineTo(6, 0);
+	wallShape.closePath();
 	wallShape.holes.push(archShape(0.5, 0.8, 1.35));
 	add(
 		scene,
@@ -440,12 +440,8 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	bud(0.95, [0.022, 0.03, 0.022], 0.9);
 	bud(1, [0.016, 0.022, 0.016], 1.2);
 
-	const views = {
-		orchid: { pos: new THREE.Vector3(0.95, 1.95, 0.95), target: new THREE.Vector3(0.18, 1.4, WZ + 0.2) },
-		room: { pos: new THREE.Vector3(1.5, 1.5, 5.4), target: new THREE.Vector3(0, 1, -0.3) },
-	};
-	let near = false;
-	let waveStart = -10;
+	// The host greets each guest once with a wave, a moment after the room appears.
+	let waveStart = calm ? -10 : Number.NaN;
 
 	const resize = () => {
 		const w = canvas.clientWidth;
@@ -453,7 +449,8 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 		if (w === 0 || h === 0) return;
 		renderer.setSize(w, h, false);
 		camera.aspect = w / h;
-		camera.fov = w < h ? 38 : 30;
+		// A tall arch on a phone needs the wider lens to keep the window and the fox in view together.
+		camera.fov = w < h ? 46 : 36;
 		camera.updateProjectionMatrix();
 	};
 	const sizer = new ResizeObserver(resize);
@@ -463,10 +460,12 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	const frame = (ms: number) => {
 		const t = ms / 1000;
 		const k = calm ? 0 : 1;
+		if (Number.isNaN(waveStart)) waveStart = t + 1.2;
 		torso.position.y = 0.34 + Math.sin(t * 1.7) * 0.008 * k;
 		torso.scale.set(1 + Math.sin(t * 1.7) * 0.012 * k, 1, 1 + Math.sin(t * 1.7) * 0.012 * k);
 		head.rotation.set(Math.sin(t * 0.9) * 0.04 * k, Math.sin(t * 0.5) * 0.16 * k, Math.sin(t * 0.7) * 0.05 * k);
 		tail.rotation.z = Math.sin(t * 1.3) * 0.28 * k;
+		fox.rotation.y = Math.sin(t * 0.22) * 0.3 * k;
 		const twitch = Math.max(0, Math.sin(t * 0.8 + 1) - 0.96) * 6 * k;
 		leftEar.rotation.z = 0.3 + twitch;
 		rightEar.rotation.z = -0.3;
@@ -483,10 +482,6 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 			s.material.opacity = k ? Math.sin(u * Math.PI) * 0.3 : 0.18;
 		});
 		spray.rotation.z = Math.sin(t * 0.8) * 0.02 * k;
-		if (goal) {
-			camera.position.lerp(goal.pos, calm ? 1 : 0.07);
-			controls.target.lerp(goal.target, calm ? 1 : 0.07);
-		}
 		controls.update();
 		renderer.render(scene, camera);
 	};
@@ -502,15 +497,6 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	visibility.observe(canvas);
 
 	return {
-		wave: () => {
-			waveStart = performance.now() / 1000;
-		},
-		toggleOrchid: () => {
-			near = !near;
-			goal = near ? views.orchid : views.room;
-			controls.autoRotate = false;
-			return near;
-		},
 		dispose: () => {
 			renderer.setAnimationLoop(null);
 			visibility.disconnect();

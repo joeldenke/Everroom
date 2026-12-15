@@ -96,14 +96,10 @@ test('the band says Everroom is being built and can be paused', async ({ page })
 	await expect(band.getByRole('button', { name: 'Spela' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the fox host stands in 3D with the orchid in the window', async ({ page }) => {
+test('the fox host stands in 3D under the title, with no demo controls', async ({ page }) => {
 	await page.goto('/');
 
 	await expect(page.getByRole('img', { name: /Räven, Everrooms värd/ })).toBeVisible();
-	const wave = page.getByRole('button', { name: 'Vinka' });
-	await expect(wave).toBeEnabled();
-	await wave.click();
-	const orchid = page.getByRole('button', { name: 'Se orkidén' });
-	await orchid.click();
-	await expect(orchid).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('canvas')).toHaveAttribute('width', /\d+/);
+	await expect(page.locator('section.door').getByRole('button')).toHaveCount(0);
 });

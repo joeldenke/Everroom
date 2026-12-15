@@ -1,0 +1,61 @@
+/* Everroom's ground: the café after sunset (docs/brand.md, night column). One place for the palette and type. */
+:root {
+	color-scheme: dark;
+	--night: #17221c;
+	--night-deep: #0f1813;
+	--linen: #efe7d8;
+	--linen-soft: #cfc6b4;
+	--moss: #4f6b45;
+	--moss-night: #7f9c72;
+	--wood: #b98a66;
+	--orchid: #e08ab5;
+	--lamp: #f2c46d;
+	--font-display: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+	--font-text: 'Literata Variable', Georgia, serif;
+	--gutter: clamp(1.25rem, 5vw, 2.5rem);
+	--measure-wide: 68rem;
+}
+
+body {
+	margin: 0;
+	background: var(--night);
+	color: var(--linen);
+	font-family: var(--font-text);
+	font-size: 1.0625rem;
+	line-height: 1.6;
+	font-variant-numeric: oldstyle-nums;
+	-webkit-font-smoothing: antialiased;
+	caret-color: var(--lamp);
+}
+
+::selection {
+	background: var(--lamp);
+	color: var(--night);
+}
+
+h1,
+h2 {
+	font-family: var(--font-display);
+	font-weight: 600;
+	line-height: 1.02;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+	margin: 0;
+}
+
+a {
+	color: var(--linen);
+	text-decoration-color: var(--wood);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.22em;
+}
+
+a:hover {
+	text-decoration-color: var(--lamp);
+}
+
+:focus-visible {
+	outline: 3px solid var(--orchid);
+	outline-offset: 3px;
+	border-radius: 2px;
+}

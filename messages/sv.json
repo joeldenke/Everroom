@@ -8,14 +8,12 @@
 	"error_home": "Till startsidan",
 	"banner_label": "Nytt från bygget",
 	"banner_building": "Bygget pågår, kom gärna och titta in",
-	"banner_lamp": "Lampan är alltid tänd",
+	"banner_lamp": "Teet är varmt",
 	"banner_chair": "Snart finns en ledig stol för dig",
 	"banner_soon": "Ett kafé i 3D, att gå runt i",
 	"banner_pause": "Pausa",
 	"banner_play": "Spela",
 	"fox_label": "Räven, Everrooms värd, i en tröja i mossgrönt och en halsduk i orkidé, med en rykande mugg under lampan. Bakom står orkidén i det välvda fönstret.",
-	"fox_caption": "Räven håller lampan tänd. Orkidén står alltid i fönstret. Dra för att vrida.",
-	"fox_wave": "Vinka",
-	"fox_orchid": "Se orkidén",
-	"fox_fallback": "Räven sitter vid fönstret, men din webbläsare kan inte visa 3D just nu."
+	"idea_heading": "Lampan är alltid tänd.",
+	"idea_body": "Ett snällt kafé som aldrig stänger. Kom in, slå dig ner, spela något, bygg något, träffa någon."
 }
