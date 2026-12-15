@@ -28,6 +28,7 @@
 		"@sveltejs/mcp": "0.1.31",
 		"@sveltejs/vite-plugin-svelte": "7.3.3",
 		"@types/node": "22.20.8",
+		"@types/three": "0.187.0",
 		"@vitest/browser-playwright": "5.1.2",
 		"eslint": "10.17.0",
 		"eslint-config-prettier": "10.2.0",
@@ -46,5 +47,8 @@
 	},
 	"engines": {
 		"node": ">=22"
+	},
+	"dependencies": {
+		"three": "0.187.0"
 	}
 }

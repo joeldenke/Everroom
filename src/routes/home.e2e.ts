@@ -85,3 +85,25 @@ for (const [path, canonical] of [
 		);
 	});
 }
+
+test('the band says Everroom is being built and can be paused', async ({ page }) => {
+	await page.goto('/');
+
+	const band = page.getByRole('complementary', { name: 'Nytt från bygget' });
+	await expect(band.getByRole('listitem').filter({ hasText: 'Bygget pågår' })).toBeVisible();
+	const pause = band.getByRole('button', { name: 'Pausa' });
+	await pause.click();
+	await expect(band.getByRole('button', { name: 'Spela' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the fox host stands in 3D with the orchid in the window', async ({ page }) => {
+	await page.goto('/');
+
+	await expect(page.getByRole('img', { name: /Räven, Everrooms värd/ })).toBeVisible();
+	const wave = page.getByRole('button', { name: 'Vinka' });
+	await expect(wave).toBeEnabled();
+	await wave.click();
+	const orchid = page.getByRole('button', { name: 'Se orkidén' });
+	await orchid.click();
+	await expect(orchid).toHaveAttribute('aria-pressed', 'true');
+});

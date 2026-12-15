@@ -5,5 +5,17 @@
 	"home_status": "We are building Everroom right now.",
 	"language_nav_label": "Language",
 	"error_title": "This page does not exist",
-	"error_home": "To the home page"
+	"error_home": "To the home page",
+	"banner_label": "News from the build",
+	"banner_building": "The building is under way, come and have a look",
+	"banner_lamp": "The lamp is always lit",
+	"banner_chair": "Soon there is a free chair for you",
+	"banner_soon": "A café in 3D, to walk around in",
+	"banner_pause": "Pause",
+	"banner_play": "Play",
+	"fox_label": "The fox, Everroom's host, in a moss green sweater and an orchid scarf, holding a steaming mug under the lamp. Behind it the orchid stands in the arched window.",
+	"fox_caption": "The fox keeps the lamp lit. The orchid always stands in the window. Drag to turn.",
+	"fox_wave": "Wave",
+	"fox_orchid": "See the orchid",
+	"fox_fallback": "The fox is sitting by the window, but your browser cannot show 3D right now."
 }
