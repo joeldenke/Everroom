@@ -20,7 +20,7 @@
     "frontend-design@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
     "context7@claude-plugins-official": true,
-    "design@knowledge-work-plugins": false,
+    "design@knowledge-work-plugins": true,
     "product-management@knowledge-work-plugins": false,
     "engineering@knowledge-work-plugins": false,
     "legal@knowledge-work-plugins": false,
