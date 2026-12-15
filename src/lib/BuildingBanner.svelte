@@ -25,20 +25,23 @@
 </aside>
 
 <style>
+	/* A painted sign across the café wall: full width, between the door and the words. */
 	.band {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
-		background: #4f6b45;
-		color: #efe7d8;
-		padding-inline-end: 0.5rem;
+		gap: 0.75rem;
+		margin-inline: calc(50% - 50vw);
+		padding-inline-end: var(--gutter);
+		border-block: 1px solid rgb(185 138 102 / 0.45);
+		background: var(--night-deep);
+		color: var(--linen);
 	}
 
 	.track {
 		flex: 1;
 		display: flex;
 		overflow: hidden;
-		mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+		mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
 	}
 
 	ul {
@@ -47,23 +50,27 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		animation: drift 40s linear infinite;
+		animation: drift 48s linear infinite;
 	}
 
 	li {
-		padding: 0.6rem 1.25rem;
+		display: flex;
+		align-items: center;
+		padding: 0.85rem 0 0.85rem 2.25rem;
+		font-family: var(--font-display);
+		font-size: 1.375rem;
+		font-style: italic;
 		white-space: nowrap;
 	}
 
 	li::after {
 		content: '';
-		display: inline-block;
-		inline-size: 0.4rem;
-		block-size: 0.4rem;
-		margin-inline-start: 2.5rem;
-		vertical-align: middle;
+		inline-size: 0.35rem;
+		block-size: 0.35rem;
+		margin-inline-start: 2.25rem;
 		border-radius: 50%;
-		background: #f2c46d;
+		background: var(--lamp);
+		box-shadow: 0 0 0.6rem 0.1rem rgb(242 196 109 / 0.5);
 	}
 
 	.paused ul {
@@ -71,21 +78,28 @@
 	}
 
 	button {
+		flex-shrink: 0;
 		font: inherit;
 		font-size: 0.875rem;
 		min-block-size: 44px;
 		min-inline-size: 44px;
-		padding: 0.25rem 0.75rem;
+		padding: 0.25rem 1rem;
 		border-radius: 999px;
-		border: 1px solid #efe7d8;
+		border: 1px solid rgb(239 231 216 / 0.5);
 		background: transparent;
-		color: inherit;
+		color: var(--linen);
 		cursor: pointer;
+		transition:
+			border-color 160ms ease-out,
+			background-color 160ms ease-out;
 	}
 
-	button:focus-visible {
-		outline: 3px solid #f2c46d;
-		outline-offset: 2px;
+	button:hover {
+		border-color: var(--lamp);
+	}
+
+	button:active {
+		background: rgb(242 196 109 / 0.12);
 	}
 
 	@keyframes drift {
@@ -97,15 +111,13 @@
 	@media (prefers-reduced-motion: reduce) {
 		ul {
 			animation: none;
+			flex-wrap: wrap;
+			flex-shrink: 1;
 		}
 
 		ul[aria-hidden='true'],
 		button {
 			display: none;
-		}
-
-		.track {
-			flex-wrap: wrap;
 		}
 	}
 </style>

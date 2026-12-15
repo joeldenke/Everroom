@@ -9,10 +9,107 @@
 	<meta name="description" content={m.site_tagline()} />
 </svelte:head>
 
+<section class="door" aria-labelledby="title">
+	<div class="words">
+		<h1 id="title">{m.site_title()}</h1>
+		<p class="lede">{m.site_tagline()}</p>
+	</div>
+
+	<!-- The mark, at the size of a door: a moss arch with the room inside, a wooden threshold below. -->
+	<div class="arch">
+		<div class="room"><FoxHost /></div>
+	</div>
+	<div class="threshold" aria-hidden="true"></div>
+</section>
+
 <BuildingBanner />
 
-<h1>{m.site_title()}</h1>
-<p>{m.site_tagline()}</p>
-<p>{m.home_status()}</p>
+<section class="idea" aria-labelledby="idea">
+	<h2 id="idea">{m.idea_heading()}</h2>
+	<p>{m.idea_body()}</p>
+	<p class="status">{m.home_status()}</p>
+</section>
 
-<FoxHost />
+<style>
+	.door {
+		display: grid;
+		gap: 1.75rem;
+		padding-block: 1.5rem 0;
+	}
+
+	h1 {
+		font-size: clamp(3.5rem, 16vw, 6rem);
+		color: var(--linen);
+	}
+
+	.lede {
+		margin: 0.75rem 0 0;
+		max-inline-size: 30ch;
+		font-size: clamp(1.125rem, 2.4vw, 1.3rem);
+		line-height: 1.5;
+		color: var(--linen-soft);
+	}
+
+	.arch {
+		padding: 0.6rem 0.6rem 0;
+		border-radius: 50vmin 50vmin 0 0 / 40vmin 40vmin 0 0;
+		background: var(--moss);
+		box-shadow: 0 2.5rem 4rem -1.5rem rgb(242 196 109 / 0.18);
+	}
+
+	.room {
+		block-size: min(72svh, 40rem);
+		border-radius: inherit;
+		overflow: hidden;
+		background: var(--night-deep);
+	}
+
+	.threshold {
+		block-size: 0.75rem;
+		margin-inline: -0.75rem;
+		border-radius: 0.375rem;
+		background: var(--wood);
+	}
+
+	.idea {
+		max-inline-size: 36rem;
+		padding-block: 3.5rem 5rem;
+	}
+
+	h2 {
+		font-size: clamp(2.25rem, 8vw, 3.5rem);
+		color: var(--lamp);
+	}
+
+	.idea p {
+		margin: 1rem 0 0;
+		max-inline-size: 60ch;
+	}
+
+	.status {
+		font-style: italic;
+		color: var(--moss-night);
+	}
+
+	@media (min-width: 52rem) {
+		.door {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+			grid-template-rows: 1fr auto;
+			column-gap: clamp(2rem, 5vw, 4rem);
+			row-gap: 0;
+			align-items: center;
+			padding-block-start: 3rem;
+		}
+
+		.arch {
+			grid-column: 2;
+			grid-row: 1;
+		}
+
+		.threshold {
+			grid-column: 1 / -1;
+			grid-row: 2;
+			margin-inline: 0;
+		}
+	}
+</style>

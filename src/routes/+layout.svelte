@@ -4,6 +4,10 @@
 	import LanguageSwitch from '#lib/LanguageSwitch.svelte';
 	import { baseLocale, locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import { canonicalUrl } from '#lib/site.js';
+	import '@fontsource/cormorant-garamond/latin-600.css';
+	import '@fontsource-variable/literata/opsz.css';
+	import '@fontsource-variable/literata/opsz-italic.css';
+	import '#lib/theme.css';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -35,16 +39,19 @@
 		display: contents;
 	}
 
-	:global(body) {
-		margin: 0;
-		font-family: system-ui, sans-serif;
-		line-height: 1.5;
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 1rem;
+		max-inline-size: var(--measure-wide);
+		margin-inline: auto;
+		padding-inline: var(--gutter);
 	}
 
-	header,
 	main {
-		max-inline-size: 40rem;
+		max-inline-size: var(--measure-wide);
 		margin-inline: auto;
-		padding-inline: 1rem;
+		padding-inline: var(--gutter);
 	}
 </style>
