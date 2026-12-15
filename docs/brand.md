@@ -55,6 +55,9 @@ Old-fashioned, cosy and rooted in nature: a reading room, a greenhouse and a caf
   `illustration-*` skills in this palette. The hero (`docs/art/hero.svg`, from `art/hero.mjs`): a fox host at the
   café table by the night window, a game between two mugs, a free chair under the lamp, the orchid on the sill. Change the script, never
   the SVG.
+- **The world in 3D** (ADR 0007): realistic, physically based light and materials, built in code: old American
+  oak, velvet, brass, marble, lanterns and plants, warm lamplight at night and greenhouse light by day. Pictures on
+  the website stay drawn.
 - **Motion:** slow and small (a flickering lamp, steam, a leaf). Off under reduced motion.
 
 ## Never

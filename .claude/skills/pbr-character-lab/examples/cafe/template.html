@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Everroom café study</title>
+<meta name="description" content="En fysiskt ljussatt studie av ett café i amerikansk ek, byggd helt i kod: sammetsgardiner, Chesterfieldsoffor, lyktor och en gammaldags espressobar. Kväll och dag.">
+<style>
+  :root { color-scheme: dark; --ink: #efe7d8; --dim: #c9bda6; --panel: rgba(28, 22, 17, 0.78); --lamp: #f2c46d; --line: rgba(242, 196, 109, 0.35); }
+  html, body { margin: 0; height: 100%; background: #14100c; overflow: hidden; font: 15px/1.35 Georgia, "Iowan Old Style", "Palatino Linotype", serif; color: var(--ink); }
+  canvas { display: block; touch-action: none; }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; color: var(--dim); letter-spacing: 0.02em; }
+  .bar { position: fixed; left: 16px; right: 16px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+  .top { top: max(12px, env(safe-area-inset-top)); justify-content: space-between; align-items: flex-start; }
+  .bottom { bottom: max(14px, env(safe-area-inset-bottom)); justify-content: center; }
+  .group { pointer-events: auto; display: flex; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 10px; min-height: 44px; min-width: 44px; padding: 0 14px; cursor: pointer; }
+  button[aria-pressed="true"] { background: rgba(242, 196, 109, 0.18); border-color: var(--line); color: #fff4dc; }
+  button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+  #hud { pointer-events: none; font: 12px/1.3 ui-monospace, "SF Mono", Menlo, monospace; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; min-height: 16px; }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .right { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  body.clean .bar { display: none; }
+</style>
+</head>
+<body>
+<h1>Everroom café study</h1>
+<div id="status">Caféet dukas fram…</div>
+<div class="bar top">
+  <div id="hud" aria-hidden="true"></div>
+  <div class="right">
+  <div class="group" role="group" aria-label="Tid på dygnet">
+    <button type="button" data-preset="kvall" aria-pressed="true">Kväll</button>
+    <button type="button" data-preset="dag" aria-pressed="false">Dag</button>
+  </div>
+  <div class="group" role="group" aria-label="Bildkvalitet">
+    <button type="button" data-q="auto" aria-pressed="true">Auto</button>
+    <button type="button" data-q="lag" aria-pressed="false">Låg</button>
+    <button type="button" data-q="medel" aria-pressed="false">Medel</button>
+    <button type="button" data-q="hog" aria-pressed="false">Hög</button>
+  </div>
+  </div>
+</div>
+<div class="bar bottom">
+  <nav class="group" aria-label="Kameraplatser">
+    <button type="button" data-spot="entre" aria-pressed="true">Entrén</button>
+    <button type="button" data-spot="bar" aria-pressed="false">Baren</button>
+    <button type="button" data-spot="soffor" aria-pressed="false">Soffhörnan</button>
+    <button type="button" data-spot="fonster" aria-pressed="false">Fönstret</button>
+  </nav>
+</div>
+<script type="module">__JS__</script>
+</body>
+</html>
