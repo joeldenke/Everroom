@@ -14,6 +14,8 @@ paths:
 - A new page gets an end-to-end test with axe and is added to the CSP test (see `src/routes/home.e2e.ts`).
 - CSP: no inline `style=""` or `<script>`, no third-party origins. If SvelteKit itself needs one (like the route
   announcer), allow exactly its hash in `vite.config.ts` with a comment, never `unsafe-inline`.
+- Colours, type and surfaces only from the tokens in `src/lib/styles/global.css` (night via `prefers-color-scheme`).
+  Fonts are `@fontsource-variable` packages bundled by Vite, never a font CDN (CSP `font-src 'self'`).
 - Svelte 5 runes only (`$state`, `$derived`, `$props`); check new components with `svelte-code-writer`'s autofixer.
 - Playwright uses the preinstalled Chromium: `@playwright/test` stays pinned to 1.63.0 (the same as Caralune); bump
   only together with the browser.

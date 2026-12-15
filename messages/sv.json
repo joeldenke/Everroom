@@ -5,5 +5,8 @@
 	"home_status": "Vi bygger Everroom just nu.",
 	"language_nav_label": "Språk",
 	"error_title": "Sidan finns inte",
-	"error_home": "Till startsidan"
+	"error_home": "Till startsidan",
+	"home_line": "Lampan är alltid tänd.",
+	"home_lead": "Ett snällt kafé som aldrig stänger. Kom in, slå dig ner, spela något, bygg något, träffa någon.",
+	"home_scene_label": "Ett litet kafé i skogsbrynet med tända välvda fönster och en öppen dörr, en orkidé på tröskeln."
 }

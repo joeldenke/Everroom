@@ -7,6 +7,17 @@ test('the home page is in Swedish by default', async ({ page }) => {
 	await expect(page.locator('html')).toHaveAttribute('lang', 'sv');
 	await expect(page.getByRole('heading', { level: 1, name: 'Everroom' })).toBeVisible();
 	await expect(page.getByText('En community där människor möts')).toBeVisible();
+	await expect(page.getByRole('img', { name: /Ett litet kafé i skogsbrynet/ })).toBeVisible();
+});
+
+test('titles and text use the self-hosted book serifs', async ({ page }) => {
+	await page.goto('/');
+	await page.evaluate(() => document.fonts.ready);
+
+	const loaded = await page.evaluate(() =>
+		['Cormorant Garamond Variable', 'Literata Variable'].map((family) => document.fonts.check(`16px "${family}"`)),
+	);
+	expect(loaded).toEqual([true, true]);
 });
 
 test('the language switch leads to English and back', async ({ page }) => {

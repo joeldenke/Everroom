@@ -1,0 +1,119 @@
+/* Everroom's palette, type and surfaces (docs/brand.md). Night is the same room after sunset, not a dark theme. */
+@import '@fontsource-variable/cormorant-garamond/wght.css';
+@import '@fontsource-variable/cormorant-garamond/wght-italic.css';
+@import '@fontsource-variable/literata/opsz.css';
+
+:root {
+	color-scheme: light dark;
+
+	--linen: #efe7d8;
+	--bark: #2c241d;
+	--lamplight: #f2c46d;
+
+	--ground: var(--linen);
+	--ink: var(--bark);
+	--ink-soft: #5b4a3c;
+	--moss: #4f6b45;
+	--wood: #8a5a3b;
+	--orchid: #b04a7f;
+	--lamp: var(--lamplight);
+	--rule: color-mix(in oklab, var(--wood) 45%, var(--ground));
+
+	/* The drawn scene. */
+	--sky: #dfe2cc;
+	--sky-low: #ece2c6;
+	--hill-far: #b9c2a0;
+	--hill-mid: #8fa27c;
+	--hill-near: #63805a;
+	--tree: #44603d;
+	--tree-far: #7f9670;
+	--wall: #9a6a48;
+	--wall-shade: #7c5237;
+	--roof: #4a3427;
+	--line: #2c241d;
+	--bulb: #fff3d1;
+	--shadow-lifted: 0 1.5rem 3rem -1.5rem rgb(44 36 29 / 0.45);
+	--star: transparent;
+
+	--font-display: 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, serif;
+	--font-text: 'Literata Variable', Literata, Georgia, serif;
+
+	--measure: 34rem;
+	--radius-worn: 0.6rem;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--ground: #17221c;
+		--ink: var(--linen);
+		--ink-soft: #c9bfac;
+		--moss: #7f9c72;
+		--wood: #b98a66;
+		--orchid: #e08ab5;
+
+		--sky: #17221c;
+		--sky-low: #22302a;
+		--hill-far: #26362d;
+		--hill-mid: #1f2e25;
+		--hill-near: #1a271f;
+		--tree: #132019;
+		--tree-far: #22322a;
+		--wall: #5e4130;
+		--wall-shade: #4a3226;
+		--roof: #2a1f18;
+		--line: #0d1510;
+		--shadow-lifted: 0 1.5rem 3rem -1.5rem rgb(0 0 0 / 0.6);
+		--star: #efe7d8;
+	}
+}
+
+html {
+	background: var(--ground);
+	color: var(--ink);
+	font-family: var(--font-text);
+	font-size: 100%;
+	line-height: 1.6;
+	font-variant-numeric: oldstyle-nums;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	min-block-size: 100svh;
+}
+
+::selection {
+	background: color-mix(in oklab, var(--lamp) 70%, var(--ground));
+	color: var(--bark);
+}
+
+:focus-visible {
+	outline: 2px solid var(--orchid);
+	outline-offset: 3px;
+	border-radius: 2px;
+}
+
+a {
+	color: inherit;
+	text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.22em;
+}
+
+a:hover {
+	text-decoration-color: var(--orchid);
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--font-display);
+	font-weight: 600;
+	line-height: 1.05;
+	text-wrap: balance;
+}
+
+p {
+	text-wrap: pretty;
+}
