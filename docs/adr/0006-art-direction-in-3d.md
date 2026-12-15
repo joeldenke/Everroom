@@ -1,6 +1,6 @@
 # 0006 – Art direction in 3D: a drawing given depth
 
-Date: 2026-12-15. Status: accepted (the owner, in `/grill-with-docs` for roadmap item 6).
+Date: 2026-12-15. Status: superseded by ADR 0007 (realistic light and materials), the same day.
 
 ## Context
 `docs/brand.md` asks for old-fashioned, cosy and rooted in nature: warm wood, paper, lamplight, plants, thin ink

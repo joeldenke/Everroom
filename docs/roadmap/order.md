@@ -20,8 +20,9 @@ The owner's direction (2026-12-15): Everroom is a 3D place in the browser where 
 cosy cafés and hang out together. The website (milestone 1) is its front door.
 
 6. ~~**The world, designed**~~ – done: `docs/specs/world.md`, `GLOSSARY.md`, ADR 0004 (plain three.js), 0005 (each
-   room a Durable Object) and 0006 (art direction in 3D).
-7. **One café to walk in** – a single 3D café, alone, on a phone: walk, sit down, the lamp lit. Shown to the owner
+   room a Durable Object) and 0006 (art direction in 3D, superseded the same day by 0007: realistic light and
+   materials, from the café study in `.claude/skills/pbr-character-lab/examples/cafe/`).
+7. **One café to walk in** – the café study made walkable, alone, on a phone: walk, sit down, the lamp lit. Shown to the owner
    as a preview.
 8. **Together in a room** – presence in real time (ADR 0005), gestures, block, report and hosts, the 2D view.
 9. **Accounts and table talk** – a name and a sign-in link, 18 and over (its own ADR), text talk at a table.

@@ -19,7 +19,7 @@ avoid: a heavy post-processing chain, model files, a phone budget never measured
 - Everything is built in code from simple shapes (skill `character-3d`); no model files, no image models.
 - No post-processing passes. Pixel ratio capped (2 at most, lower on the low quality level), quality steps down by
   itself when the frame rate drops, motion off under `prefers-reduced-motion`.
-- Budget: the world's code at most about 250 KB compressed, a steady 30 fps on a mid-range phone; both checked in
+- Budget (sharpened by ADR 0007: 60 fps, about 150k triangles, one real light): the world's code at most about 250 KB compressed, a steady 30 fps on a mid-range phone; both checked in
   `scripts/check-q.sh` (size) and on a real phone by the owner (frame rate).
 
 ## Consequences

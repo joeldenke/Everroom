@@ -8,7 +8,8 @@ description: Build a character entirely in code as a physically based lab page -
 Ported from Caralune (`.claude/skills/pbr-character-lab` and `lab/vela` at 2581387; Caralune also has the smaller
 `lab/pip`). `character-3d` is the simpler sibling for the fox host and other mascots made of a few shapes; this skill
 is for a parametric, skinned, physically rendered character (an avatar test, a host with expressions and lip-sync).
-The worked example is `examples/vela/` (a fantasy mage with ARKit expressions and Swedish lip-sync). A lab is a test
+The worked examples are `examples/vela/` and `examples/cafe/` (a full-size café: oak, velvet, a lever
+espresso machine, lanterns; baked per-vertex light and adaptive quality, 60 fps on a phone, ADR 0007) (a fantasy mage with ARKit expressions and Swedish lip-sync). A lab is a test
 page, not part of the site: never put it in `src/`. Work in a scratch folder outside the repo (the repo's tsconfig
 breaks rolldown's resolution inside it):
 

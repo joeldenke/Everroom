@@ -1,7 +1,7 @@
 # The world
 
 What the 3D world does. Decided with the owner in `/grill-with-docs` (roadmap item 6); words from `GLOSSARY.md`;
-why in ADR 0004 (engine), 0005 (rooms in real time) and 0006 (art direction).
+why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light and materials).
 
 ## Arriving
 - The website is the front door. Its one accent is *Step inside*; only then does the world load. Without WebGL, on a
@@ -65,5 +65,5 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0006 (art direction).
   sit down, talk, gestures, block and report. It is what screen readers and axe check.
 
 ## Phone budget
-- The world's code at most about 250 KB compressed; a steady 30 fps on a mid-range phone, quality stepping down by
-  itself. Sound off until the guest turns it on.
+- The world's code at most about 250 KB compressed; 60 fps on a mid-range phone (ADR 0007), quality stepping down by
+  itself; Auto, Low, Medium and High. Sound off until the guest turns it on.
