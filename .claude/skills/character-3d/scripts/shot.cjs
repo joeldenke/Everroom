@@ -28,7 +28,7 @@ const server = createServer((req, res) => {
 	await tab.screenshot({ path: 'shot-idle.png' });
 	if (click) {
 		await tab.click(click);
-		await tab.waitForTimeout(900);
+		await tab.waitForTimeout(9000);
 		await tab.screenshot({ path: 'shot-action.png' });
 	}
 	await browser.close();

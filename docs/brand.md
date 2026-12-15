@@ -19,7 +19,8 @@ a quiet mark, not a logo visitors must learn.
 The mark (`docs/art/mark.svg`; `static/favicon.svg` is its small form): a moss arch with lamplight inside and the
 orchid growing on the wooden threshold.
 The orchid always stands in the window: every picture of a room has it in a pot on the sill, drawn with the mark's
-bloom (three pointed sepals, two broad petals, a linen lip, a lamplight column) in orchid `#b04a7f`.
+bloom (three pointed sepals, two broad petals, a linen lip, a lamplight column) in orchid `#b04a7f`. In 3D it is the
+same bloom given depth (skill `character-3d`).
 
 ## Who walks in
 Anyone. We write first for the person who is alone tonight: lonely, between jobs, new in town, awake at 3 a.m.

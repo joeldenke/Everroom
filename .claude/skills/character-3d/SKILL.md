@@ -47,7 +47,14 @@ are no gaps from any angle. Use 48 or more segments on spheres; never flat shadi
 - **Light:** one warm `PointLight` (lamplight, casting soft shadows) up and to one side in front, a
   `HemisphereLight` so the shadow side is not black, a cool `DirectionalLight` from behind for the rim, a weak
   warm fill from the front. ACES tone mapping, night background with fog.
-- **Stage:** a round floor, one rug or ring under the feet, and the light's own lamp. Nothing else competes.
+- **Stage:** a round floor, one rug or ring under the feet, the light's own lamp, and behind the character the
+  moss wall shaped like the mark's arch with the night window. The orchid always stands on its sill
+  (`docs/brand.md`): keep the example's `bloom3d`, whose petals are the mark's own curves extruded and leaned.
+  Nothing else competes.
+- **Colour under the lamp:** warm light turns orchid pink into coral. Shift the base colour toward violet and add a
+  little emissive in the true brand colour (see `petalMat`), then check the hue in a render.
+- **Camera views:** a button may glide the camera to a detail (`views`); place it so the character's ears and tail
+  are not between the camera and the detail, and wait for the glide to finish before judging the screenshot.
 - **Motion:** slow sines at different speeds on different parts (breath 1.7, head 0.5 to 0.9, tail 1.3), a blink
   every few seconds, one rare ear twitch, one action on a button that eases in and out. All of it off under
   `prefers-reduced-motion`.
