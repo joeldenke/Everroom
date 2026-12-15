@@ -24,10 +24,28 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0006 (art direction).
 - Anyone can walk in, look around and make gestures without an account. Talking needs an account: a name and a
   sign-in link by email, 18 and over (its own ADR when talk is built).
 
-## Rooms and tables
+## Places in the world
+- **Cafés** are the larger, livelier houses; **cabins** are small houses in the forest with one room for at most six
+  guests, open to anyone. Private cabins for friends come later, with their own safety decision.
+
+## Rooms, tables and seats
 - A café holds one or more rooms. A room holds about twelve guests; when it is full, another copy of the same room
   opens, so nobody is turned away.
 - A table has two to six chairs. Sitting down joins the table's talk; standing up leaves it.
+- Armchairs in the corners belong to no table: sitting there joins no talk and nobody can speak to you there.
+- Behind the counter hang two aprons. Any guest can put one on and be the café's barista: serve a cup to someone (a
+  gesture, no account needed) and talk with people (an account, as for all talk). Put it down any time.
+
+## Games
+- Games are played at a table, never alone with a screen (belief 6). Seated, the cards lie in 2D over the table, big
+  enough to read and tap on a phone.
+- The first game is Spanish skitgubbe, two to five players; then other common card games one at a time (for example
+  vändtia and finns i sjön). Rules are pure logic, written test first; the game is decided in the room object, so
+  nobody sees another hand or cheats.
+- Patience is played at a café table where others can sit down, watch and give a tip.
+- Pinball stands in a café: one player at a time, others watch and queue. The machine shows only today's best score,
+  with no name. No list of people's scores anywhere (belief 4).
+- Folk games' rules are free to use; names, art and texts are always our own.
 
 ## Talking
 - At a table: text talk with the guests at that table. In the whole room: gestures only (wave, raise a cup, nod).

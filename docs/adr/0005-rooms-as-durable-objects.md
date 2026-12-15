@@ -20,6 +20,8 @@ the site's Worker.
   empty. A report is stored for 90 days, read only by hosts.
 - Blocking is enforced in the room object: a blocked guest's movement, gestures and lines are never sent to the
   guest who blocked them, and the other way round.
+- **Games are decided in the room object**: it holds the deck and each hand, deals and checks every move, and sends
+  each guest only what they may see.
 - The protocol and the rules (capacity, who sees whom, mute, move out) are pure TypeScript shared by the client and
   the room object, tested with Vitest.
 

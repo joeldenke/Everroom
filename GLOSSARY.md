@@ -14,6 +14,14 @@ still open.
   A figure of the house, not a guest and not a **Host**; it does not chat.
 - **Café** – a house in the world that a guest walks into: warm, lamplit, with the orchid in the window. A café holds
   one or more rooms. Not a real-world place (that is a **Place**).
+- **Cabin** – a small house in the forest with one room for at most six guests, open to anyone like a café: the
+  quiet place to be a few together.
+- **Barista** – a guest who has put on the apron and stands behind a café's counter, serving cups and talking with
+  people. Anyone can take a free apron and put it down any time; it gives no power and no rank. Not a **Host**.
+- **Armchair** – a seat in a corner, at no table: a guest there joins no talk and cannot be spoken to, but sees the
+  room and can make gestures.
+- **Game** – something played together at a table (a card game such as Spanish skitgubbe, patience with others
+  watching) or at a machine in a café (pinball, one at a time while others watch). No list of people's scores.
 - **Room** – a space inside a café where guests are together at the same time (a reading room, a game room, a
   workshop). A room holds about twelve guests; when it is full, another copy of the same room opens, so nobody is
   turned away.
