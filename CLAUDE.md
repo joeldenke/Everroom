@@ -12,7 +12,7 @@ branches and PRs are in English. User-facing text lives in text files, never har
 What Everroom believes in: `docs/beliefs.md` (decides close calls). What gets built next: `docs/roadmap/order.md`,
 and only there (read only the item it points to). What each feature does: `docs/specs/<area>.md`. Terms:
 `GLOSSARY.md`; use its words in code, comments and texts. Decisions and why: `docs/adr/`. Name and domain:
-`docs/domain.md`.
+`docs/domain.md`. Brand (voice, palette, type): `docs/brand.md`.
 Stack (ADR 0002): SvelteKit (Svelte 5, TypeScript) on Cloudflare Workers (`adapter-cloudflare`, pages prerendered as
 static assets, deployed by Workers Builds on every push to `main`), Paraglide for Swedish (`/`) and English (`/en/`),
 Vitest and Playwright. Live: https://everroom.se (`docs/domain.md`). Rules: `.claude/rules/web.md`.
