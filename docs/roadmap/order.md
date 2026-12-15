@@ -2,6 +2,10 @@
 
 What gets built next, in order. Take the first item that is not done; each item is one PR.
 
+**Free first (owner's decision, 2026-12-15):** until the owner says otherwise, everything runs on free tiers
+(Cloudflare Workers Free: Workers, SQLite-backed Durable Objects, static assets, R2's free allowance). No paid plan,
+product or add-on (e.g. Workers for Platforms); an item that would need one is redesigned or asks the owner first.
+
 ## Milestone 1: the website
 
 1. **Concept** – *partly done:* beliefs (`docs/beliefs.md`), brand (`docs/brand.md`) and a draft glossary. Left:
@@ -31,6 +35,12 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
 12. **The apron** – a guest can be the café's barista.
 13. **The cabin** – a small house in the forest for at most six.
 14. **Pinball** – one machine in the café, others watching, no names on scores.
+15. **The workbench** – guests make small things together in code at a workbench table, live in the room. Starts
+    with `/grill-with-docs` and its own ADR. Direction so far: code touches only that table's objects, through a small
+    Everroom API (no network, page or other guests' data); it runs in a sandbox (e.g. QuickJS in WebAssembly) in the
+    room's Durable Object with CPU, memory and step limits that fit the free tier; what a script says or shows counts
+    as talk, so report, block and hosts apply, and a host can stop any script; blocks or templates first, since typing
+    code on a phone is hard.
 
 ## Later
 Places and hubs on a map, private cabins for friends, voice, more card and board games, events at real places.
