@@ -1,0 +1,214 @@
+// The walkable café: joins the drawing (cafe/stage.ts, figures.ts) to the pure logic (guest, camera, tap, quality,
+// daylight). Loaded lazily by CafeWorld.svelte, which owns the canvas; dispose() frees everything.
+import { createCafeStage } from './cafe/stage.js';
+import { follow, framing, type CameraPose } from './camera.js';
+import { lightAt } from './daylight.js';
+import { createFoxHost, createGuestFigure } from './figures.js';
+import { arrive, seatedness, sitDown, standUp, steer, step, walkTo, type Guest, type GuestMode } from './guest.js';
+import { FOX_HOST, SEATS } from './layout.js';
+import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
+import { readTap } from './tap.js';
+
+/** What the page around the canvas needs to know: where the guest sits, if anywhere. */
+export interface GuestView {
+	readonly mode: GuestMode;
+	/** The seat the guest is sitting on or heading for. */
+	readonly seat: string | null;
+}
+
+export interface CafeWorld {
+	sit(seatId: string): void;
+	stand(): void;
+	setQuality(mode: QualityMode): void;
+	dispose(): void;
+}
+
+export interface CafeOptions {
+	readonly reduced: boolean;
+	/** The guest's scarf colour. */
+	readonly scarf: string;
+	readonly onGuest: (view: GuestView) => void;
+}
+
+/** A press that moves less than this many CSS pixels is a tap, not a drag. */
+const TAP_SLOP = 10;
+/** Metres per stride, for the legs. */
+const STRIDE = 0.7;
+const ARROWS: Record<string, { ahead: number; turn: number }> = {
+	ArrowUp: { ahead: 1, turn: 0 },
+	ArrowDown: { ahead: -1, turn: 0 },
+	ArrowLeft: { ahead: 0, turn: -1 },
+	ArrowRight: { ahead: 0, turn: 1 },
+};
+
+export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): CafeWorld {
+	const { reduced } = options;
+	const stage = createCafeStage(canvas, { reduced, preset: lightAt(new Date()) });
+	const guestFigure = createGuestFigure(options.scarf);
+	const fox = createFoxHost();
+	fox.object.position.set(FOX_HOST.x, 0, FOX_HOST.z);
+	fox.object.rotation.y = FOX_HOST.ry;
+	stage.scene.add(guestFigure.object, fox.object);
+
+	let guest: Guest = arrive();
+	let pose: CameraPose = framing(guest);
+	let quality = startQuality(devicePixelRatio, matchMedia('(pointer: coarse)').matches);
+	const applyQuality = (): void => {
+		stage.setQuality(pixelRatio(quality), grainOn(quality));
+	};
+	applyQuality();
+
+	let lastView = '';
+	const report = (): void => {
+		const view: GuestView = { mode: guest.mode, seat: guest.seat?.id ?? null };
+		const key = `${view.mode}|${view.seat ?? ''}`;
+		if (key !== lastView) {
+			lastView = key;
+			options.onGuest(view);
+		}
+	};
+
+	const resize = (): void => {
+		stage.resize(canvas.clientWidth, canvas.clientHeight);
+	};
+	const observer = new ResizeObserver(resize);
+	observer.observe(canvas);
+	resize();
+
+	// ------------------------------------------------------------------ input: taps and arrow keys
+	let down: { x: number; y: number; id: number } | null = null;
+	const onDown = (e: PointerEvent): void => {
+		if (e.isPrimary) down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+	};
+	const onUp = (e: PointerEvent): void => {
+		if (down?.id !== e.pointerId) return;
+		const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+		down = null;
+		if (moved > TAP_SLOP) return;
+		const rect = canvas.getBoundingClientRect();
+		const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+		const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+		const errand = readTap(stage.pick(ndcX, ndcY));
+		if (!errand) return;
+		guest = errand.to === 'seat' ? sitDown(guest, errand.seat) : walkTo(guest, errand.point);
+		report();
+	};
+	const held = new Set<string>();
+	const typing = (t: EventTarget | null): boolean =>
+		t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName));
+	const onKeyDown = (e: KeyboardEvent): void => {
+		if (!(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+		e.preventDefault();
+		held.add(e.key);
+	};
+	const onKeyUp = (e: KeyboardEvent): void => {
+		held.delete(e.key);
+	};
+	const onBlur = (): void => {
+		held.clear();
+	};
+	canvas.addEventListener('pointerdown', onDown);
+	canvas.addEventListener('pointerup', onUp);
+	addEventListener('keydown', onKeyDown);
+	addEventListener('keyup', onKeyUp);
+	addEventListener('blur', onBlur);
+
+	// ------------------------------------------------------------------ the frame loop
+	let raf = 0;
+	let last = 0;
+	let lastDrawn = 0;
+	let foxPhase = 0;
+	const frame = (now: number): void => {
+		raf = requestAnimationFrame(frame);
+		const dt = last ? Math.min((now - last) / 1000, 0.1) : 1 / 60;
+		last = now;
+
+		const keys = { ahead: 0, turn: 0 };
+		for (const k of held) {
+			keys.ahead += ARROWS[k].ahead;
+			keys.turn += ARROWS[k].turn;
+		}
+		const before = guest;
+		guest = step(steer(guest, keys, dt), dt, reduced);
+		const guestMoved = guest !== before;
+		if (guestMoved) report();
+
+		const next = follow(pose, guest, dt, reduced);
+		const cameraMoved =
+			Math.abs(next.x - pose.x) + Math.abs(next.y - pose.y) + Math.abs(next.z - pose.z) > 1e-4 ||
+			Math.abs(next.tx - pose.tx) + Math.abs(next.tz - pose.tz) > 1e-4;
+		pose = next;
+
+		const g = guestFigure.object;
+		g.position.set(guest.x, 0, guest.z);
+		g.rotation.y = guest.facing;
+		const sat = seatedness(guest);
+		guestFigure.update({
+			walking: guest.mode === 'walking' || (keys.ahead !== 0 && guest.mode === 'standing'),
+			stride: (guest.walked / STRIDE) % 1,
+			sitting: sat > 0.5,
+			seatHeight: guest.seat?.height ?? 0.46,
+			reduced,
+		});
+		// the fox host only turns its head now and then; none with reduced motion
+		if (!reduced) foxPhase = (foxPhase + dt * 0.05) % 1;
+		fox.update({ walking: false, stride: foxPhase, sitting: false, seatHeight: 0, reduced });
+
+		const moving = guestMoved || cameraMoved;
+		stage.camera.position.set(pose.x, pose.y, pose.z);
+		stage.camera.lookAt(pose.tx, pose.ty, pose.tz);
+		if (moving) stage.invalidate();
+		if (stage.render(now)) {
+			// judge the pixel ratio only on frames drawn back to back while something moves
+			if (moving && lastDrawn && now - lastDrawn < 200) {
+				const q = recordFrame(quality, now - lastDrawn);
+				if (pixelRatio(q) !== pixelRatio(quality)) {
+					quality = q;
+					applyQuality();
+				} else quality = q;
+			}
+			lastDrawn = moving ? now : 0;
+		}
+	};
+	raf = requestAnimationFrame(frame);
+
+	// the light follows the guest's clock; look again every minute
+	let preset = lightAt(new Date());
+	const clock = setInterval(() => {
+		const p = lightAt(new Date());
+		if (p !== preset) {
+			preset = p;
+			stage.setPreset(p);
+		}
+	}, 60_000);
+
+	report();
+	return {
+		sit(seatId) {
+			const seat = SEATS.find((s) => s.id === seatId);
+			if (seat) guest = sitDown(guest, seat);
+			report();
+		},
+		stand() {
+			guest = standUp(guest);
+			report();
+		},
+		setQuality(mode) {
+			quality = choose(quality, mode);
+			applyQuality();
+		},
+		dispose() {
+			cancelAnimationFrame(raf);
+			clearInterval(clock);
+			observer.disconnect();
+			canvas.removeEventListener('pointerdown', onDown);
+			canvas.removeEventListener('pointerup', onUp);
+			removeEventListener('keydown', onKeyDown);
+			removeEventListener('keyup', onKeyUp);
+			removeEventListener('blur', onBlur);
+			guestFigure.dispose();
+			fox.dispose();
+			stage.dispose();
+		},
+	};
+}

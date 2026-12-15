@@ -10,7 +10,18 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
   the orchid in the window; more cafés come later along the path.
 - Inside, the fox host stands by the counter: a few written lines (from `messages/`, no AI, no chat) to welcome and
   point at a free chair. Real hosts are guests.
-- Day and night follow the guest's own clock.
+- Day and night follow the guest's own clock: day from 07:00 until 18:00, the lamp-lit evening the rest of the time.
+
+## The first café (roadmap item 7)
+- Alone: no other guests yet. The guest (a badger in a moss scarf, a stand-in until guests choose) arrives just
+  inside the door; the welcome is written beside the view, not spoken.
+- Places: the seven café tables, the counter (three stools), the sofa corner (the Chesterfield and the oxblood sofa
+  round the coffee table), the window sofa, and three armchairs (two velvet by the rug, one leather by the window)
+  that belong to no table. The counter's back is closed to guests until the apron (item 12).
+- Tapping a chair walks the guest to its side and sits it down; tapping anywhere else walks towards it, around the
+  furniture. Tapping elsewhere while seated stands up first. Arrow keys walk and turn; the guest slides along
+  furniture. Standing up leaves the guest beside the chair.
+- Picture quality (Auto, Low, Medium, High) is a choice under the list of places.
 
 ## Moving
 - Tap where to go and the guest walks there; tap a chair to sit down. A calm camera from above and behind follows,
