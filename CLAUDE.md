@@ -100,6 +100,7 @@ their limits); Everroom's rules win.
 - **No AI:** the product has no language model, on device or in the cloud, without the owner's ok.
 - **Privacy first:** no analytics, trackers or ad SDKs; what is stored about a person is the least it needs, said
   plainly in the privacy text.
+- **Free first:** only free tiers until the owner says otherwise (`docs/roadmap/order.md`).
 - **No secrets in the repo:** keys and passwords live in GitHub secrets or the host's secret store.
 - Change a storage format only with a new version and a migration.
 - Mechanics may be inspired by other products; names, art and texts are always our own.
