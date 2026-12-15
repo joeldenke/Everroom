@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Räven, Everrooms värd i 3D</title>
+<meta name="claude:search" content="A 3D character test: a friendly cartoon fox in a moss green sweater and orchid scarf, holding a steaming mug under a hanging lamp at night, in front of an arched window where a 3D orchid stands on the sill. Drag to turn the fox around, pinch to zoom, and tap the button to make it wave. Built from simple shapes in three.js with a warm, cosy café look.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&display=swap">
+<style>
+	html, body { margin: 0; height: 100%; background: #17221c; overflow: hidden; }
+	canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+	.ui { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column;
+		justify-content: space-between; padding: 20px; font-family: 'Cormorant Garamond', Georgia, serif;
+		font-weight: 600; color: #efe7d8; }
+	h1 { margin: 0; font-size: 28px; line-height: 1.1; }
+	h1 em { color: #7f9c72; }
+	p { margin: 4px 0 0; font-size: 17px; font-style: italic; color: #b98a66; }
+	.bar { display: flex; justify-content: center; gap: 12px; }
+	button { pointer-events: auto; font: inherit; font-size: 20px; min-height: 48px; padding: 8px 28px;
+		border-radius: 24px; border: 1.5px solid #f2c46d; background: #17221ccc; color: #f2c46d; cursor: pointer; }
+	button:active { background: #f2c46d; color: #17221c; }
+	button:focus-visible { outline: 3px solid #e08ab5; outline-offset: 3px; }
+</style>
+<script type="importmap">
+{ "imports": {
+	"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+	"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="ui">
+	<div><h1>Räven, <em>Everrooms värd</em></h1><p>Orkidén står alltid i fönstret. Dra för att vrida.</p></div>
+	<div class="bar"><button id="wave" type="button">Vinka</button><button id="look" type="button">Se orkidén</button></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const C = { night: 0x17221c, linen: 0xefe7d8, bark: 0x2c241d, moss: 0x4f6b45, wood: 0x8a5a3b, orchid: 0xb04a7f,
+	lamp: 0xf2c46d, fur: 0xc9652b, cream: 0xf6ead4 };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(C.night);
+scene.fog = new THREE.Fog(C.night, 8, 18);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+camera.position.set(1.5, 1.5, 5.4);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1, -0.3);
+controls.enablePan = false;
+controls.enableDamping = true;
+controls.minDistance = 0.9;
+controls.maxDistance = 9;
+controls.maxPolarAngle = Math.PI * 0.52;
+controls.autoRotate = !calm;
+controls.autoRotateSpeed = 0.9;
+let goal = null;
+controls.addEventListener('start', () => { controls.autoRotate = false; goal = null; });
+
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...o });
+const M = { fur: mat(C.fur), cream: mat(C.cream), dark: mat(C.bark, { roughness: 0.7 }), moss: mat(C.moss, { roughness: 0.95 }),
+	orchid: mat(C.orchid, { roughness: 0.95 }), linen: mat(C.linen, { roughness: 0.5 }), wood: mat(C.wood),
+	two: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }) };
+const add = (parent, geo, material, p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0]) => {
+	const m = new THREE.Mesh(geo, material);
+	m.position.set(...p); m.scale.set(...s); m.rotation.set(...r);
+	m.castShadow = true; m.receiveShadow = true;
+	parent.add(m);
+	return m;
+};
+const ball = new THREE.SphereGeometry(1, 48, 36);
+// A sphere painted in two fur colours; `mix(x, y, z)` on the unit sphere returns 0 for fur and 1 for cream.
+const painted = (mix) => {
+	const g = new THREE.SphereGeometry(1, 72, 54);
+	const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+	const a = new THREE.Color(C.fur), b = new THREE.Color(C.cream), c = new THREE.Color();
+	for (let i = 0; i < pos.count; i++) {
+		c.copy(a).lerp(b, THREE.MathUtils.smoothstep(mix(pos.getX(i), pos.getY(i), pos.getZ(i)), -0.03, 0.03));
+		col.set([c.r, c.g, c.b], i * 3);
+	}
+	g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+	return g;
+};
+
+const fox = new THREE.Group();
+scene.add(fox);
+const torso = new THREE.Group();
+torso.position.y = 0.34;
+fox.add(torso);
+
+// Legs and feet stay planted; everything above breathes with the torso.
+for (const x of [-0.13, 0.13]) {
+	add(fox, new THREE.CapsuleGeometry(0.085, 0.2, 8, 20), M.dark, [x, 0.22, 0]);
+	add(fox, ball, M.dark, [x * 1.08, 0.07, 0.06], [0.105, 0.07, 0.17]);
+}
+add(torso, ball, M.moss, [0, 0.3, 0], [0.33, 0.4, 0.29]);
+add(torso, new THREE.TorusGeometry(0.255, 0.045, 12, 40), M.moss, [0, 0.02, 0], [1, 1, 1.35], [Math.PI / 2, 0, 0]);
+
+// Tail: a plump teardrop with a cream tip, swaying from the hip.
+const tail = new THREE.Group();
+tail.position.set(0, 0.08, -0.22);
+torso.add(tail);
+add(tail, painted((x, y, z) => y - 0.38 + 0.07 * Math.sin(Math.atan2(z, x) * 7)), M.two, [0, 0.36, -0.2], [0.17, 0.46, 0.17], [-0.55, 0, 0]);
+
+// Scarf.
+add(torso, new THREE.TorusGeometry(0.19, 0.07, 16, 40), M.orchid, [0, 0.62, 0.01], [1, 1, 1.25], [Math.PI / 2 - 0.12, 0, 0]);
+add(torso, new THREE.CapsuleGeometry(0.06, 0.2, 8, 16), M.orchid, [0.13, 0.47, 0.25], [1, 1, 0.55], [0.18, 0, -0.16]);
+
+// Arms hang from shoulder pivots so they can be posed.
+const arm = (x) => {
+	const pivot = new THREE.Group();
+	pivot.position.set(x, 0.56, 0.02);
+	torso.add(pivot);
+	add(pivot, new THREE.CapsuleGeometry(0.072, 0.24, 8, 20), M.moss, [0, -0.15, 0]);
+	add(pivot, ball, M.dark, [0, -0.33, 0], [0.08, 0.08, 0.08]);
+	return pivot;
+};
+const mugArm = arm(-0.3), waveArm = arm(0.3);
+mugArm.rotation.set(-1.15, 0.5, 0.15);
+const mug = new THREE.Group();
+mug.position.set(0, -0.36, 0.09);
+mugArm.add(mug);
+add(mug, new THREE.CylinderGeometry(0.078, 0.066, 0.14, 32), M.linen);
+add(mug, new THREE.CylinderGeometry(0.068, 0.068, 0.01, 32), mat(0x6b3f22, { roughness: 0.3 }), [0, 0.068, 0]);
+add(mug, new THREE.TorusGeometry(0.042, 0.013, 10, 24), M.linen, [-0.085, 0, 0]);
+const steam = [0, 1, 2, 3].map(() => {
+	const m = add(mug, ball, new THREE.MeshBasicMaterial({ color: C.linen, transparent: true, opacity: 0, depthWrite: false }));
+	m.castShadow = false;
+	return m;
+});
+
+fox.updateMatrixWorld(true);
+torso.attach(mug);
+mug.rotation.set(0, 0.5, 0);
+
+// Head: orange above, cream cheeks and chin, on a neck pivot.
+const head = new THREE.Group();
+head.position.set(0, 0.86, 0.02);
+torso.add(head);
+add(head, painted((x, y, z) => -y - 0.1 + 0.16 * Math.exp(-((x / 0.2) ** 2)) + Math.min(0, z + 0.15) * 3), M.two, [0, 0, 0], [0.33, 0.285, 0.3]);
+for (const s of [-1, 1]) {
+	add(head, new THREE.ConeGeometry(0.11, 0.26, 24), M.cream, [s * 0.27, -0.1, 0.05], [1, 1, 0.55], [0, 0, s * -1.95]);
+	add(head, new THREE.ConeGeometry(0.075, 0.18, 24), M.cream, [s * 0.22, -0.2, 0.08], [1, 1, 0.55], [0, 0, s * -2.35]);
+}
+add(head, ball, M.cream, [0, -0.085, 0.24], [0.125, 0.095, 0.16]);
+add(head, ball, M.fur, [0, -0.04, 0.23], [0.085, 0.07, 0.15]);
+add(head, ball, M.dark, [0, -0.045, 0.385], [0.045, 0.036, 0.036]);
+add(head, new THREE.TorusGeometry(0.04, 0.008, 8, 20, Math.PI), M.dark, [0, -0.115, 0.37], [1, 0.7, 1], [0.35, 0, Math.PI]);
+const eyes = [-1, 1].map((s) => {
+	const e = add(head, ball, mat(C.bark, { roughness: 0.25 }), [s * 0.125, 0.035, 0.262], [0.04, 0.05, 0.03]);
+	e.castShadow = false;
+	const glint = add(e, ball, new THREE.MeshBasicMaterial({ color: 0xffffff }), [-0.3, 0.38, 0.8], [0.26, 0.21, 0.26]);
+	glint.castShadow = false;
+	return e;
+});
+const ears = [-1, 1].map((s) => {
+	const ear = new THREE.Group();
+	ear.position.set(s * 0.19, 0.2, 0);
+	ear.rotation.z = s * -0.3;
+	head.add(ear);
+	add(ear, new THREE.ConeGeometry(0.115, 0.32, 28), M.fur, [0, 0.13, 0], [1, 1, 0.6]);
+	add(ear, new THREE.ConeGeometry(0.07, 0.21, 24), M.cream, [0, 0.1, 0.04], [1, 1, 0.35]);
+	add(ear, new THREE.ConeGeometry(0.052, 0.13, 20), M.dark, [0, 0.232, 0], [1, 1, 0.6]);
+	return ear;
+});
+
+// The room: a round wooden floor, a rug and one hanging lamp.
+add(scene, new THREE.CylinderGeometry(1.62, 1.68, 0.1, 64), M.wood, [0, -0.05, 0]).castShadow = false;
+add(scene, new THREE.CylinderGeometry(0.95, 0.95, 0.012, 64), mat(0x3d5a3f, { roughness: 1 }), [0, 0.006, 0]).castShadow = false;
+add(scene, new THREE.TorusGeometry(0.86, 0.012, 8, 64), M.orchid, [0, 0.014, 0], [1, 1, 1], [Math.PI / 2, 0, 0]).castShadow = false;
+const lamp = new THREE.Group();
+lamp.position.set(-0.8, 3.5, 0.8);
+scene.add(lamp);
+const shade = add(lamp, new THREE.ConeGeometry(0.24, 0.2, 32, 1, true), mat(C.moss, { side: THREE.DoubleSide }), [0, 0.06, 0]);
+shade.castShadow = false;
+add(lamp, ball, new THREE.MeshBasicMaterial({ color: 0xffe2a0 }), [0, -0.02, 0], [0.07, 0.07, 0.07]).castShadow = false;
+add(lamp, new THREE.CylinderGeometry(0.006, 0.006, 3, 6), M.dark, [0, 1.65, 0]).castShadow = false;
+const glow = new THREE.PointLight(C.lamp, 34, 12, 1.6);
+glow.position.set(0, -0.05, 0);
+glow.castShadow = true;
+glow.shadow.mapSize.set(1024, 1024);
+glow.shadow.radius = 5;
+glow.shadow.bias = -0.002;
+glow.shadow.normalBias = 0.02;
+lamp.add(glow);
+scene.add(new THREE.HemisphereLight(0x6f9486, 0x2c241d, 0.9));
+const rim = new THREE.DirectionalLight(0x9cc0d8, 1.1);
+rim.position.set(1.5, 2.2, -3);
+scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffe9c4, 0.35);
+fill.position.set(1.5, 1.2, 3);
+scene.add(fill);
+
+// The window: a moss wall shaped like the mark's arch, a wooden frame, the night outside.
+const WZ = -1.22;
+const archShape = (half, foot, spring) => {
+	const s = new THREE.Shape();
+	s.moveTo(-half, foot); s.lineTo(-half, spring); s.absarc(0, spring, half, Math.PI, 0, true); s.lineTo(half, foot);
+	s.closePath();
+	return s;
+};
+const wallShape = archShape(1, 0, 1.3);
+wallShape.holes.push(archShape(0.5, 0.8, 1.35));
+add(scene, new THREE.ExtrudeGeometry(wallShape, { depth: 0.14, bevelEnabled: false, curveSegments: 48 }), mat(0x355a45, { roughness: 1 }), [0, 0, WZ - 0.07]);
+const night = add(scene, new THREE.ShapeGeometry(archShape(0.52, 0.78, 1.35), 48), new THREE.MeshBasicMaterial({ color: 0x0e1a24, side: THREE.DoubleSide, fog: false }), [0, 0, WZ - 0.05]);
+night.castShadow = false;
+const sky = (geo, color, p) => { const m = add(scene, geo, new THREE.MeshBasicMaterial({ color, fog: false }), p); m.castShadow = false; return m; };
+sky(new THREE.CircleGeometry(0.09, 32), C.cream, [-0.22, 1.55, WZ - 0.045]);
+sky(new THREE.CircleGeometry(0.078, 32), 0x0e1a24, [-0.185, 1.575, WZ - 0.04]);
+for (const [x, y, r] of [[0.2, 1.62, 0.008], [0.05, 1.72, 0.006], [0.33, 1.4, 0.007], [-0.36, 1.3, 0.006], [0.12, 1.25, 0.005], [-0.1, 1.42, 0.006], [0.38, 1.12, 0.006], [-0.3, 1.02, 0.005]]) sky(new THREE.CircleGeometry(r, 10), C.cream, [x, y, WZ - 0.04]);
+for (const [x, h] of [[-0.38, 0.3], [-0.2, 0.42], [-0.02, 0.34], [0.18, 0.46], [0.36, 0.32]]) sky(new THREE.ConeGeometry(h * 0.36, h, 3), 0x14261d, [x, 0.8 + h / 2, WZ - 0.04]);
+const trim = mat(0x8a5a3b, { roughness: 0.75 });
+add(scene, new THREE.TorusGeometry(0.5, 0.04, 12, 48, Math.PI), trim, [0, 1.35, WZ + 0.07]);
+for (const x of [-0.5, 0.5]) add(scene, new THREE.BoxGeometry(0.08, 0.55, 0.08), trim, [x, 1.075, WZ + 0.07]);
+add(scene, new THREE.BoxGeometry(0.035, 1.03, 0.035), trim, [0, 1.32, WZ]);
+add(scene, new THREE.BoxGeometry(1, 0.035, 0.035), trim, [0, 1.35, WZ]);
+add(scene, new THREE.BoxGeometry(1.3, 0.06, 0.34), trim, [0, 0.78, WZ + 0.1]);
+
+// The orchid that always stands in the window: the mark's bloom, cut from its own curves and given depth.
+const leafShape = (pts) => {
+	const s = new THREE.Shape();
+	s.moveTo(0, 0);
+	for (const [a, b, c, d, e, g] of pts) s.bezierCurveTo(a, b, c, d, e, g);
+	return new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.45, bevelSegments: 3, curveSegments: 20 });
+};
+const sepalGeo = leafShape([[-5.6, 5, -6.4, 16, 0, 23], [6.4, 16, 5.6, 5, 0, 0]]);
+const petalGeo = leafShape([[-11.5, 3.5, -13.5, 18.5, 0, 21], [13.5, 18.5, 11.5, 3.5, 0, 0]]);
+const sepalMat = mat(0x7a2f7c, { roughness: 0.7, emissive: C.orchid, emissiveIntensity: 0.22 }),
+	petalMat = mat(0x9a3f96, { roughness: 0.65, emissive: C.orchid, emissiveIntensity: 0.3 });
+const bloom3d = (size) => {
+	const g = new THREE.Group();
+	const part = (geo, m, turn, lean, z) => {
+		const spin = new THREE.Group();
+		spin.rotation.z = THREE.MathUtils.degToRad(turn);
+		spin.position.z = z;
+		g.add(spin);
+		add(spin, geo, m, [0, 0, 0], [1, 1, 1], [lean, 0, 0]);
+	};
+	part(sepalGeo, sepalMat, 0, -0.22, -1);
+	part(sepalGeo, sepalMat, 126, -0.22, -1);
+	part(sepalGeo, sepalMat, -126, -0.22, -1);
+	part(petalGeo, petalMat, 74, 0.2, 0.4);
+	part(petalGeo, petalMat, -74, 0.2, 0.4);
+	add(g, ball, mat(C.linen, { roughness: 0.6 }), [0, -3.6, 2.6], [2.3, 3.5, 2], [0.5, 0, 0]);
+	add(g, ball, mat(C.lamp, { roughness: 0.4, emissive: C.lamp, emissiveIntensity: 0.35 }), [0, 0.4, 2.4], [1.8, 1.8, 1.8]);
+	g.scale.setScalar(size / 46);
+	return g;
+};
+const orchid = new THREE.Group();
+orchid.position.set(0.36, 0.81, WZ + 0.16);
+orchid.scale.setScalar(1.25);
+scene.add(orchid);
+const clay = mat(0xb5683e, { roughness: 0.9 });
+add(orchid, new THREE.CylinderGeometry(0.085, 0.062, 0.13, 32), clay, [0, 0.065, 0]);
+add(orchid, new THREE.CylinderGeometry(0.095, 0.095, 0.03, 32), clay, [0, 0.13, 0]);
+add(orchid, new THREE.CylinderGeometry(0.08, 0.08, 0.01, 32), M.dark, [0, 0.146, 0]);
+const leafMat = mat(0x4b6a3a, { roughness: 0.6 });
+for (const [turn, len, droop] of [[0.5, 0.2, 0.35], [2.5, 0.22, 0.3], [-1.1, 0.19, 0.4], [-2.4, 0.17, 0.25], [1.5, 0.15, 0.1]]) {
+	const yaw = new THREE.Group();
+	yaw.position.y = 0.15;
+	yaw.rotation.y = turn;
+	orchid.add(yaw);
+	add(yaw, ball, leafMat, [len * 0.48, 0.02, 0], [len * 0.55, 0.012, 0.05], [0, 0, -droop + 0.3]);
+}
+const spray = new THREE.Group();
+spray.position.y = 0.15;
+orchid.add(spray);
+const stemCurve = new THREE.CatmullRomCurve3([[0, 0, 0], [0.01, 0.24, 0.01], [-0.02, 0.46, 0.03], [-0.09, 0.63, 0.06], [-0.2, 0.74, 0.09], [-0.31, 0.77, 0.11]].map((v) => new THREE.Vector3(...v)));
+add(spray, new THREE.TubeGeometry(stemCurve, 48, 0.012, 10), mat(0x3a5229, { roughness: 0.7 }));
+[[0.5, 0.25, 0.25], [0.69, 0.22, -0.1], [0.86, 0.18, -0.35]].forEach(([u, size, turn]) => {
+	const b = bloom3d(size);
+	b.position.copy(stemCurve.getPointAt(u)).add(new THREE.Vector3(0.015, -0.01, 0.05));
+	b.rotation.set(-0.12, turn, turn * 0.3);
+	spray.add(b);
+});
+add(spray, ball, sepalMat, stemCurve.getPointAt(0.95).toArray(), [0.022, 0.03, 0.022], [0, 0, 0.9]);
+add(spray, ball, sepalMat, stemCurve.getPointAt(1).toArray(), [0.016, 0.022, 0.016], [0, 0, 1.2]);
+
+let waveStart = -10;
+document.getElementById('wave').addEventListener('click', () => { waveStart = performance.now() / 1000; });
+
+const views = [
+	{ pos: new THREE.Vector3(0.95, 1.95, 0.95), target: new THREE.Vector3(0.18, 1.4, WZ + 0.2) },
+	{ pos: new THREE.Vector3(1.5, 1.5, 5.4), target: new THREE.Vector3(0, 1, -0.3) },
+];
+let near = false;
+document.getElementById('look').addEventListener('click', () => {
+	near = !near;
+	goal = views[near ? 0 : 1];
+	controls.autoRotate = false;
+});
+
+const resize = () => {
+	const w = innerWidth, h = innerHeight;
+	renderer.setSize(w, h, false);
+	camera.aspect = w / h;
+	camera.fov = w < h ? 38 : 30;
+	camera.updateProjectionMatrix();
+};
+addEventListener('resize', resize);
+resize();
+
+renderer.setAnimationLoop((ms) => {
+	const t = ms / 1000, k = calm ? 0 : 1;
+	torso.position.y = 0.34 + Math.sin(t * 1.7) * 0.008 * k;
+	torso.scale.set(1 + Math.sin(t * 1.7) * 0.012 * k, 1, 1 + Math.sin(t * 1.7) * 0.012 * k);
+	head.rotation.set(Math.sin(t * 0.9) * 0.04 * k, Math.sin(t * 0.5) * 0.16 * k, Math.sin(t * 0.7) * 0.05 * k);
+	tail.rotation.z = Math.sin(t * 1.3) * 0.28 * k;
+	const twitch = Math.max(0, Math.sin(t * 0.8 + 1) - 0.96) * 6 * k;
+	ears[0].rotation.z = 0.3 + twitch;
+	ears[1].rotation.z = -0.3;
+	const blink = t % 3.6 < 0.13 && k ? 0.1 : 1;
+	for (const e of eyes) e.scale.y = 0.05 * blink;
+	const w = t - waveStart, up = w < 2.4 ? Math.sin(Math.min(1, w / 0.35) * Math.PI / 2) * Math.min(1, (2.4 - w) / 0.35) : 0;
+	waveArm.rotation.z = 0.22 + up * 2.35 + up * Math.sin(w * 11) * 0.32;
+	head.rotation.z += up * 0.12;
+	steam.forEach((s, i) => {
+		const u = (t * 0.35 + i / steam.length) % 1;
+		s.position.set(Math.sin(u * 6 + i) * 0.02, 0.09 + u * 0.3, 0);
+		s.scale.setScalar(0.018 + u * 0.03);
+		s.material.opacity = k ? Math.sin(u * Math.PI) * 0.3 : 0.18;
+	});
+	spray.rotation.z = Math.sin(t * 0.8) * 0.02 * k;
+	if (goal) {
+		camera.position.lerp(goal.pos, 0.07);
+		controls.target.lerp(goal.target, 0.07);
+	}
+	controls.update();
+	renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
