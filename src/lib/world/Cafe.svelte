@@ -1,0 +1,297 @@
+<script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import type { Attachment } from 'svelte/attachments';
+	import { PLACES, SEATS, type PlaceId } from './layout.js';
+	import type { QualityMode } from './quality.js';
+	import type { CafeWorld, GuestView } from './world.js';
+
+	/** The guest's scarf: moss, until guests can choose (docs/brand.md). */
+	const SCARF = '#4f6b45';
+
+	const placeName: Record<PlaceId, () => string> = {
+		doorTable: m.place_doorTable,
+		sofaCorner: m.place_sofaCorner,
+		armchairs: m.place_armchairs,
+		middlePair: m.place_middlePair,
+		middleFront: m.place_middleFront,
+		middleBack: m.place_middleBack,
+		counter: m.place_counter,
+		windowNorth: m.place_windowNorth,
+		windowMiddle: m.place_windowMiddle,
+		windowSouth: m.place_windowSouth,
+		windowSofa: m.place_windowSofa,
+	};
+	const qualities: { mode: QualityMode; label: () => string }[] = [
+		{ mode: 'auto', label: m.cafe_quality_auto },
+		{ mode: 'low', label: m.cafe_quality_low },
+		{ mode: 'medium', label: m.cafe_quality_medium },
+		{ mode: 'high', label: m.cafe_quality_high },
+	];
+	const places = PLACES.map((id) => ({
+		id,
+		seats: SEATS.filter((s) => s.place === id).map((s, i) => ({ id: s.id, number: i + 1 })),
+	}));
+
+	let view: GuestView = $state({ mode: 'standing', seat: null });
+	let world: CafeWorld | undefined = $state();
+	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
+	let quality: QualityMode = $state('auto');
+
+	const seatOf = (id: string | null) => {
+		const seat = SEATS.find((s) => s.id === id);
+		if (!seat) return undefined;
+		const number = SEATS.filter((s) => s.place === seat.place).indexOf(seat) + 1;
+		return { place: placeName[seat.place](), number: String(number) };
+	};
+
+	const status = $derived.by(() => {
+		const seat = seatOf(view.seat);
+		if (view.mode === 'sitting' && seat) return m.cafe_status_sitting(seat);
+		if (view.mode === 'walking' && seat) return m.cafe_status_to_seat({ place: seat.place });
+		if (view.mode === 'walking') return m.cafe_status_walking();
+		if (view.mode === 'sittingDown' && seat) return m.cafe_status_to_seat({ place: seat.place });
+		return m.cafe_status_standing();
+	});
+	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
+
+	function sit(id: string): void {
+		if (world) world.sit(id);
+		else view = { mode: 'sitting', seat: id };
+	}
+
+	function stand(): void {
+		if (world) world.stand();
+		else view = { mode: 'standing', seat: null };
+	}
+
+	function chooseQuality(mode: QualityMode): void {
+		quality = mode;
+		world?.setQuality(mode);
+	}
+
+	// three.js and the café are loaded only here, after the page is shown, so the words never wait for them.
+	const mount: Attachment<HTMLCanvasElement> = (canvas) => {
+		let cancelled = false;
+		let mounted: CafeWorld | undefined;
+		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		import('./world.js')
+			.then(({ mountCafe }) => {
+				if (cancelled) return;
+				mounted = mountCafe(canvas, {
+					reduced,
+					scarf: SCARF,
+					onGuest: (v) => {
+						view = v;
+					},
+				});
+				world = mounted;
+				stage = 'shown';
+			})
+			.catch(() => {
+				stage = 'failed';
+			});
+		return () => {
+			cancelled = true;
+			mounted?.dispose();
+			world = undefined;
+		};
+	};
+</script>
+
+<div class="cafe">
+	{#if stage !== 'failed'}
+		<div class="view" role="img" aria-label={m.cafe_view_label()}>
+			<canvas {@attach mount}></canvas>
+			{#if stage === 'loading'}
+				<p class="loading">{m.cafe_loading()}</p>
+			{/if}
+		</div>
+	{:else}
+		<p class="no-3d">{m.cafe_no_3d()}</p>
+	{/if}
+
+	<div class="words">
+		<h1>{m.cafe_title()}</h1>
+		<figure class="welcome">
+			<figcaption>{m.cafe_fox_says()}</figcaption>
+			<blockquote><p>{m.cafe_welcome()}</p></blockquote>
+		</figure>
+		<p class="hint">{m.cafe_hint()}</p>
+
+		<div class="now">
+			<p role="status">{status}</p>
+			{#if seated}
+				<button type="button" class="stand" onclick={stand}>{m.cafe_stand_up()}</button>
+			{/if}
+		</div>
+
+		<section aria-labelledby="places">
+			<h2 id="places">{m.cafe_places_heading()}</h2>
+			{#each places as place (place.id)}
+				<h3 id="place-{place.id}">{placeName[place.id]()}</h3>
+				<ul class="seats" aria-labelledby="place-{place.id}">
+					{#each place.seats as seat (seat.id)}
+						<li>
+							<button
+								type="button"
+								aria-pressed={view.seat === seat.id && seated}
+								onclick={() => {
+									if (view.seat === seat.id && seated) stand();
+									else sit(seat.id);
+								}}
+							>
+								{m.cafe_seat({ number: String(seat.number) })}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/each}
+		</section>
+
+		{#if stage === 'shown'}
+			<fieldset class="quality">
+				<legend>{m.cafe_quality()}</legend>
+				{#each qualities as q (q.mode)}
+					<label>
+						<input
+							type="radio"
+							name="quality"
+							value={q.mode}
+							checked={quality === q.mode}
+							onchange={() => {
+								chooseQuality(q.mode);
+							}}
+						/>
+						{q.label()}
+					</label>
+				{/each}
+			</fieldset>
+		{/if}
+	</div>
+</div>
+
+<style>
+	.cafe {
+		display: grid;
+		gap: 1.5rem;
+	}
+
+	.view {
+		position: relative;
+		block-size: min(70svh, 44rem);
+		margin-inline: calc(-1 * var(--gutter, 1rem));
+		background: var(--night-deep);
+	}
+
+	canvas {
+		display: block;
+		inline-size: 100%;
+		block-size: 100%;
+		touch-action: none;
+	}
+
+	.loading {
+		position: absolute;
+		inset: auto 0 1rem;
+		margin: 0;
+		text-align: center;
+		color: var(--linen-soft);
+	}
+
+	.no-3d {
+		margin: 0;
+		color: var(--linen-soft);
+	}
+
+	h1 {
+		font-size: clamp(2.5rem, 10vw, 4rem);
+		color: var(--linen);
+	}
+
+	.welcome {
+		margin: 0.75rem 0 0;
+	}
+
+	figcaption {
+		color: var(--linen-soft);
+	}
+
+	blockquote {
+		margin: 0.25rem 0 0;
+		padding-inline-start: 1rem;
+		border-inline-start: 3px solid var(--moss);
+		font-style: italic;
+	}
+
+	blockquote p {
+		margin: 0;
+	}
+
+	.hint {
+		color: var(--linen-soft);
+	}
+
+	.now {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		align-items: center;
+	}
+
+	.now p {
+		margin: 0;
+	}
+
+	h2 {
+		font-size: clamp(1.75rem, 6vw, 2.5rem);
+	}
+
+	h3 {
+		margin-block: 1.25rem 0.5rem;
+		font-size: 1.15rem;
+	}
+
+	.seats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	button {
+		min-block-size: 44px;
+		min-inline-size: 44px;
+		padding: 0.5rem 0.9rem;
+		border: 1px solid var(--linen-soft);
+		border-radius: 0.5rem;
+		background: transparent;
+		color: var(--linen);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	button[aria-pressed='true'],
+	.stand {
+		border-color: var(--moss-night);
+		background: var(--moss);
+	}
+
+	.quality {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
+		margin: 1rem 0 0;
+		padding: 0.75rem 1rem;
+		border: 1px solid var(--linen-soft);
+		border-radius: 0.5rem;
+	}
+
+	.quality label {
+		display: inline-flex;
+		gap: 0.4rem;
+		align-items: center;
+		min-block-size: 44px;
+	}
+</style>

@@ -1,0 +1,70 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+test('the home page leads into the café', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('link', { name: 'Kliv in' }).click();
+	await expect(page).toHaveURL(/\/cafe\/?$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Kaféet' })).toBeVisible();
+	await expect(page.getByText('Välkommen in!')).toBeVisible();
+});
+
+test('the English home page leads into the English café', async ({ page }) => {
+	await page.goto('/en/');
+	await page.getByRole('link', { name: 'Step inside' }).click();
+	await expect(page).toHaveURL(/\/en\/cafe\/?$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'The café' })).toBeVisible();
+});
+
+test('the café is drawn in 3D, described for screen readers', async ({ page }) => {
+	await page.goto('/cafe');
+	await expect(page.getByRole('img', { name: /Kaféet i 3D/ })).toBeVisible();
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
+	await expect(page.locator('canvas')).toHaveAttribute('width', /\d+/);
+});
+
+test('a guest sits down from the list of places and stands up again', async ({ page }) => {
+	await page.goto('/cafe');
+	const doorTable = page.getByRole('heading', { level: 3, name: 'Bordet vid dörren' });
+	await expect(doorTable).toBeVisible();
+	const seat = page
+		.getByRole('list', { name: 'Bordet vid dörren', exact: true })
+		.getByRole('button', { name: 'Plats 1' });
+	await seat.click();
+	// the guest walks there first, then sits
+	await expect(page.getByRole('status')).toHaveText('Du sitter: Bordet vid dörren, plats 1.', { timeout: 30_000 });
+	await expect(seat).toHaveAttribute('aria-pressed', 'true');
+	await page.getByRole('button', { name: 'Res dig' }).click();
+	await expect(page.getByRole('status')).toHaveText('Du står i kaféet.', { timeout: 10_000 });
+	await expect(seat).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('without WebGL the café is still there as a list', async ({ page }) => {
+	await page.addInitScript(() => {
+		const original: unknown = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value;
+		Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+			value(this: HTMLCanvasElement, id: string, ...rest: unknown[]): unknown {
+				if (id.startsWith('webgl') || typeof original !== 'function') return null;
+				return Reflect.apply(original, this, [id, ...rest]) as unknown;
+			},
+		});
+	});
+	await page.goto('/cafe');
+	await expect(page.getByText('Din webbläsare kan inte visa kaféet i 3D')).toBeVisible({ timeout: 30_000 });
+	const seat = page
+		.getByRole('list', { name: 'Fönstersoffan', exact: true })
+		.getByRole('button', { name: 'Plats 2' });
+	await seat.click();
+	await expect(page.getByRole('status')).toHaveText('Du sitter: Fönstersoffan, plats 2.');
+});
+
+for (const path of ['/cafe', '/en/cafe']) {
+	test(`${path} has no accessibility violations (WCAG 2.2 AA)`, async ({ page }) => {
+		await page.goto(path);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+			.analyze();
+		expect(results.violations).toEqual([]);
+	});
+}

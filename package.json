@@ -9,7 +9,7 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "vite build",
+		"build": "vite build && node scripts/world-size.mjs",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync && npm run paraglide || echo ''",
 		"lint": "svelte-kit sync && npm run paraglide && prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",

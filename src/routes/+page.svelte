@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import BuildingBanner from '#lib/BuildingBanner.svelte';
 	import FoxHost from '#lib/fox/FoxHost.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { localizeHref } from '#lib/paraglide/runtime.js';
 </script>
 
 <svelte:head>
@@ -13,6 +15,8 @@
 	<div class="words">
 		<h1 id="title">{m.site_title()}</h1>
 		<p class="lede">{m.site_tagline()}</p>
+		<!-- The page's one orchid accent: the way into the world. -->
+		<a class="step-inside" href={resolve(localizeHref('/cafe') as '/cafe')}>{m.home_step_inside()}</a>
 	</div>
 
 	<!-- The mark, at the size of a door: a moss arch with the room inside, a wooden threshold below. -->
@@ -48,6 +52,23 @@
 		font-size: clamp(1.125rem, 2.4vw, 1.3rem);
 		line-height: 1.5;
 		color: var(--linen-soft);
+	}
+
+	.step-inside {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: 44px;
+		margin-block-start: 1.25rem;
+		padding: 0.6rem 1.4rem;
+		border-radius: 999px;
+		background: var(--orchid);
+		color: var(--night-deep);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.step-inside:hover {
+		background: var(--linen);
 	}
 
 	.arch {

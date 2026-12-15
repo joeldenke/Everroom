@@ -44,8 +44,8 @@ const add = (
 };
 
 // A sphere painted in two fur colours; `mix(x, y, z)` on the unit sphere is below 0 for fur and above 0 for cream.
-const painted = (mix: (x: number, y: number, z: number) => number) => {
-	const g = new THREE.SphereGeometry(1, 72, 54);
+const paintedSphere = (mix: (x: number, y: number, z: number) => number, width: number, height: number) => {
+	const g = new THREE.SphereGeometry(1, width, height);
 	const pos = g.attributes.position;
 	const col = new Float32Array(pos.count * 3);
 	const a = new THREE.Color(C.fur);
@@ -83,30 +83,26 @@ const leafShape = (pts: [number, number, number, number, number, number][]) => {
 	});
 };
 
-export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScene {
-	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-	renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-	renderer.shadowMap.enabled = true;
-	renderer.shadowMap.type = THREE.PCFShadowMap;
-	renderer.toneMapping = THREE.ACESFilmicToneMapping;
-	renderer.toneMappingExposure = 1.15;
+/** The fox host's parts that move, for scenes that animate it. */
+export interface FoxModel {
+	readonly root: THREE.Group;
+	readonly torso: THREE.Group;
+	readonly head: THREE.Group;
+	readonly tail: THREE.Group;
+	readonly waveArm: THREE.Group;
+	readonly eyes: readonly THREE.Mesh[];
+	readonly leftEar: THREE.Group;
+	readonly rightEar: THREE.Group;
+	readonly steam: readonly { mesh: THREE.Mesh; material: THREE.MeshBasicMaterial }[];
+}
 
-	const scene = new THREE.Scene();
-	scene.background = new THREE.Color(C.night);
-	scene.fog = new THREE.Fog(C.night, 8, 18);
-	const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-	camera.position.set(1.05, 1.25, 4.1);
-	const controls = new OrbitControls(camera, canvas);
-	controls.target.set(0, 0.92, -0.45);
-	controls.enablePan = false;
-	controls.enableZoom = false; // the page scrolls on a phone; turning is enough
-	controls.enableDamping = true;
-	controls.maxPolarAngle = Math.PI * 0.52;
-	// The room has a wall behind the fox, so the guest turns within the doorway, not around it.
-	controls.minAzimuthAngle = -0.75;
-	controls.maxAzimuthAngle = 0.85;
-	controls.minPolarAngle = Math.PI * 0.3;
-
+/**
+ * The fox host, about 1.5 m to the top of its head, feet on y = 0, facing +z. `detail` scales the segment counts
+ * (1 for the home page's close-up, lower for a café where the fox is one figure among many).
+ */
+export function buildFox(detail = 1): FoxModel {
+	const seg = (n: number, least = 3) => Math.max(least, Math.round(n * detail));
+	const painted = (mix: (x: number, y: number, z: number) => number) => paintedSphere(mix, seg(72, 8), seg(54, 6));
 	const M = {
 		dark: mat(C.bark, { roughness: 0.7 }),
 		moss: mat(C.moss, { roughness: 0.95 }),
@@ -117,21 +113,27 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 		wood: mat(C.wood),
 		two: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }),
 	};
-	const ball = new THREE.SphereGeometry(1, 48, 36);
+	const ball = new THREE.SphereGeometry(1, seg(48, 8), seg(36, 6));
 
 	const fox = new THREE.Group();
-	scene.add(fox);
 	const torso = new THREE.Group();
 	torso.position.y = 0.34;
 	fox.add(torso);
 
 	// Legs and feet stay planted; everything above breathes with the torso.
 	for (const x of [-0.13, 0.13]) {
-		add(fox, new THREE.CapsuleGeometry(0.085, 0.2, 8, 20), M.dark, [x, 0.22, 0]);
+		add(fox, new THREE.CapsuleGeometry(0.085, 0.2, seg(8, 2), seg(20, 6)), M.dark, [x, 0.22, 0]);
 		add(fox, ball, M.dark, [x * 1.08, 0.07, 0.06], [0.105, 0.07, 0.17]);
 	}
 	add(torso, ball, M.moss, [0, 0.3, 0], [0.33, 0.4, 0.29]);
-	add(torso, new THREE.TorusGeometry(0.255, 0.045, 12, 40), M.moss, [0, 0.02, 0], [1, 1, 1.35], [Math.PI / 2, 0, 0]);
+	add(
+		torso,
+		new THREE.TorusGeometry(0.255, 0.045, seg(12, 4), seg(40, 10)),
+		M.moss,
+		[0, 0.02, 0],
+		[1, 1, 1.35],
+		[Math.PI / 2, 0, 0],
+	);
 
 	// Tail: a plump teardrop with a cream tip, swaying from the hip.
 	const tail = new THREE.Group();
@@ -149,7 +151,7 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	// Scarf.
 	add(
 		torso,
-		new THREE.TorusGeometry(0.19, 0.07, 16, 40),
+		new THREE.TorusGeometry(0.19, 0.07, seg(16, 5), seg(40, 10)),
 		M.orchid,
 		[0, 0.62, 0.01],
 		[1, 1, 1.25],
@@ -157,7 +159,7 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	);
 	add(
 		torso,
-		new THREE.CapsuleGeometry(0.06, 0.2, 8, 16),
+		new THREE.CapsuleGeometry(0.06, 0.2, seg(8, 2), seg(16, 6)),
 		M.orchid,
 		[0.13, 0.47, 0.25],
 		[1, 1, 0.55],
@@ -169,7 +171,7 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 		const pivot = new THREE.Group();
 		pivot.position.set(x, 0.56, 0.02);
 		torso.add(pivot);
-		add(pivot, new THREE.CapsuleGeometry(0.072, 0.24, 8, 20), M.moss, [0, -0.15, 0]);
+		add(pivot, new THREE.CapsuleGeometry(0.072, 0.24, seg(8, 2), seg(20, 6)), M.moss, [0, -0.15, 0]);
 		add(pivot, ball, M.dark, [0, -0.33, 0], [0.08, 0.08, 0.08]);
 		return pivot;
 	};
@@ -179,9 +181,14 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	const mug = new THREE.Group();
 	mug.position.set(0, -0.36, 0.09);
 	mugArm.add(mug);
-	add(mug, new THREE.CylinderGeometry(0.078, 0.066, 0.14, 32), M.linen);
-	add(mug, new THREE.CylinderGeometry(0.068, 0.068, 0.01, 32), mat(0x6b3f22, { roughness: 0.3 }), [0, 0.068, 0]);
-	add(mug, new THREE.TorusGeometry(0.042, 0.013, 10, 24), M.linen, [-0.085, 0, 0]);
+	add(mug, new THREE.CylinderGeometry(0.078, 0.066, 0.14, seg(32, 8)), M.linen);
+	add(
+		mug,
+		new THREE.CylinderGeometry(0.068, 0.068, 0.01, seg(32, 8)),
+		mat(0x6b3f22, { roughness: 0.3 }),
+		[0, 0.068, 0],
+	);
+	add(mug, new THREE.TorusGeometry(0.042, 0.013, seg(10, 3), seg(24, 6)), M.linen, [-0.085, 0, 0]);
 	const steam = [0, 1, 2, 3].map(() => {
 		const material = new THREE.MeshBasicMaterial({
 			color: C.linen,
@@ -209,7 +216,7 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	for (const s of [-1, 1]) {
 		add(
 			head,
-			new THREE.ConeGeometry(0.11, 0.26, 24),
+			new THREE.ConeGeometry(0.11, 0.26, seg(24, 6)),
 			M.cream,
 			[s * 0.27, -0.1, 0.05],
 			[1, 1, 0.55],
@@ -217,7 +224,7 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 		);
 		add(
 			head,
-			new THREE.ConeGeometry(0.075, 0.18, 24),
+			new THREE.ConeGeometry(0.075, 0.18, seg(24, 6)),
 			M.cream,
 			[s * 0.22, -0.2, 0.08],
 			[1, 1, 0.55],
@@ -229,7 +236,7 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 	add(head, ball, M.dark, [0, -0.045, 0.385], [0.045, 0.036, 0.036]);
 	add(
 		head,
-		new THREE.TorusGeometry(0.04, 0.008, 8, 20, Math.PI),
+		new THREE.TorusGeometry(0.04, 0.008, seg(8, 3), seg(20, 5), Math.PI),
 		M.dark,
 		[0, -0.115, 0.37],
 		[1, 0.7, 1],
@@ -247,12 +254,49 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 		ear.position.set(s * 0.19, 0.2, 0);
 		ear.rotation.z = s * -0.3;
 		head.add(ear);
-		add(ear, new THREE.ConeGeometry(0.115, 0.32, 28), M.fur, [0, 0.13, 0], [1, 1, 0.6]);
-		add(ear, new THREE.ConeGeometry(0.07, 0.21, 24), M.cream, [0, 0.1, 0.04], [1, 1, 0.35]);
-		add(ear, new THREE.ConeGeometry(0.052, 0.13, 20), M.dark, [0, 0.232, 0], [1, 1, 0.6]);
+		add(ear, new THREE.ConeGeometry(0.115, 0.32, seg(28, 6)), M.fur, [0, 0.13, 0], [1, 1, 0.6]);
+		add(ear, new THREE.ConeGeometry(0.07, 0.21, seg(24, 6)), M.cream, [0, 0.1, 0.04], [1, 1, 0.35]);
+		add(ear, new THREE.ConeGeometry(0.052, 0.13, seg(20, 5)), M.dark, [0, 0.232, 0], [1, 1, 0.6]);
 		return ear;
 	});
 	const [leftEar, rightEar] = ears;
+	waveArm.rotation.z = 0.22;
+	return { root: fox, torso, head, tail, waveArm, eyes, leftEar, rightEar, steam };
+}
+
+export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScene {
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+	renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+	renderer.shadowMap.enabled = true;
+	renderer.shadowMap.type = THREE.PCFShadowMap;
+	renderer.toneMapping = THREE.ACESFilmicToneMapping;
+	renderer.toneMappingExposure = 1.15;
+
+	const scene = new THREE.Scene();
+	scene.background = new THREE.Color(C.night);
+	scene.fog = new THREE.Fog(C.night, 8, 18);
+	const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+	camera.position.set(1.05, 1.25, 4.1);
+	const controls = new OrbitControls(camera, canvas);
+	controls.target.set(0, 0.92, -0.45);
+	controls.enablePan = false;
+	controls.enableZoom = false; // the page scrolls on a phone; turning is enough
+	controls.enableDamping = true;
+	controls.maxPolarAngle = Math.PI * 0.52;
+	// The room has a wall behind the fox, so the guest turns within the doorway, not around it.
+	controls.minAzimuthAngle = -0.75;
+	controls.maxAzimuthAngle = 0.85;
+	controls.minPolarAngle = Math.PI * 0.3;
+
+	const fox = buildFox();
+	scene.add(fox.root);
+	const { torso, head, tail, waveArm, eyes, leftEar, rightEar, steam } = fox;
+	const M = {
+		dark: mat(C.bark, { roughness: 0.7 }),
+		orchid: mat(C.orchid, { roughness: 0.95 }),
+		wood: mat(C.wood),
+	};
+	const ball = new THREE.SphereGeometry(1, 48, 36);
 
 	// The room: a round wooden floor, a rug and one hanging lamp.
 	// Seen through the page's arch, the room runs past every edge: a wide floor and a wall, no stage.
@@ -465,7 +509,7 @@ export function mountFoxScene(canvas: HTMLCanvasElement, calm: boolean): FoxScen
 		torso.scale.set(1 + Math.sin(t * 1.7) * 0.012 * k, 1, 1 + Math.sin(t * 1.7) * 0.012 * k);
 		head.rotation.set(Math.sin(t * 0.9) * 0.04 * k, Math.sin(t * 0.5) * 0.16 * k, Math.sin(t * 0.7) * 0.05 * k);
 		tail.rotation.z = Math.sin(t * 1.3) * 0.28 * k;
-		fox.rotation.y = Math.sin(t * 0.22) * 0.3 * k;
+		fox.root.rotation.y = Math.sin(t * 0.22) * 0.3 * k;
 		const twitch = Math.max(0, Math.sin(t * 0.8 + 1) - 0.96) * 6 * k;
 		leftEar.rotation.z = 0.3 + twitch;
 		rightEar.rotation.z = -0.3;

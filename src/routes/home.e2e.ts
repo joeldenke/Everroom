@@ -48,7 +48,7 @@ test('pages run without errors under the content security policy', async ({ page
 	});
 	page.on('pageerror', (error) => errors.push(error.message));
 
-	for (const path of ['/', '/en/']) {
+	for (const path of ['/', '/en/', '/cafe', '/en/cafe']) {
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');
 	}
