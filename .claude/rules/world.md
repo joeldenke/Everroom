@@ -13,3 +13,5 @@ paths:
   (`scripts/world-size.mjs`, ADR 0007).
 - Every action in the canvas also exists in the 2D list of places (`Cafe.svelte`); e2e tests use the list, never
   WebGL frame rates or pixels.
+- The world is built only into the sandbox and previews (`src/lib/sandbox.ts`, ADR 0008): gate anything that leads
+  into it with `__EVERROOM_WORLD__`; the e2e checks build with `EVERROOM_WORLD=1`.

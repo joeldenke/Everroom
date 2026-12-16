@@ -4,6 +4,7 @@ What the 3D world does. Decided with the owner in `/grill-with-docs` (roadmap it
 why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light and materials).
 
 ## Arriving
+- While the world is being built it is only in the sandbox (ADR 0008), not on everroom.se.
 - The website is the front door. Its one accent is *Step inside*; only then does the world load. Without WebGL, on a
   slow phone or by choice, the guest gets the 2D view instead.
 - The guest steps out of the forest onto a path in a small clearing. One café stands there at first, the lamp lit and

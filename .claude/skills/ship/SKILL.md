@@ -19,5 +19,7 @@ Run these in order. Stop and tell the owner if a step fails; never skip one to g
    Follow it through the API (the token is a network secret for `api.cloudflare.com`):
    `GET /accounts/<account>/builds/workers/<worker tag>/builds`. When it has succeeded, open
    https://everroom.se with Playwright on a phone viewport, then give the owner the link.
+   Then bring the sandbox up to `main`: `git push origin origin/main:refs/heads/sandbox` (fast-forward only; ADR
+   0008). Its preview, https://sandbox-everroom.spiroomaster.workers.dev, is where world items are shown.
 8. **Report** to the owner in Swedish, briefly: what to look at, the link, what was not tested. Then take the next
    roadmap item.
