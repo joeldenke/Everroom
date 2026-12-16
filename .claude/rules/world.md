@@ -5,7 +5,7 @@ paths:
 ---
 # World (the walkable café)
 
-- Logic (`layout`, `nav`, `guest`, `camera`, `tap`, `quality`, `daylight`) never imports three.js
+- Logic (`layout`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`) never imports three.js
   (`architecture.spec.ts`); only `cafe/`, `figures.ts` and the glue `world.ts` draw.
 - `layout.ts` is the one source of where furniture and seats stand; `cafe/scene.ts` places pieces from it and still
   draws the study's `rnd()` calls in the same order, so the seeded jitter elsewhere stays the same.

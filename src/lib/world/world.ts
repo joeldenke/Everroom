@@ -4,7 +4,19 @@ import { createCafeStage } from './cafe/stage.js';
 import { follow, framing, type CameraPose } from './camera.js';
 import { lightAt } from './daylight.js';
 import { createFoxHost, createGuestFigure } from './figures.js';
-import { arrive, seatedness, sitDown, standUp, steer, step, walkTo, type Guest, type GuestMode } from './guest.js';
+import {
+	arrive,
+	drive,
+	seatedness,
+	sitDown,
+	standUp,
+	steer,
+	step,
+	walkTo,
+	type Guest,
+	type GuestMode,
+} from './guest.js';
+import { stickToWorld, type StickInput } from './stick.js';
 import { FOX_HOST, SEATS } from './layout.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
 import { readTap } from './tap.js';
@@ -18,6 +30,8 @@ export interface GuestView {
 
 export interface CafeWorld {
 	sit(seatId: string): void;
+	/** The thumb stick's position, or null when it is let go. */
+	setStick(stick: StickInput | null): void;
 	stand(): void;
 	setQuality(mode: QualityMode): void;
 	dispose(): void;
@@ -51,6 +65,9 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 	stage.scene.add(guestFigure.object, fox.object);
 
 	let guest: Guest = arrive();
+	let stick: StickInput | null = null;
+	/** The camera's yaw when the stick was grabbed: the stick's directions hold still for the whole drag. */
+	let stickYaw = 0;
 	let pose: CameraPose = framing(guest);
 	let quality = startQuality(devicePixelRatio, matchMedia('(pointer: coarse)').matches);
 	const applyQuality = (): void => {
@@ -129,7 +146,8 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 			keys.turn += ARROWS[k].turn;
 		}
 		const before = guest;
-		guest = step(steer(guest, keys, dt), dt, reduced);
+		const driven = stick ? drive(guest, stickToWorld(stick, stickYaw), dt) : guest;
+		guest = step(steer(driven, keys, dt), dt, reduced);
 		const guestMoved = guest !== before;
 		if (guestMoved) report();
 
@@ -144,7 +162,7 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 		g.rotation.y = guest.facing;
 		const sat = seatedness(guest);
 		guestFigure.update({
-			walking: guest.mode === 'walking' || (keys.ahead !== 0 && guest.mode === 'standing'),
+			walking: guest.mode === 'walking' || (guestMoved && guest.mode === 'standing'),
 			stride: (guest.walked / STRIDE) % 1,
 			sitting: sat > 0.5,
 			seatHeight: guest.seat?.height ?? 0.46,
@@ -188,6 +206,10 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 			const seat = SEATS.find((s) => s.id === seatId);
 			if (seat) guest = sitDown(guest, seat);
 			report();
+		},
+		setStick(next) {
+			if (next && !stick) stickYaw = pose.yaw;
+			stick = next;
 		},
 		stand() {
 			guest = standUp(guest);

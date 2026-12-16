@@ -3,6 +3,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { PLACES, SEATS, type PlaceId } from './layout.js';
 	import type { QualityMode } from './quality.js';
+	import { stickVector } from './stick.js';
 	import type { CafeWorld, GuestView } from './world.js';
 
 	/** The guest's scarf: moss, until guests can choose (docs/brand.md). */
@@ -64,6 +65,33 @@
 		else view = { mode: 'standing', seat: null };
 	}
 
+	// the thumb stick: a drag from its centre walks the guest that way for as long as it is held
+	let knob: string | undefined = $state();
+	let grab: { x: number; y: number; reach: number; id: number } | null = null;
+
+	function stickDown(e: PointerEvent & { currentTarget: HTMLElement }): void {
+		const rect = e.currentTarget.getBoundingClientRect();
+		e.currentTarget.setPointerCapture(e.pointerId);
+		grab = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, reach: rect.width / 2, id: e.pointerId };
+		stickMove(e);
+	}
+
+	function stickMove(e: PointerEvent): void {
+		if (grab?.id !== e.pointerId) return;
+		const dx = e.clientX - grab.x;
+		const dy = e.clientY - grab.y;
+		const k = Math.min(1, grab.reach / Math.max(Math.hypot(dx, dy), 1e-6));
+		knob = `${String(dx * k)}px ${String(dy * k)}px`;
+		world?.setStick(stickVector(dx, dy, grab.reach));
+	}
+
+	function stickUp(e: PointerEvent): void {
+		if (grab?.id !== e.pointerId) return;
+		grab = null;
+		knob = undefined;
+		world?.setStick(null);
+	}
+
 	function chooseQuality(mode: QualityMode): void {
 		quality = mode;
 		world?.setQuality(mode);
@@ -102,6 +130,19 @@
 	{#if stage !== 'failed'}
 		<div class="view" role="img" aria-label={m.cafe_view_label()}>
 			<canvas {@attach mount}></canvas>
+			{#if stage === 'shown'}
+				<!-- Touch only: the keyboard has the arrow keys and screen readers the list of places. -->
+				<div
+					class="stick"
+					aria-hidden="true"
+					onpointerdown={stickDown}
+					onpointermove={stickMove}
+					onpointerup={stickUp}
+					onpointercancel={stickUp}
+				>
+					<div class="knob" style:translate={knob}></div>
+				</div>
+			{/if}
 			{#if stage === 'loading'}
 				<p class="loading">{m.cafe_loading()}</p>
 			{/if}
@@ -188,6 +229,28 @@
 		inline-size: 100%;
 		block-size: 100%;
 		touch-action: none;
+	}
+
+	.stick {
+		position: absolute;
+		inset-block-end: 1.25rem;
+		inset-inline-start: 1.25rem;
+		display: grid;
+		place-items: center;
+		inline-size: 7.5rem;
+		block-size: 7.5rem;
+		border: 2px solid rgb(239 231 216 / 0.45);
+		border-radius: 50%;
+		background: rgb(15 24 19 / 0.35);
+		touch-action: none;
+	}
+
+	.knob {
+		inline-size: 3.25rem;
+		block-size: 3.25rem;
+		border-radius: 50%;
+		background: rgb(239 231 216 / 0.8);
+		pointer-events: none;
 	}
 
 	.loading {

@@ -14,7 +14,8 @@ on the public site while it is being built, but wants to try each step on the ph
   no link to the world, does not prerender `/cafe`, and answers it with 404.
 - **The sandbox** is the branch `sandbox`, kept equal to `main` (fast-forwarded by skill `ship` after each merge).
   Its Worker Preview has a fixed address, `https://sandbox-everroom.spiroomaster.workers.dev`, free and served with
-  `X-Robots-Tag: noindex`. World items are shown to the owner there. Every PR's own preview has the world too.
+  `X-Robots-Tag: noindex`. World items are shown to the owner there, and its home page steps straight into the
+  café (`opensInWorld`). Every PR's own preview has the world too, but keeps its home page.
 - World work still merges into `main` (gated off), so there is one history and no long-lived fork to reconcile.
 
 ## Consequences
