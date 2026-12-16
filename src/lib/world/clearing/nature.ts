@@ -375,7 +375,13 @@ function clear(x: number, z: number): boolean {
 	return true;
 }
 
-function forest(b: Batch): void {
+/** The tallest a tree at (x, z) may grow, standing on ground at y0 (a picture keeps its sky clear for a title). */
+export type TreeCap = (x: number, y0: number, z: number) => number;
+/** Trees capped lower than this are left out rather than drawn as bushes. */
+const LEAST_TREE = 5;
+
+function forest(b: Batch, cap: TreeCap): void {
+	const grow = (x: number, z: number, h: number): number => Math.min(h, cap(x, groundY(x, z), z));
 	// the near ring: tall spruce behind and to the sides of the house, birches at the edges of the lawn
 	let placed = 0;
 	for (let i = 0; i < 400 && placed < 46; i++) {
@@ -384,8 +390,10 @@ function forest(b: Batch): void {
 		const x = Math.cos(a) * r * 1.2;
 		const z = 1 + Math.sin(a) * r * 0.9;
 		if (!clear(x, z)) continue;
-		spruce(b, x, z, rr(9, 15), 1);
+		const h = grow(x, z, rr(9, 15));
 		placed++;
+		if (h < LEAST_TREE) continue;
+		spruce(b, x, z, h, 1);
 	}
 	// the far forest, a dark wall against the sky
 	for (let i = 0; i < 110; i++) {
@@ -393,7 +401,8 @@ function forest(b: Batch): void {
 		const r = rr(38, 80);
 		const x = Math.cos(a) * r * 1.2;
 		const z = Math.sin(a) * r;
-		spruce(b, x, z, rr(12, 20), 0.55);
+		const h = grow(x, z, rr(12, 20));
+		if (h >= LEAST_TREE) spruce(b, x, z, h, 0.55);
 	}
 	// spruces flanking the garden on both sides, nearer the viewer
 	for (const [x, z, h] of [
@@ -405,8 +414,10 @@ function forest(b: Batch): void {
 		[15.5, 18, 12],
 		[-21, 4, 18],
 		[21, 3, 17],
-	] as const)
-		spruce(b, x, z, h, 1);
+	] as const) {
+		const capped = grow(x, z, h);
+		if (capped >= LEAST_TREE) spruce(b, x, z, capped, 1);
+	}
 	const birches: readonly (readonly [number, number, number])[] = [
 		[-11.5, 6.5, 12],
 		[-12.8, 9, 10.5],
@@ -415,7 +426,11 @@ function forest(b: Batch): void {
 		[11, -5.5, 12.5],
 		[1.5, -9, 13.5],
 	];
-	for (const [x, z, h] of birches) birch(b, x, z, h);
+	for (const [x, z, h] of birches) {
+		// the crown reaches a little above the trunk's top
+		const capped = grow(x, z, h + 1.5) - 1.5;
+		if (capped >= LEAST_TREE) birch(b, x, z, capped);
+	}
 	// garden shrubs: lilac by the house, currants by the glasshouse, a rose by the steps
 	shrub(b, HOUSE.x - HOUSE.w / 2 - 0.6, HOUSE.z + HOUSE.d / 2 + 0.2, 1.3, '#3f5a2c', '#a58ccc');
 	shrub(b, HOUSE.x + HOUSE.w / 2 + 0.7, HOUSE.z + HOUSE.d / 2 - 0.2, 0.9, '#3a5528');
@@ -475,11 +490,11 @@ function grass(b: Batch): void {
 	}
 }
 
-export function buildNature(b: Batch, C: ClearingRecord): void {
+export function buildNature(b: Batch, C: ClearingRecord, cap: TreeCap = () => Infinity): void {
 	ground(b);
 	path(b);
 	lanterns(b, C);
 	stoneWall(b);
 	grass(b);
-	forest(b);
+	forest(b, cap);
 }
