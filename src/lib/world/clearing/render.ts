@@ -19,12 +19,12 @@ export type ClearingView = 'wide' | 'tall';
 
 /** Where the camera stands and looks, and its vertical field of view, per framing. */
 const VIEWS: Readonly<Record<ClearingView, { pos: THREE.Vector3Tuple; target: THREE.Vector3Tuple; fov: number }>> = {
-	wide: { pos: [1.6, 1.7, 27], target: [0.9, 4.2, 0], fov: 29 },
+	wide: { pos: [1.6, 2.1, 27], target: [0.9, 3.4, 0], fov: 29 },
 	tall: { pos: [0.4, 1.6, 25], target: [-0.6, 4.6, 0], fov: 42 },
 };
 
 /** Physical camera: aperture, shutter (s), ISO, then exposure compensation in stops (Filament's exposure). */
-const CAMERA = { aperture: 2.0, shutter: 1 / 4, iso: 400, ec: 0 } as const;
+const CAMERA = { aperture: 2.0, shutter: 1 / 4, iso: 400, ec: 0.25 } as const;
 const EXPOSURE =
 	(1 / (1.2 * ((CAMERA.aperture * CAMERA.aperture) / CAMERA.shutter) * (100 / CAMERA.iso))) * Math.pow(2, CAMERA.ec);
 
@@ -141,7 +141,7 @@ export async function renderClearing(
 	glass.blendSrc = THREE.OneFactor;
 	glass.blendDst = THREE.OneMinusSrcAlphaFactor;
 	glass.blendEquation = THREE.AddEquation;
-	const glow = new THREE.MeshBasicMaterial({ color: kelvin(2200).multiplyScalar(3500 * e), vertexColors: true });
+	const glow = new THREE.MeshBasicMaterial({ color: kelvin(2200).multiplyScalar(600 * e), vertexColors: true });
 	const matte = fil({ roughness: 0.82 });
 	const lawnMap = lawnTexture();
 	const gravelMap = gravelTexture();
@@ -302,7 +302,7 @@ export async function renderClearing(
 	composer.setPixelRatio(1);
 	composer.setSize(width, height);
 	composer.addPass(new RenderPass(scene, camera));
-	composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.45, 0.55, 0.85));
+	composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.22, 0.4, 1.2));
 	composer.addPass(new OutputPass());
 	composer.render();
 	await nextFrame();

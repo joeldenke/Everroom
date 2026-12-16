@@ -201,7 +201,7 @@ function orchidRoom(b: Batch, C: ClearingRecord, o: Rect): void {
 			);
 	}
 	// the orchid on the sill, a little larger than in the café so it reads from the garden
-	b.at(M(cx - 0.18, o.y0 + 0.005, -0.3, 0, 0.25, 0, 1.6), () => {
+	b.at(M(cx - 0.22, o.y0 + 0.005, -0.3, 0, 0.3, 0, 2.3), () => {
 		outdoors(b, () => {
 			orchid(b);
 		});
@@ -445,6 +445,19 @@ function door(b: Batch, C: ClearingRecord, o: Rect): void {
 	C.panes.push({ m: b.top.clone().multiply(M(cx, (fan + o.y1) / 2, 0.06)), w: w * 0.9, h: o.y1 - fan, nits: 25 });
 }
 
+/** An iron lantern on a bracket, in a façade frame: x along the wall, y the lantern's foot. */
+function wallLantern(b: Batch, C: ClearingRecord, x: number, y: number): void {
+	const I = { color: '#ffffff' };
+	slab(b, K.iron, [x - 0.06, x + 0.06], [y - 0.25, y + 0.15], [0.03, 0.06], I);
+	put(b, K.iron, box(0.025, 0.025, 0.3), M(x, y - 0.02, 0.2), I);
+	put(b, K.iron, box(0.02, 0.02, 0.3), M(x, y - 0.13, 0.15, 0.6), I);
+	b.at(M(x, y, 0.34), () => {
+		outdoors(b, () => {
+			lantern(b, C.X, { r: 0.1, h: 0.26, metal: K.iron, light: { type: 'point', cd: 40, k: 2300 } });
+		});
+	});
+}
+
 /** The front façade, in its façade frame. */
 function front(b: Batch, C: ClearingRecord): void {
 	const g0 = P + 0.88;
@@ -474,6 +487,8 @@ function front(b: Batch, C: ClearingRecord): void {
 	});
 	door(b, C, door0);
 	porch(b, C);
+	// wall lanterns between the ground-floor windows, throwing warm light along the boards
+	for (const x of [-2.9, 2.9]) wallLantern(b, C, x, g1 - 0.05);
 }
 
 /** A gable end, in its façade frame (x along the wall, ±D/2). */

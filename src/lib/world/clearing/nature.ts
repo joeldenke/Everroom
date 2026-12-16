@@ -1,7 +1,8 @@
 // The clearing itself: lawn and moss, the gravel path to the door with lanterns on posts, a dry-stone wall, and a
 // ring of spruce and birch around it all.
 import * as THREE from 'three';
-import { M, box, cyl, petal, rnd, rr, sphere, type Batch, type Vec3 } from '../cafe/kit';
+import { M, cyl, petal, softBox, rnd, rr, sphere, tube, type Batch, type Vec3 } from '../cafe/kit';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lantern } from '../cafe/decor';
 import { K, outdoors, put, type ClearingRecord } from './parts';
 import { DOORSTEP, HOUSE } from './house';
@@ -24,7 +25,7 @@ export const PATH = new THREE.CatmullRomCurve3(
 );
 const PATH_HALF = 0.72;
 /** The stone wall's line across the garden. */
-const WALL_Z = 12.5;
+const WALL_Z = 19;
 
 /** Smooth value noise in 2D, for the lawn and the hills. */
 function hash(x: number, y: number): number {
@@ -121,7 +122,7 @@ function path(b: Batch): void {
 	for (let i = 0; i < N; i++)
 		for (let j = 0; j < A - 1; j++) {
 			const a = i * A + j;
-			idx.push(a, a + A, a + 1, a + 1, a + A, a + A + 1);
+			idx.push(a, a + 1, a + A, a + 1, a + A + 1, a + A);
 		}
 	const g = new THREE.BufferGeometry();
 	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -133,7 +134,7 @@ function path(b: Batch): void {
 
 /** Lanterns on iron posts along both sides of the path. */
 function lanterns(b: Batch, C: ClearingRecord): void {
-	const ts = [0.2, 0.33, 0.46, 0.58, 0.7, 0.82, 0.92];
+	const ts = [0.36, 0.46, 0.56, 0.66, 0.76, 0.86];
 	ts.forEach((t, i) => {
 		const p = PATH.getPointAt(t);
 		const tan = PATH.getTangentAt(t);
@@ -149,7 +150,7 @@ function lanterns(b: Batch, C: ClearingRecord): void {
 			put(b, K.iron, cyl(0.06, 0.04, 0.05, 6), M(0, H, 0), { color: '#ffffff' });
 			b.at(M(0, H + 0.02, 0, 0, rnd(), 0), () => {
 				outdoors(b, () => {
-					lantern(b, C.X, { r: 0.1, h: 0.26, metal: K.iron, light: { type: 'point', cd: 32, k: 2200 } });
+					lantern(b, C.X, { r: 0.1, h: 0.26, metal: K.iron, light: { type: 'point', cd: 60, k: 2200 } });
 				});
 			});
 		});
@@ -159,38 +160,51 @@ function lanterns(b: Batch, C: ClearingRecord): void {
 /** A dry-stone wall across the garden, open where the path goes through, with two granite gateposts. */
 function stoneWall(b: Batch): void {
 	let gx = 0;
-	for (let i = 0; i <= 200; i++) {
-		const p = PATH.getPoint(i / 200);
-		if (Math.abs(p.z - WALL_Z) < 0.2) gx = p.x;
+	for (let i = 0; i <= 400; i++) {
+		const p = PATH.getPoint(i / 400);
+		if (Math.abs(p.z - WALL_Z) < 0.1) gx = p.x;
 	}
-	const stone = new THREE.IcosahedronGeometry(1, 1);
+	const wz = (x: number): number => WALL_Z + Math.sin(x * 0.13) * 0.5;
+	const ico = new THREE.IcosahedronGeometry(1, 0);
+	/** A split fieldstone: a coarse icosahedron with its corners pushed about, so the faces stay flat. */
+	const fieldstone = (): THREE.BufferGeometry => {
+		const g = mergeVertices(ico.clone().deleteAttribute('normal').deleteAttribute('uv'));
+		const p = g.getAttribute('position');
+		for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * rr(0.75, 1.15), p.getY(i) * rr(0.7, 1.1), p.getZ(i) * rr(0.8, 1.15));
+		return g.toNonIndexed();
+	};
 	for (const [x0, x1] of [
-		[-24, gx - 1.25],
-		[gx + 1.25, 22],
+		[-30, gx - 1.3],
+		[gx + 1.3, 30],
 	] as const) {
-		for (let row = 0; row < 3; row++) {
-			let x = x0 + (row % 2) * 0.2;
+		for (let row = 0; row < 4; row++) {
+			let x = x0 + (row % 2) * 0.17;
+			const top = row === 3;
 			while (x < x1) {
-				const l = rr(0.32, 0.6);
-				const h = rr(0.18, 0.28);
-				const d = rr(0.35, 0.5);
-				const cx = x + l / 2;
-				const z = WALL_Z + rr(-0.05, 0.05) + Math.sin(cx * 0.15) * 0.4;
-				const y = groundY(cx, z) + 0.12 + row * 0.22 + rr(-0.02, 0.02);
-				const mossy = row === 2 ? 0.55 : 0.15;
+				const l = top ? rr(0.22, 0.4) : rr(0.28, 0.55);
+				const h = top ? rr(0.16, 0.24) : rr(0.13, 0.2);
+				const d = rr(0.38, 0.52) - row * 0.04;
+				const cx = Math.min(x + l / 2, x1 - 0.1);
+				const z = wz(cx) + rr(-0.04, 0.04);
+				const y = groundY(cx, z) + 0.08 + row * 0.17 + rr(-0.015, 0.015);
+				const mossy = top ? 0.7 : row === 2 ? 0.3 : 0.12;
 				const c = new THREE.Color()
-					.setHSL(rr(0.06, 0.14), rr(0.04, 0.12), rr(0.32, 0.5))
-					.lerp(new THREE.Color('#5a6a36'), rnd() * mossy);
-				put(b, K.stone, stone, M(cx, y, z, rnd(), rnd(), rnd(), l / 2, h / 2, d / 2), { color: c });
-				x += l * 0.88;
+					.setHSL(rr(0.07, 0.13), rr(0.03, 0.08), rr(0.2, 0.36))
+					.lerp(new THREE.Color('#56683a'), rnd() * mossy);
+				put(b, K.stone, fieldstone(), M(cx, y, z, rr(-0.15, 0.15), rr(-0.2, 0.2), rr(-0.2, 0.2), l / 2, h / 2, d / 2), {
+					color: c,
+				});
+				x += l * 0.92;
 			}
 		}
 	}
 	for (const s of [-1, 1]) {
-		const x = gx + s * 1.15;
+		const x = gx + s * 1.18;
 		const y = groundY(x, WALL_Z);
-		put(b, K.stone, box(0.32, 1.1, 0.32), M(x, y + 0.55, WALL_Z + Math.sin(x * 0.15) * 0.4), { color: '#77736a' });
-		put(b, K.stone, box(0.4, 0.08, 0.4), M(x, y + 1.14, WALL_Z + Math.sin(x * 0.15) * 0.4), { color: '#6e6a62' });
+		put(b, K.stone, softBox(0.34, 1.05, 0.34, 0.035, [3, 6, 3], () => (rnd() - 0.5) * 0.02), M(x, y + 0.5, wz(x)), {
+			color: '#6f6b63',
+		});
+		put(b, K.stone, softBox(0.44, 0.1, 0.44, 0.03, 3), M(x, y + 1.07, wz(x)), { color: '#66625b' });
 	}
 }
 
@@ -237,47 +251,61 @@ function birch(b: Batch, x: number, z: number, h: number): void {
 		}
 		g.computeVertexNormals();
 		put(b, K.birch, g, null, { keepUv: true, color: '#ffffff' });
-		const leaf = petal(0.07, 0.05, { cup: 0.2, seg: 2, cols: 1 });
-		const clusters = Math.round(h * 4);
+		const leaf = petal(0.13, 0.085, { cup: 0.2, seg: 2, cols: 1 });
+		const clusters = Math.round(h * 6);
 		for (let i = 0; i < clusters; i++) {
-			const t = rr(0.35, 1);
+			const t = rr(0.38, 1);
 			const a = rnd() * Math.PI * 2;
-			const cr = h * 0.22 * Math.sin(Math.PI * Math.min(1, (t - 0.3) * 1.2)) * rr(0.5, 1.1);
-			const cx = Math.cos(a) * cr + Math.sin(t * 2.4) * 0.18;
+			const cr = h * 0.2 * Math.sin(Math.PI * Math.min(1, (t - 0.3) * 1.25)) * rr(0.45, 1.1) + 0.3;
+			const bend = Math.sin(t * 2.4) * 0.18;
+			const cx = Math.cos(a) * cr + bend;
 			const cz = Math.sin(a) * cr;
-			const cy = h * t;
-			// a thin twig from the trunk out to the cluster
-			put(b, K.bark, cyl(0.008, 0.02, cr, 5), M(cx / 2, cy - 0.2, cz / 2, 0, -a, Math.PI / 2 - 0.4), { color: '#3a3430' });
+			const cy = h * t * 0.95;
+			// a thin branch from the trunk out to the cluster
+			put(b, K.bark, tube([[bend, cy - cr * 0.5, 0], [cx * 0.6, cy - 0.05, cz * 0.6], [cx, cy - 0.25, cz]], 0.012, 4, 3), null, {
+				color: '#3a3430',
+			});
 			const base = new THREE.Color('#5d7a34').offsetHSL(rr(-0.02, 0.03), rr(-0.1, 0.05), rr(-0.06, 0.05));
-			for (let j = 0; j < 34; j++) {
-				const u = rnd();
-				put(b, K.leaf, leaf, M(cx + rr(-0.45, 0.45), cy - u * 0.8, cz + rr(-0.45, 0.45), rr(0.6, 2.4), rnd() * 6, rr(-0.6, 0.6)), {
+			for (let j = 0; j < 70; j++) {
+				const v = new THREE.Vector3(rr(-1, 1), rr(-1.4, 0.6), rr(-1, 1)).multiplyScalar(0.5);
+				put(b, K.leaf, leaf, M(cx + v.x, cy + v.y, cz + v.z, rr(0.8, 2.6), rnd() * 6, rr(-0.6, 0.6)), {
 					color: base.clone().offsetHSL(0, 0, rr(-0.04, 0.05)),
-					ao: 0.6 + 0.4 * (1 - u),
+					ao: 0.55 + 0.45 * THREE.MathUtils.clamp(t + v.y * 0.4, 0, 1),
 				});
 			}
 		}
 	});
 }
 
-/** A low shrub of round leaves (currant, lilac). */
+/** A low shrub of small leaves in loose lumps (currant, lilac, a rose), with flower trusses if given. */
 function shrub(b: Batch, x: number, z: number, r: number, color: string, flowers: string | null = null): void {
 	const y0 = groundY(x, z);
-	for (let i = 0; i < 14; i++) {
+	const leaf = petal(0.11, 0.07, { cup: 0.25, seg: 2, cols: 1 });
+	const base = new THREE.Color(color);
+	for (let i = 0; i < 12; i++) {
 		const a = rnd() * Math.PI * 2;
-		const d = Math.sqrt(rnd()) * r;
+		const d = Math.sqrt(rnd()) * r * 0.8;
 		const s = r * rr(0.35, 0.55);
-		put(b, K.leaf, sphere(s, 10, 8), M(x + Math.cos(a) * d, y0 + s * 0.8 + rnd() * r * 0.6, z + Math.sin(a) * d, 0, 0, 0, 1, 0.85, 1), {
-			color: new THREE.Color(color).offsetHSL(0, 0, rr(-0.05, 0.04)),
-		});
-	}
-	if (flowers)
-		for (let i = 0; i < 10; i++) {
-			const a = rnd() * Math.PI * 2;
-			put(b, K.bloom, sphere(r * 0.14, 8, 6), M(x + Math.cos(a) * r * 0.8, y0 + r * rr(0.7, 1.3), z + Math.sin(a) * r * 0.8, 0, 0, 0, 1, 1.6, 1), {
-				color: new THREE.Color(flowers).offsetHSL(0, 0, rr(-0.05, 0.05)),
+		const cx = x + Math.cos(a) * d;
+		const cy = y0 + s * 0.7 + rnd() * r * 0.5;
+		const cz = z + Math.sin(a) * d;
+		for (let j = 0; j < 46; j++) {
+			const v = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(s * Math.cbrt(rnd()));
+			put(b, K.leaf, leaf, M(cx + v.x, cy + v.y * 0.8, cz + v.z, rr(-1.5, 1.5), rnd() * 6, rr(-1, 1)), {
+				color: base.clone().offsetHSL(rr(-0.02, 0.02), 0, rr(-0.06, 0.05)),
+				ao: 0.55 + 0.45 * THREE.MathUtils.clamp(v.y / s + 0.5, 0, 1),
 			});
 		}
+		if (flowers)
+			for (let j = 0; j < 4; j++)
+				put(
+					b,
+					K.bloom,
+					sphere(r * 0.055, 8, 6),
+					M(cx + rr(-s, s) * 0.8, cy + s * rr(0.4, 0.9), cz + rr(-s, s) * 0.8, 0, 0, 0, 1, 1.5, 1),
+					{ color: new THREE.Color(flowers).offsetHSL(0, 0, rr(-0.05, 0.05)) },
+				);
+	}
 }
 
 /** Free of trees: the house, the glasshouse, the path and the view from the gate. */
@@ -293,20 +321,20 @@ function forest(b: Batch): void {
 	let placed = 0;
 	for (let i = 0; i < 400 && placed < 46; i++) {
 		const a = rr(-Math.PI - 0.35, 0.35);
-		const r = rr(15, 26);
+		const r = rr(17, 28);
 		const x = Math.cos(a) * r * 1.2;
 		const z = 1 + Math.sin(a) * r * 0.9;
 		if (!clear(x, z)) continue;
-		spruce(b, x, z, rr(11, 19), 1);
+		spruce(b, x, z, rr(9, 15), 1);
 		placed++;
 	}
 	// the far forest, a dark wall against the sky
 	for (let i = 0; i < 110; i++) {
 		const a = rr(-Math.PI, 0.25);
-		const r = rr(30, 60);
+		const r = rr(38, 80);
 		const x = Math.cos(a) * r * 1.2;
 		const z = Math.sin(a) * r;
-		spruce(b, x, z, rr(14, 24), 0.55);
+		spruce(b, x, z, rr(12, 20), 0.55);
 	}
 	// spruces flanking the garden on both sides, nearer the viewer
 	for (const [x, z, h] of [
