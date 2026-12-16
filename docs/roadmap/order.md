@@ -32,11 +32,9 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
     https://sandbox-everroom.spiroomaster.workers.dev, kept equal to `main` by skill `ship`.
 7b. ~~**Walk with a thumb stick**~~ – done: drag the stick in the lower left; the sandbox opens straight in the
     café.
-7c. **The café in the clearing** – on the home page, a still picture of the café from a distance: an old-fashioned
-    house in the forest clearing, warm light on the façade, a beautiful glasshouse in the garden and lanterns along
-    the path. Built in code with the world's physically based light (ADR 0007), rendered in the cloud at build time
-    and saved as an image, so the home page loads no 3D code. Needs an addition to ADR 0007, which today says "no
-    image files" (made from code is the point, not the file).
+7c. ~~**The café in the clearing**~~ – done: a picture on the home page of the house at dusk with the glasshouse and
+    lanterns, built in code (`src/lib/world/clearing/`), rendered by `npm run render:clearing` and committed as WebP
+    (addition to ADR 0007).
 8. **Together in a room** – presence in real time (ADR 0005), gestures, block, report and hosts, the 2D view.
 9. **Accounts and table talk** – a name and a sign-in link, 18 and over (its own ADR), text talk at a table.
 10. **The card table** – Spanish skitgubbe for two to five, decided in the room object.

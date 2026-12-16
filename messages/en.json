@@ -49,5 +49,7 @@
 	"place_windowNorth": "The window table nearest the counter",
 	"place_windowMiddle": "The middle window table, by the orchid",
 	"place_windowSouth": "The window table nearest the door",
-	"place_windowSofa": "The window sofa"
+	"place_windowSofa": "The window sofa",
+	"clearing_alt": "The café in the forest clearing at dusk: an old-fashioned wooden house with warm light in its windows and the orchid in one of them, a glasshouse in the garden and lanterns along the gravel path to the door.",
+	"clearing_caption": "The café in the clearing. The lamp is always lit."
 }

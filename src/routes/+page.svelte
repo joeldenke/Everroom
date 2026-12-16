@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { opensInWorld } from '#lib/sandbox.js';
 	import BuildingBanner from '#lib/BuildingBanner.svelte';
+	import Clearing from '#lib/Clearing.svelte';
 	import FoxHost from '#lib/fox/FoxHost.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
@@ -35,6 +36,8 @@
 	</div>
 	<div class="threshold" aria-hidden="true"></div>
 </section>
+
+<Clearing />
 
 <BuildingBanner />
 
