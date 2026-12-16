@@ -103,3 +103,24 @@ test('the fox host stands in 3D under the title, with no demo controls', async (
 	await expect(page.locator('canvas')).toHaveAttribute('width', /\d+/);
 	await expect(page.locator('section.door').getByRole('button')).toHaveCount(0);
 });
+
+for (const [path, alt] of [
+	['/', /Kaféet i skogsgläntan i skymningen/],
+	['/en/', /The café in the forest clearing at dusk/],
+] as const) {
+	test(`${path} shows the café in the clearing, described`, async ({ page }) => {
+		await page.goto(path);
+		const picture = page.getByRole('img', { name: alt });
+		await picture.scrollIntoViewIfNeeded();
+		await expect(picture).toBeVisible();
+		await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+	});
+}
+
+test('a wide screen gets the wide picture of the clearing', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/');
+	const picture = page.getByRole('img', { name: /Kaféet i skogsgläntan/ });
+	await picture.scrollIntoViewIfNeeded();
+	await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/clearing-wide-/);
+});

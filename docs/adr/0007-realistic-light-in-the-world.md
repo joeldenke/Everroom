@@ -35,3 +35,12 @@ After baking, the second version runs at 60 fps on the owner's phone.
   budget.
 - Open from the study: velvet armchairs a little bulky, evening light strongly amber, a heavy oak ceiling by day,
   reflections captured from one point, the orchid small in the window view.
+
+## Addition (2026-12-16): pictures rendered from code
+The home page shows the café in the clearing as a still picture (roadmap 7c), so it loads no 3D code. The scene is
+built in code like the world (`src/lib/world/clearing/`, the same materials), rendered once in headless Chromium by
+`npm run render:clearing`, and the WebP files it writes to `static/clearing/` are committed. *No image files* still
+means no images as inputs: nothing drawn by hand, photographed or made by an image model. A rendered picture is an
+output, and the code that makes it is its source; change the code and render again in the same PR. The phone budget
+above does not apply to such a render (it runs once, offline), only its file sizes do.
+

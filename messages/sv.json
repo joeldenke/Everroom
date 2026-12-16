@@ -49,5 +49,7 @@
 	"place_windowNorth": "Fönsterbordet närmast disken",
 	"place_windowMiddle": "Fönsterbordet i mitten, vid orkidén",
 	"place_windowSouth": "Fönsterbordet närmast dörren",
-	"place_windowSofa": "Fönstersoffan"
+	"place_windowSofa": "Fönstersoffan",
+	"clearing_alt": "Kaféet i skogsgläntan i skymningen: ett gammaldags trähus med varmt ljus i fönstren och orkidén i ett av dem, ett växthus av glas i trädgården och lyktor längs grusgången fram till dörren.",
+	"clearing_caption": "Kaféet i gläntan. Lampan är alltid tänd."
 }
