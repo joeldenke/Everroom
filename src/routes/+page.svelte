@@ -15,8 +15,10 @@
 	<div class="words">
 		<h1 id="title">{m.site_title()}</h1>
 		<p class="lede">{m.site_tagline()}</p>
-		<!-- The page's one orchid accent: the way into the world. -->
-		<a class="step-inside" href={resolve(localizeHref('/cafe') as '/cafe')}>{m.home_step_inside()}</a>
+		{#if __EVERROOM_WORLD__}
+			<!-- The page's one orchid accent: the way into the world, in the sandbox only for now (ADR 0008). -->
+			<a class="step-inside" href={resolve(localizeHref('/cafe') as '/cafe')}>{m.home_step_inside()}</a>
+		{/if}
 	</div>
 
 	<!-- The mark, at the size of a door: a moss arch with the room inside, a wooden threshold below. -->
