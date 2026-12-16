@@ -6,7 +6,7 @@
 import type { Bounds, Ground, View } from './ground.js';
 import type { Footprint, Placed, Seat } from './layout.js';
 
-export type TownPlaceId = 'fountain' | 'lindens' | 'storgatan';
+export type TownPlaceId = 'cafeView' | 'fountain' | 'lindens' | 'storgatan';
 
 export interface House {
 	/** Centre of the house's footprint. */
@@ -132,8 +132,9 @@ export interface Bench extends Placed {
 	readonly place: TownPlaceId;
 }
 
-/** Benches: four round the fountain, facing it; two under the lindens; two along Storgatan. */
+/** Benches: one across the square from the café; four round the fountain; two under the lindens; two on Storgatan. */
 export const BENCHES: readonly Bench[] = [
+	{ x: CAFE_HOUSE.x + 1.6, z: 4.8, ry: Math.PI, place: 'cafeView' },
 	{ x: 0, z: -4.2, ry: 0, place: 'fountain' },
 	{ x: 4.2, z: 0, ry: -Math.PI / 2, place: 'fountain' },
 	{ x: 0, z: 4.2, ry: Math.PI, place: 'fountain' },
@@ -278,7 +279,7 @@ function footprints(): Footprint[] {
 }
 
 export const TOWN_SEATS: readonly Seat<TownPlaceId>[] = benchSeats();
-export const TOWN_PLACES: readonly TownPlaceId[] = ['fountain', 'lindens', 'storgatan'];
+export const TOWN_PLACES: readonly TownPlaceId[] = ['cafeView', 'fountain', 'lindens', 'storgatan'];
 const TOWN_FOOTPRINTS = footprints();
 /** What stops the camera: houses and the blocks behind them, lamp posts and tree trunks (never between it and the guest). */
 const TALL: readonly Footprint[] = [

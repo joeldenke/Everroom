@@ -154,7 +154,9 @@ function window(
 
 /** A panelled street door with a fanlight above and a stone step. */
 function door(kit: Kit, at: (a: At) => THREE.Matrix4, x: number, front: number, paint: string, trim: string): void {
-	kit.put('door', SHAPES.box, at({ p: [x, 1.25, front + 0.02], s: [1.05, 2.2, 0.06] }), paint);
+	// frame first, flat on the wall; the door stands in front of it, its panels in front of that
+	kit.put('trim', SHAPES.box, at({ p: [x, 1.42, front + 0.01], s: [1.3, 2.6, 0.02] }), trim);
+	kit.put('door', SHAPES.box, at({ p: [x, 1.25, front + 0.03], s: [1.05, 2.2, 0.04] }), paint);
 	for (const py of [0.75, 1.75])
 		kit.put(
 			'door',
@@ -162,8 +164,7 @@ function door(kit: Kit, at: (a: At) => THREE.Matrix4, x: number, front: number, 
 			at({ p: [x, py, front + 0.06], s: [0.8, 0.75, 0.03] }),
 			new THREE.Color(paint).multiplyScalar(1.25),
 		);
-	kit.put('lit', SHAPES.box, at({ p: [x, 2.62, front + 0.02], s: [1.0, 0.36, 0.02] }), '#ffc982');
-	kit.put('trim', SHAPES.box, at({ p: [x, 1.42, front + 0.05], s: [1.3, 2.6, 0.04] }), trim);
+	kit.put('lit', SHAPES.box, at({ p: [x, 2.62, front + 0.03], s: [1.0, 0.36, 0.02] }), '#ffc982');
 	kit.put('stone', SHAPES.box, at({ p: [x, 0.07, front + 0.35], s: [1.5, 0.14, 0.7] }), '#9a968f', 2);
 }
 
@@ -181,11 +182,11 @@ function cafeFront(
 		[-3.3, 4.2],
 		[4.2, 2.4],
 	] as const) {
+		// a dark frame round the glass, the warm room showing through it
 		lit.set('#ffc06a');
-		kit.put('lit', SHAPES.box, at({ p: [x, 1.55, front + 0.005], s: [w, 1.9, 0.02] }), lit);
-		count.lit++;
-		kit.put('trim', SHAPES.box, at({ p: [x, 1.55, front + 0.04], s: [w + 0.2, 2.1, 0.06] }), '#2b3a26');
+		kit.put('trim', SHAPES.box, at({ p: [x, 1.55, front + 0.02], s: [w + 0.2, 2.1, 0.04] }), '#2b3a26');
 		kit.put('lit', SHAPES.box, at({ p: [x, 1.55, front + 0.05], s: [w, 1.9, 0.02] }), lit);
+		count.lit++;
 		for (let i = 1; i < 3; i++)
 			kit.put(
 				'trim',
@@ -212,9 +213,9 @@ function cafeFront(
 			'#e08ab5',
 		);
 	// the glazed door, its frame and step
-	kit.put('door', SHAPES.box, at({ p: [doorX, 1.25, front + 0.02], s: [1.1, 2.3, 0.06] }), '#24321f');
+	kit.put('trim', SHAPES.box, at({ p: [doorX, 1.45, front + 0.01], s: [1.35, 2.75, 0.02] }), h.trim);
+	kit.put('door', SHAPES.box, at({ p: [doorX, 1.25, front + 0.03], s: [1.1, 2.3, 0.04] }), '#24321f');
 	kit.put('lit', SHAPES.box, at({ p: [doorX, 1.6, front + 0.06], s: [0.75, 1.2, 0.02] }), '#ffc06a');
-	kit.put('trim', SHAPES.box, at({ p: [doorX, 1.45, front + 0.05], s: [1.35, 2.75, 0.04] }), h.trim);
 	kit.put('stone', SHAPES.box, at({ p: [doorX, 0.07, front + 0.4], s: [1.7, 0.14, 0.8] }), '#9a968f', 2);
 	// the lamp over the door
 	kit.put('iron', SHAPES.box, at({ p: [doorX, 3.15, front + 0.2], s: [0.05, 0.05, 0.4] }), '#1d1c1a');

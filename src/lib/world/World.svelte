@@ -33,6 +33,7 @@
 		windowMiddle: m.place_windowMiddle,
 		windowSouth: m.place_windowSouth,
 		windowSofa: m.place_windowSofa,
+		cafeView: m.place_cafeView,
 		fountain: m.place_fountain,
 		lindens: m.place_lindens,
 		storgatan: m.place_storgatan,

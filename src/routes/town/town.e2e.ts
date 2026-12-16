@@ -12,16 +12,16 @@ test.beforeEach(async ({ page }) => {
 test('the home page leads into the town', async ({ page }) => {
 	await page.goto('/');
 	await page.getByRole('link', { name: 'Kliv in' }).click();
-	await expect(page).toHaveURL(/\/town\/?$/);
-	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible();
+	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByText('Du har klivit ut ur skogen')).toBeVisible();
 });
 
 test('the English home page leads into the English town', async ({ page }) => {
 	await page.goto('/en/');
 	await page.getByRole('link', { name: 'Step inside' }).click();
-	await expect(page).toHaveURL(/\/en\/town\/?$/);
-	await expect(page.getByRole('heading', { level: 1, name: 'The square' })).toBeVisible();
+	await expect(page).toHaveURL(/\/en\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'The square' })).toBeVisible({ timeout: 30_000 });
 });
 
 test('the town is drawn in 3D, described for screen readers', async ({ page }) => {
@@ -35,7 +35,8 @@ test('the town is drawn in 3D, described for screen readers', async ({ page }) =
 test('a guest steps out of the café and sits down on a bench by the fountain', async ({ page }) => {
 	await page.goto('/cafe');
 	await page.getByRole('button', { name: 'Gå ut på torget' }).click();
-	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible();
+	// leaving the café's world for the town's takes a while under software WebGL
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
 	// the guest stands on the café's steps, a few metres from the fountain
 	await page

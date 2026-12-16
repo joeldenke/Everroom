@@ -17,16 +17,16 @@ test('the café is a door on the square, and its door leads back out onto the sq
 	await expect(page.getByRole('heading', { level: 1, name: 'Kaféet' })).toBeVisible();
 	await expect(page.getByText('Välkommen in!')).toBeVisible();
 	await page.getByRole('button', { name: 'Gå ut på torget' }).click();
-	await expect(page).toHaveURL(/\/town\/?$/);
-	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible();
+	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
 });
 
 test('the English café opens onto the English square', async ({ page }) => {
 	await page.goto('/en/cafe');
 	await expect(page.getByRole('heading', { level: 1, name: 'The café' })).toBeVisible();
 	await page.getByRole('button', { name: 'Step out onto the square' }).click();
-	await expect(page).toHaveURL(/\/en\/town\/?$/);
-	await expect(page.getByRole('heading', { level: 1, name: 'The square' })).toBeVisible();
+	await expect(page).toHaveURL(/\/en\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'The square' })).toBeVisible({ timeout: 30_000 });
 });
 
 test('the café is drawn in 3D, described for screen readers', async ({ page }) => {
