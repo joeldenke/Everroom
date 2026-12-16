@@ -1,6 +1,8 @@
 // The café in the clearing at dusk, rendered once: the house, the glasshouse and the garden built in code with the
 // café's Filament materials, lit by the blue-hour sky (an environment map), the lanterns, the porch lamp and the lit
-// windows, through a physical camera, then bloom and AgX tone mapping. Used by /render/clearing (ADR 0007).
+// windows, with the fox host waving on the path, halos round the lanterns and a few fireflies, through a physical
+// camera with lens rise (the top of each framing stays calm sky for the home page's title), then a tight bloom on
+// the brightest lights and AgX tone mapping. Used by /render/clearing (ADR 0007).
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';

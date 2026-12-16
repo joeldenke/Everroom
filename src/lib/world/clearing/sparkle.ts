@@ -59,9 +59,8 @@ export function addSparkle(scene: THREE.Scene, lights: readonly LightRec[], warm
 		c.multiplyScalar(k * e);
 		col.push(c.r, c.g, c.b);
 	};
-	for (let i = 0; i < 26; i++) {
-		const L = lamps[Math.floor(rand() * lamps.length)];
-		if (!L) break;
+	for (let i = 0; i < (lamps.length > 0 ? 26 : 0); i++) {
+		const L = lamps[Math.floor(rand() * lamps.length) % lamps.length];
 		const a = rand() * Math.PI * 2;
 		const r = 0.5 + rand() * 1.8;
 		const x = L.pos.x + Math.cos(a) * r;
@@ -85,7 +84,7 @@ export function addSparkle(scene: THREE.Scene, lights: readonly LightRec[], warm
 		g,
 		new THREE.PointsMaterial({
 			map: dot,
-			size: 0.11,
+			size: 0.2,
 			vertexColors: true,
 			blending: THREE.AdditiveBlending,
 			transparent: true,
@@ -95,16 +94,19 @@ export function addSparkle(scene: THREE.Scene, lights: readonly LightRec[], warm
 	flies.renderOrder = 4;
 	scene.add(flies);
 
-	// glints: small warm highlights where lamplight catches the glasshouse's front panes and roof glazing
+	// glints: small warm highlights where lamplight catches the glasshouse's front panes (its frame turns by -0.12)
 	const gp: number[] = [];
 	const gc: number[] = [];
-	const front = GLASSHOUSE.z + GLASSHOUSE.l / 2 + 0.03;
-	for (let i = 0; i < 9; i++) {
-		const roof = i >= 6;
-		const x = GLASSHOUSE.x + (rand() - 0.5) * (GLASSHOUSE.w - 0.5);
-		const y = roof ? GLASSHOUSE.eave + 0.2 + rand() * 0.6 : GLASSHOUSE.plinth + 0.2 + rand() * 1.4;
-		gp.push(x, y, roof ? front - 0.8 - rand() * 2 : front);
-		c.copy(warm).multiplyScalar((20 + rand() * 25) * e);
+	const turn = new THREE.Matrix4().makeRotationY(-0.12).setPosition(GLASSHOUSE.x, 0, GLASSHOUSE.z);
+	const v = new THREE.Vector3();
+	for (let i = 0; i < 6; i++) {
+		v.set(
+			(rand() - 0.5) * (GLASSHOUSE.w - 0.6),
+			GLASSHOUSE.plinth + 0.25 + rand() * (GLASSHOUSE.eave - GLASSHOUSE.plinth - 0.35),
+			GLASSHOUSE.l / 2 - 0.06,
+		).applyMatrix4(turn);
+		gp.push(v.x, v.y, v.z);
+		c.copy(warm).multiplyScalar((22 + rand() * 30) * e);
 		gc.push(c.r, c.g, c.b);
 	}
 	const gg = new THREE.BufferGeometry();
@@ -114,7 +116,7 @@ export function addSparkle(scene: THREE.Scene, lights: readonly LightRec[], warm
 		gg,
 		new THREE.PointsMaterial({
 			map: dot,
-			size: 0.05,
+			size: 0.22,
 			vertexColors: true,
 			blending: THREE.AdditiveBlending,
 			transparent: true,
