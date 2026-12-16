@@ -20,7 +20,7 @@ export type ClearingView = 'wide' | 'tall';
 /** Where the camera stands and looks, and its vertical field of view, per framing. */
 const VIEWS: Readonly<Record<ClearingView, { pos: THREE.Vector3Tuple; target: THREE.Vector3Tuple; fov: number }>> = {
 	wide: { pos: [1.6, 2.1, 27], target: [0.9, 3.4, 0], fov: 29 },
-	tall: { pos: [0.4, 1.6, 25], target: [-0.6, 4.6, 0], fov: 42 },
+	tall: { pos: [-0.4, 1.9, 25.5], target: [-1.6, 3.9, 0], fov: 45 },
 };
 
 /** Physical camera: aperture, shutter (s), ISO, then exposure compensation in stops (Filament's exposure). */
@@ -65,12 +65,22 @@ void main() {
   // thin clouds, lit pink underneath towards the sunset
   vec2 uv = d.xz / (d.y + 0.12);
   float cl = fbm(uv * vec2(0.5, 1.6) + vec2(3.0, 1.0));
-  cl = smoothstep(0.56, 0.8, cl) * smoothstep(0.02, 0.12, el) * (1.0 - smoothstep(0.5, 0.9, el));
+  cl = smoothstep(0.5, 0.78, cl) * smoothstep(0.02, 0.12, el) * (1.0 - smoothstep(0.6, 0.95, el));
   vec3 cloud = mix(vec3(0.07, 0.08, 0.16), vec3(1.5, 0.62, 0.5), pow(toSun, 1.3) * exp(-el * 2.5));
   c = mix(c, cloud, cl * 0.8);
   // a few early stars high up, away from the glow
   float st = step(0.9985, h2(floor(d.xz / (d.y + 0.3) * 260.0))) * smoothstep(0.35, 0.8, el);
   c += st * vec3(0.5, 0.55, 0.7);
+  // a young moon, high to the south-east, its dark side faintly lit by the earth
+  vec3 moon = normalize(vec3(0.12, 0.4, -1.0));
+  float md = acos(clamp(dot(d, moon), -1.0, 1.0));
+  float disc = smoothstep(0.0105, 0.0095, md);
+  vec3 lit = normalize(vec3(0.8, 0.5, 0.2));
+  vec3 q = (d - moon) / 0.01;
+  float crescent = disc * smoothstep(-0.1, 0.25, dot(q, lit) + 0.35);
+  c = mix(c, vec3(0.06, 0.07, 0.1) + c * 0.6, disc);
+  c += crescent * vec3(26.0, 24.0, 20.0);
+  c += vec3(0.08, 0.09, 0.12) * exp(-md * 40.0);
   // the far forest and the ground
   float az = atan(d.z, d.x);
   float tree = uTrees * (0.03 + 0.03 * n2(vec2(az * 9.0, 0.0)) + 0.025 * sqrt(max(0.0, 1.0 - pow(2.0 * fract(az * 40.0) - 1.0, 2.0))));
@@ -141,7 +151,7 @@ export async function renderClearing(
 	glass.blendSrc = THREE.OneFactor;
 	glass.blendDst = THREE.OneMinusSrcAlphaFactor;
 	glass.blendEquation = THREE.AddEquation;
-	const glow = new THREE.MeshBasicMaterial({ color: kelvin(2200).multiplyScalar(600 * e), vertexColors: true });
+	const glow = new THREE.MeshBasicMaterial({ color: kelvin(2200).multiplyScalar(320 * e), vertexColors: true });
 	const matte = fil({ roughness: 0.82 });
 	const lawnMap = lawnTexture();
 	const gravelMap = gravelTexture();
@@ -302,7 +312,7 @@ export async function renderClearing(
 	composer.setPixelRatio(1);
 	composer.setSize(width, height);
 	composer.addPass(new RenderPass(scene, camera));
-	composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.22, 0.4, 1.2));
+	composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.22, 0.4, 1.8));
 	composer.addPass(new OutputPass());
 	composer.render();
 	await nextFrame();

@@ -145,7 +145,7 @@ function orchidRoom(b: Batch, C: ClearingRecord, o: Rect): void {
 	const y0 = P;
 	const y1 = P + HOUSE.storey - 0.05;
 	const zb = -2.6;
-	const paper = { color: '#b98d5a', ao: 1 };
+	const paper = { color: '#6f8a5c', ao: 1 };
 	slab(b, K.room, [x0, x1], [y0, y1], [zb - 0.05, zb], paper);
 	slab(b, K.room, [x0 - 0.05, x0], [y0, y1], [zb, -0.22], paper);
 	slab(b, K.room, [x1, x1 + 0.05], [y0, y1], [zb, -0.22], paper);
@@ -201,7 +201,7 @@ function orchidRoom(b: Batch, C: ClearingRecord, o: Rect): void {
 			);
 	}
 	// the orchid on the sill, a little larger than in the café so it reads from the garden
-	b.at(M(cx - 0.22, o.y0 + 0.005, -0.3, 0, 0.3, 0, 2.3), () => {
+	b.at(M(cx - 0.2, o.y0 + 0.005, -0.3, 0, 0.3, 0, 1.6), () => {
 		outdoors(b, () => {
 			orchid(b);
 		});

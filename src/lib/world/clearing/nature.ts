@@ -1,7 +1,7 @@
 // The clearing itself: lawn and moss, the gravel path to the door with lanterns on posts, a dry-stone wall, and a
 // ring of spruce and birch around it all.
 import * as THREE from 'three';
-import { M, cyl, petal, softBox, rnd, rr, sphere, tube, type Batch, type Vec3 } from '../cafe/kit';
+import { M, box, cyl, petal, softBox, rnd, rr, sphere, tube, type Batch, type Vec3 } from '../cafe/kit';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lantern } from '../cafe/decor';
 import { K, outdoors, put, type ClearingRecord } from './parts';
@@ -25,7 +25,7 @@ export const PATH = new THREE.CatmullRomCurve3(
 );
 const PATH_HALF = 0.72;
 /** The stone wall's line across the garden. */
-const WALL_Z = 19;
+const WALL_Z = 17.5;
 
 /** Smooth value noise in 2D, for the lawn and the hills. */
 function hash(x: number, y: number): number {
@@ -177,6 +177,14 @@ function stoneWall(b: Batch): void {
 		[-30, gx - 1.3],
 		[gx + 1.3, 30],
 	] as const) {
+		// a dark core of rubble behind the face stones
+		for (let x = x0; x < x1 - 0.05; x += 0.5) {
+			const xe = Math.min(x + 0.5, x1);
+			const cx = (x + xe) / 2;
+			put(b, K.stone, box(xe - x, 0.58, 0.24), M(cx, groundY(cx, wz(cx)) + 0.28, wz(cx), 0, -Math.cos(cx * 0.13) * 0.065, 0), {
+				color: '#2c2a26',
+			});
+		}
 		for (let row = 0; row < 4; row++) {
 			let x = x0 + (row % 2) * 0.17;
 			const top = row === 3;
@@ -194,7 +202,7 @@ function stoneWall(b: Batch): void {
 				put(b, K.stone, fieldstone(), M(cx, y, z, rr(-0.15, 0.15), rr(-0.2, 0.2), rr(-0.2, 0.2), l / 2, h / 2, d / 2), {
 					color: c,
 				});
-				x += l * 0.92;
+				x += l * 0.72;
 			}
 		}
 	}
@@ -301,8 +309,8 @@ function shrub(b: Batch, x: number, z: number, r: number, color: string, flowers
 				put(
 					b,
 					K.bloom,
-					sphere(r * 0.055, 8, 6),
-					M(cx + rr(-s, s) * 0.8, cy + s * rr(0.4, 0.9), cz + rr(-s, s) * 0.8, 0, 0, 0, 1, 1.5, 1),
+					r > 1 ? cyl(0.0, r * 0.07, r * 0.24, 8) : sphere(r * 0.06, 8, 6),
+					M(cx + rr(-s, s) * 0.8, cy + s * rr(0.5, 0.9), cz + rr(-s, s) * 0.8, rr(-0.3, 0.3), 0, rr(-0.3, 0.3)),
 					{ color: new THREE.Color(flowers).offsetHSL(0, 0, rr(-0.05, 0.05)) },
 				);
 	}
@@ -358,11 +366,62 @@ function forest(b: Batch): void {
 	];
 	for (const [x, z, h] of birches) birch(b, x, z, h);
 	// garden shrubs: lilac by the house, currants by the glasshouse, a rose by the steps
-	shrub(b, HOUSE.x - HOUSE.w / 2 - 0.6, HOUSE.z + HOUSE.d / 2 + 0.2, 1.3, '#3f5a2c', '#9a7ab8');
+	shrub(b, HOUSE.x - HOUSE.w / 2 - 0.6, HOUSE.z + HOUSE.d / 2 + 0.2, 1.3, '#3f5a2c', '#a58ccc');
 	shrub(b, HOUSE.x + HOUSE.w / 2 + 0.7, HOUSE.z + HOUSE.d / 2 - 0.2, 0.9, '#3a5528');
 	shrub(b, GLASSHOUSE.x + 2.6, GLASSHOUSE.z + 2.2, 0.8, '#40602c');
 	shrub(b, DOORSTEP.x + 2.2, DOORSTEP.z - 1.2, 0.55, '#36502a', '#c25a6a');
 	shrub(b, DOORSTEP.x - 2.2, DOORSTEP.z - 1.2, 0.55, '#36502a', '#e8d8c8');
+}
+
+/** One tuft of grass: a few thin, arching blades from one root. */
+function tuftGeometry(): THREE.BufferGeometry {
+	const pos: number[] = [];
+	for (let k = 0; k < 10; k++) {
+		const a = (k / 10) * Math.PI * 2 + rr(-0.4, 0.4);
+		const lean = rr(0.08, 0.3);
+		const h = rr(0.6, 1);
+		const w = 0.03;
+		const dx = Math.cos(a);
+		const dz = Math.sin(a);
+		const px = -dz * w;
+		const pz = dx * w;
+		const mx = dx * lean * 0.4;
+		const mz = dz * lean * 0.4;
+		const tx = dx * lean;
+		const tz = dz * lean;
+		// two triangles: a wide base quad up to the middle, a tip
+		pos.push(-px, 0, -pz, px, 0, pz, mx + px * 0.6, h * 0.55, mz + pz * 0.6);
+		pos.push(-px, 0, -pz, mx + px * 0.6, h * 0.55, mz + pz * 0.6, mx - px * 0.6, h * 0.55, mz - pz * 0.6);
+		pos.push(mx - px * 0.6, h * 0.55, mz - pz * 0.6, mx + px * 0.6, h * 0.55, mz + pz * 0.6, tx, h * 0.9, tz);
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+	g.computeVertexNormals();
+	return g;
+}
+
+/** Grass tufts and a few wild flowers over the lawn in front: short near the house, longer by the wall and edges. */
+function grass(b: Batch): void {
+	const tufts = [tuftGeometry(), tuftGeometry(), tuftGeometry()];
+	const flower = sphere(0.018, 6, 4);
+	for (let i = 0; i < 16000; i++) {
+		const x = rr(-16, 16);
+		const z = rr(3.5, 27);
+		if (Math.abs(x - GLASSHOUSE.x) < 2.3 && Math.abs(z - GLASSHOUSE.z) < 3.2) continue;
+		const pd = pathDistance(x, z);
+		if (pd < PATH_HALF + 0.02) continue;
+		const nearWall = Math.exp(-Math.abs(z - WALL_Z) / 1.2);
+		const edge = Math.exp(-(pd - PATH_HALF) / 0.35);
+		if (rnd() > 0.12 + 0.75 * Math.max(nearWall, edge)) continue;
+		const y = groundY(x, z);
+		const tall = 0.08 + 0.2 * Math.max(nearWall, THREE.MathUtils.smoothstep(Math.abs(x), 9, 15)) + rr(0, 0.06);
+		const c = new THREE.Color('#4a6230').offsetHSL(rr(-0.03, 0.04), rr(-0.15, 0.05), rr(-0.07, 0.05));
+		put(b, K.leaf, tufts[i % 3] ?? flower, M(x, y, z, 0, rnd() * 6, 0, tall * 1.4, tall, tall * 1.4), { color: c });
+		if (rnd() < 0.08 * (0.3 + nearWall))
+			put(b, K.bloom, flower, M(x + rr(-0.1, 0.1), y + tall * 0.95, z + rr(-0.1, 0.1)), {
+				color: rnd() < 0.6 ? '#f2eee2' : '#e8c84a',
+			});
+	}
 }
 
 export function buildNature(b: Batch, C: ClearingRecord): void {
@@ -370,5 +429,6 @@ export function buildNature(b: Batch, C: ClearingRecord): void {
 	path(b);
 	lanterns(b, C);
 	stoneWall(b);
+	grass(b);
 	forest(b);
 }
