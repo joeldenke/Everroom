@@ -1,7 +1,7 @@
 // The glasshouse in the garden: a Victorian lean of white-painted glazing bars on a brick plinth, a glass gable with
 // a door, iron cresting along the ridge, staging benches full of plants and two lanterns lit inside.
 import * as THREE from 'three';
-import { M, box, cyl, lathe, rnd, rr, sphere, torus, type Batch } from '../cafe/kit';
+import { M, box, cyl, lathe, petal, rnd, rr, sphere, torus, type Batch } from '../cafe/kit';
 import { fern, lantern, palm } from '../cafe/decor';
 import { K, outdoors, put, slab, type ClearingRecord } from './parts';
 
@@ -144,10 +144,10 @@ function pelargonium(b: Batch, color: string): void {
 function lemonTree(b: Batch): void {
 	put(b, K.matte, lathe([[0, 0], [0.24, 0], [0.3, 0.42], [0.33, 0.45], [0, 0.44]], 16), null, { color: '#9a5636' });
 	put(b, K.bark, cyl(0.025, 0.035, 0.9, 8), M(0, 0.85, 0), { color: '#6a5a44' });
-	for (let i = 0; i < 26; i++) {
-		const a = rnd() * Math.PI * 2;
-		const r = Math.sqrt(rnd()) * 0.45;
-		put(b, K.leaf, sphere(rr(0.11, 0.17), 8, 6), M(Math.cos(a) * r, 1.45 + rr(-0.25, 0.3), Math.sin(a) * r), {
+	const leaf = petal(0.1, 0.05, { cup: 0.2, seg: 2, cols: 1 });
+	for (let i = 0; i < 420; i++) {
+		const v = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(0.45 * Math.cbrt(rnd()));
+		put(b, K.leaf, leaf, M(v.x, 1.45 + v.y * 0.8, v.z, rr(-1.5, 1.5), rnd() * 6, rr(-1, 1)), {
 			color: new THREE.Color('#2e5224').offsetHSL(0, 0, rr(-0.04, 0.05)),
 		});
 	}

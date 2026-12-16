@@ -206,6 +206,8 @@ function orchidRoom(b: Batch, C: ClearingRecord, o: Rect): void {
 			orchid(b);
 		});
 	});
+	// a small lamp hidden above the window lights the blooms from the front
+	C.X.lights.push({ type: 'point', cd: 6, k: 2700, pos: new THREE.Vector3(cx - 0.1, o.y1 - 0.12, -0.2).applyMatrix4(b.top) });
 	// a second, smaller pot of moss green fern beside it
 	put(b, K.matte, cyl(0.07, 0.055, 0.12, 12), M(cx + 0.3, o.y0 + 0.06, -0.3), { color: '#7a4a32', ao: 1 });
 	for (let i = 0; i < 9; i++)
@@ -221,22 +223,25 @@ function orchidRoom(b: Batch, C: ClearingRecord, o: Rect): void {
 /** A corrugated strip of clay tiles in a slope frame (y up out of the roof, z down the slope). */
 function tileCourse(b: Batch, x0: number, x1: number, z: number, depth: number): void {
 	const tile = 0.26;
-	const n = Math.max(1, Math.round((x1 - x0) / (tile * 3)));
-	const seg = (x1 - x0) / n;
-	for (let k = 0; k < n; k++) {
-		const len = seg;
-		const g = new THREE.PlaneGeometry(len, depth, Math.round(len / tile) * 6, 1);
+	const seg = tile * 2;
+	// short runs of tiles in slightly different clays, staggered from course to course
+	for (let a = x0 - rnd() * seg; a < x1; a += seg) {
+		const s0 = Math.max(a, x0);
+		const s1 = Math.min(a + seg, x1);
+		const len = s1 - s0;
+		if (len < 0.02) continue;
+		const g = new THREE.PlaneGeometry(len, depth, Math.max(2, Math.round((len / tile) * 6)), 1);
 		g.rotateX(-Math.PI / 2);
 		const p = g.getAttribute('position');
 		for (let i = 0; i < p.count; i++) {
-			const u = (p.getX(i) + len / 2) / tile;
+			const u = (p.getX(i) + len / 2 + s0 - x0) / tile;
 			p.setY(i, 0.045 * Math.pow(Math.abs(Math.sin(Math.PI * u)), 0.7));
 		}
 		g.computeVertexNormals();
-		const c = new THREE.Color('#8c4632').offsetHSL(rr(-0.015, 0.02), rr(-0.08, 0.05), rr(-0.06, 0.05));
-		if (rnd() < 0.12) c.lerp(new THREE.Color('#5a5a3a'), 0.35);
+		const c = new THREE.Color('#8c4632').offsetHSL(rr(-0.01, 0.012), rr(-0.05, 0.04), rr(-0.035, 0.03));
+		if (rnd() < 0.08) c.lerp(new THREE.Color('#5a5a3a'), 0.25);
 		// each course tips up at its lower edge so it laps over the next one
-		put(b, K.roof, g, M(x0 + seg * (k + 0.5), 0.02, z + depth / 2, -0.07), { color: c, ao: 1 });
+		put(b, K.roof, g, M((s0 + s1) / 2, 0.02, z + depth / 2, -0.07), { color: c, ao: 1 });
 	}
 }
 
@@ -386,7 +391,7 @@ function porch(b: Batch, C: ClearingRecord): void {
 	// the lantern under the porch, the one lamp that is always lit
 	b.at(M(0, eave - 0.85, dz * 0.55), () => {
 		outdoors(b, () => {
-			lantern(b, C.X, { r: 0.14, h: 0.34, chain: 0.32, metal: K.iron, light: { type: 'point', cd: 160, k: 2300, shadow: true } });
+			lantern(b, C.X, { r: 0.14, h: 0.34, chain: 0.32, metal: K.iron, light: { type: 'point', cd: 90, k: 2300, shadow: true } });
 		});
 	});
 }
@@ -453,7 +458,7 @@ function wallLantern(b: Batch, C: ClearingRecord, x: number, y: number): void {
 	put(b, K.iron, box(0.02, 0.02, 0.3), M(x, y - 0.13, 0.15, 0.6), I);
 	b.at(M(x, y, 0.34), () => {
 		outdoors(b, () => {
-			lantern(b, C.X, { r: 0.1, h: 0.26, metal: K.iron, light: { type: 'point', cd: 40, k: 2300 } });
+			lantern(b, C.X, { r: 0.1, h: 0.26, metal: K.iron, light: { type: 'point', cd: 22, k: 2300 } });
 		});
 	});
 }

@@ -74,12 +74,12 @@ void main() {
   // a young moon, high to the south-east, its dark side faintly lit by the earth
   vec3 moon = normalize(vec3(0.12, 0.4, -1.0));
   float md = acos(clamp(dot(d, moon), -1.0, 1.0));
-  float disc = smoothstep(0.0105, 0.0095, md);
+  float disc = smoothstep(0.0068, 0.006, md);
   vec3 lit = normalize(vec3(0.8, 0.5, 0.2));
-  vec3 q = (d - moon) / 0.01;
+  vec3 q = (d - moon) / 0.0065;
   float crescent = disc * smoothstep(-0.1, 0.25, dot(q, lit) + 0.35);
   c = mix(c, vec3(0.06, 0.07, 0.1) + c * 0.6, disc);
-  c += crescent * vec3(26.0, 24.0, 20.0);
+  c += crescent * vec3(14.0, 13.0, 11.0);
   c += vec3(0.08, 0.09, 0.12) * exp(-md * 40.0);
   // the far forest and the ground
   float az = atan(d.z, d.x);

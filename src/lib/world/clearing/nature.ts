@@ -181,8 +181,8 @@ function stoneWall(b: Batch): void {
 		for (let x = x0; x < x1 - 0.05; x += 0.5) {
 			const xe = Math.min(x + 0.5, x1);
 			const cx = (x + xe) / 2;
-			put(b, K.stone, box(xe - x, 0.58, 0.24), M(cx, groundY(cx, wz(cx)) + 0.28, wz(cx), 0, -Math.cos(cx * 0.13) * 0.065, 0), {
-				color: '#2c2a26',
+			put(b, K.stone, box(xe - x, 0.58, 0.2), M(cx, groundY(cx, wz(cx)) + 0.28, wz(cx), 0, -Math.cos(cx * 0.13) * 0.065, 0), {
+				color: '#1f1d1a',
 			});
 		}
 		for (let row = 0; row < 4; row++) {
@@ -197,9 +197,9 @@ function stoneWall(b: Batch): void {
 				const y = groundY(cx, z) + 0.08 + row * 0.17 + rr(-0.015, 0.015);
 				const mossy = top ? 0.7 : row === 2 ? 0.3 : 0.12;
 				const c = new THREE.Color()
-					.setHSL(rr(0.07, 0.13), rr(0.03, 0.08), rr(0.2, 0.36))
-					.lerp(new THREE.Color('#56683a'), rnd() * mossy);
-				put(b, K.stone, fieldstone(), M(cx, y, z, rr(-0.15, 0.15), rr(-0.2, 0.2), rr(-0.2, 0.2), l / 2, h / 2, d / 2), {
+					.setHSL(rr(0.07, 0.13), rr(0.03, 0.08), rr(0.16, 0.3) - (top ? 0.04 : 0))
+					.lerp(new THREE.Color('#3f5228'), rnd() * mossy);
+				put(b, K.stone, fieldstone(), M(cx, y, z, rr(-0.15, 0.15), rr(-0.2, 0.2), rr(-0.2, 0.2), l * 0.62, h * 0.68, d / 2), {
 					color: c,
 				});
 				x += l * 0.72;
@@ -259,7 +259,7 @@ function birch(b: Batch, x: number, z: number, h: number): void {
 		}
 		g.computeVertexNormals();
 		put(b, K.birch, g, null, { keepUv: true, color: '#ffffff' });
-		const leaf = petal(0.13, 0.085, { cup: 0.2, seg: 2, cols: 1 });
+		const leaf = petal(0.16, 0.1, { cup: 0.2, seg: 2, cols: 1 });
 		const clusters = Math.round(h * 6);
 		for (let i = 0; i < clusters; i++) {
 			const t = rr(0.38, 1);
@@ -270,11 +270,11 @@ function birch(b: Batch, x: number, z: number, h: number): void {
 			const cz = Math.sin(a) * cr;
 			const cy = h * t * 0.95;
 			// a thin branch from the trunk out to the cluster
-			put(b, K.bark, tube([[bend, cy - cr * 0.5, 0], [cx * 0.6, cy - 0.05, cz * 0.6], [cx, cy - 0.25, cz]], 0.012, 4, 3), null, {
+			put(b, K.bark, tube([[bend, cy - cr * 0.5, 0], [cx * 0.6, cy - 0.05, cz * 0.6], [cx, cy - 0.25, cz]], 0.007, 4, 3), null, {
 				color: '#3a3430',
 			});
 			const base = new THREE.Color('#5d7a34').offsetHSL(rr(-0.02, 0.03), rr(-0.1, 0.05), rr(-0.06, 0.05));
-			for (let j = 0; j < 70; j++) {
+			for (let j = 0; j < 90; j++) {
 				const v = new THREE.Vector3(rr(-1, 1), rr(-1.4, 0.6), rr(-1, 1)).multiplyScalar(0.5);
 				put(b, K.leaf, leaf, M(cx + v.x, cy + v.y, cz + v.z, rr(0.8, 2.6), rnd() * 6, rr(-0.6, 0.6)), {
 					color: base.clone().offsetHSL(0, 0, rr(-0.04, 0.05)),
@@ -415,7 +415,7 @@ function grass(b: Batch): void {
 		if (rnd() > 0.12 + 0.75 * Math.max(nearWall, edge)) continue;
 		const y = groundY(x, z);
 		const tall = 0.08 + 0.2 * Math.max(nearWall, THREE.MathUtils.smoothstep(Math.abs(x), 9, 15)) + rr(0, 0.06);
-		const c = new THREE.Color('#4a6230').offsetHSL(rr(-0.03, 0.04), rr(-0.15, 0.05), rr(-0.07, 0.05));
+		const c = new THREE.Color('#3a4f26').offsetHSL(rr(-0.03, 0.04), rr(-0.15, 0.05), rr(-0.07, 0.05));
 		put(b, K.leaf, tufts[i % 3] ?? flower, M(x, y, z, 0, rnd() * 6, 0, tall * 1.4, tall, tall * 1.4), { color: c });
 		if (rnd() < 0.08 * (0.3 + nearWall))
 			put(b, K.bloom, flower, M(x + rr(-0.1, 0.1), y + tall * 0.95, z + rr(-0.1, 0.1)), {
