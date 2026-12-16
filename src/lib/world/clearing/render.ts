@@ -1,6 +1,8 @@
 // The café in the clearing at dusk, rendered once: the house, the glasshouse and the garden built in code with the
 // café's Filament materials, lit by the blue-hour sky (an environment map), the lanterns, the porch lamp and the lit
-// windows, through a physical camera, then bloom and AgX tone mapping. Used by /render/clearing (ADR 0007).
+// windows, with the fox host waving on the path, halos round the lanterns and a few fireflies, through a physical
+// camera with lens rise (the top of each framing stays calm sky for the home page's title), then a tight bloom on
+// the brightest lights and AgX tone mapping. Used by /render/clearing (ADR 0007).
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -12,16 +14,83 @@ import { createLabUniforms, filament, type FilamentParams } from '../cafe/materi
 import { newClearingRecord } from './parts';
 import { buildHouse } from './house';
 import { buildGlasshouse } from './glasshouse';
-import { buildNature } from './nature';
+import { buildNature, groundY, type TreeCap } from './nature';
+import { buildFoxHost, foxSpot } from './fox';
+import { addSparkle } from './sparkle';
 import { birchTexture, gravelTexture, lawnTexture, roomTexture } from './textures';
 
 export type ClearingView = 'wide' | 'tall';
 
-/** Where the camera stands and looks, and its vertical field of view, per framing. */
-const VIEWS: Readonly<Record<ClearingView, { pos: THREE.Vector3Tuple; target: THREE.Vector3Tuple; fov: number }>> = {
-	wide: { pos: [1.6, 2.1, 27], target: [0.9, 3.4, 0], fov: 29 },
-	tall: { pos: [-0.4, 1.9, 25.5], target: [-1.6, 3.9, 0], fov: 45 },
+interface ViewSpec {
+	readonly pos: THREE.Vector3Tuple;
+	readonly target: THREE.Vector3Tuple;
+	/** Vertical field of view (degrees). */
+	readonly fov: number;
+	/** Lens rise, as a share of the picture's height: the scene sits lower, verticals stay vertical. */
+	readonly rise: number;
+	/** Where the moon shows, in the picture (0..1 from the left and from the top). */
+	readonly moon: readonly [number, number];
+	readonly aspect: number;
+}
+/** Where the camera stands and looks, per framing. The top ~30% of both is kept for the title over the sky. */
+const VIEWS: Readonly<Record<ClearingView, ViewSpec>> = {
+	wide: { pos: [1.6, 4.0, 27], target: [1.2, 3.4, 0], fov: 40, rise: 0.17, moon: [0.87, 0.12], aspect: 16 / 9 },
+	tall: { pos: [-0.4, 4.0, 25.5], target: [-1.6, 3.9, 0], fov: 47, rise: 0.12, moon: [0.8, 0.1], aspect: 3 / 4 },
 };
+/** The share of each picture's height, from the top, where no tree may reach (except at the sides). */
+const TITLE_BAND = 0.34;
+
+function viewCamera(view: ClearingView, aspect = VIEWS[view].aspect): THREE.PerspectiveCamera {
+	const V = VIEWS[view];
+	const camera = new THREE.PerspectiveCamera(V.fov, aspect, 0.1, 1200);
+	camera.position.set(...V.pos);
+	camera.lookAt(...V.target);
+	const H = 1000;
+	camera.setViewOffset(H * aspect, H, 0, -V.rise * H, H * aspect, H);
+	camera.updateMatrixWorld(true);
+	return camera;
+}
+
+/** Caps trees so their tops stay below the title band in both framings; at the sides they may rise into it. */
+function treeCap(): TreeCap {
+	const cams = (['wide', 'tall'] as const).map((v) => viewCamera(v));
+	const p = new THREE.Vector3();
+	const top = (cam: THREE.PerspectiveCamera, x: number, y: number, z: number): [number, number, boolean] => {
+		p.set(x, y, z).project(cam);
+		return [(p.x + 1) / 2, (1 - p.y) / 2, p.z < 1];
+	};
+	return (x, y0, z) => {
+		let cap = Infinity;
+		for (const cam of cams) {
+			const [sx, , front] = top(cam, x, y0, z);
+			if (!front || sx < -0.05 || sx > 1.05) continue;
+			// the band's floor: full depth across the middle, rising to nothing at the sides
+			const edge = Math.min(sx, 1 - sx);
+			const limit = TITLE_BAND * THREE.MathUtils.smoothstep(edge, 0.04, 0.2);
+			if (limit <= 0) continue;
+			if (top(cam, x, y0 + 40, z)[1] >= limit) continue;
+			let lo = 0;
+			let hi = 40;
+			for (let i = 0; i < 24; i++) {
+				const mid = (lo + hi) / 2;
+				if (top(cam, x, y0 + mid, z)[1] >= limit) lo = mid;
+				else hi = mid;
+			}
+			cap = Math.min(cap, lo);
+		}
+		return cap;
+	};
+}
+
+/** The moon's direction from the sky's centre so it shows at the view's chosen spot. */
+function moonDirection(camera: THREE.PerspectiveCamera, at: readonly [number, number], radius: number): THREE.Vector3 {
+	const dir = new THREE.Vector3(at[0] * 2 - 1, 1 - at[1] * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+	// where the ray from the camera meets the sky sphere (centred on the origin)
+	const o = camera.position;
+	const b = o.dot(dir);
+	const t = -b + Math.sqrt(b * b - (o.lengthSq() - radius * radius));
+	return o.clone().addScaledVector(dir, t).normalize();
+}
 
 /** Physical camera: aperture, shutter (s), ISO, then exposure compensation in stops (Filament's exposure). */
 const CAMERA = { aperture: 2.0, shutter: 1 / 4, iso: 400, ec: 0.25 } as const;
@@ -45,7 +114,7 @@ function kelvin(k: number): THREE.Color {
 // clouds catching the last light, a faint first star or two, and the far forest as a dark band at the horizon.
 const SKY_VERTEX = `varying vec3 vDir;
 void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const SKY_FRAGMENT = `uniform float uK; uniform vec3 uSun; uniform float uTrees; varying vec3 vDir;
+const SKY_FRAGMENT = `uniform float uK; uniform vec3 uSun; uniform vec3 uMoon; uniform float uTrees; varying vec3 vDir;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -55,11 +124,11 @@ void main() {
   float el = max(d.y, 0.0);
   vec2 hz = normalize(d.xz + 1e-5);
   float toSun = max(dot(hz, normalize(uSun.xz)), 0.0);
-  vec3 zen = vec3(0.045, 0.085, 0.27);
-  vec3 mid = vec3(0.16, 0.27, 0.62);
+  vec3 zen = vec3(0.012, 0.028, 0.15);
+  vec3 mid = vec3(0.08, 0.16, 0.46);
   vec3 hor = vec3(0.85, 0.72, 0.68);
   vec3 c = mix(hor, mid, smoothstep(0.0, 0.22, el));
-  c = mix(c, zen, smoothstep(0.18, 0.85, el));
+  c = mix(c, zen, smoothstep(0.15, 0.7, el));
   c += vec3(2.4, 1.05, 0.38) * pow(toSun, 2.5) * exp(-el * 10.0);
   c += vec3(0.5, 0.3, 0.25) * pow(toSun, 1.5) * exp(-el * 3.5);
   // thin clouds, lit pink underneath towards the sunset
@@ -67,12 +136,12 @@ void main() {
   float cl = fbm(uv * vec2(0.5, 1.6) + vec2(3.0, 1.0));
   cl = smoothstep(0.5, 0.78, cl) * smoothstep(0.02, 0.12, el) * (1.0 - smoothstep(0.6, 0.95, el));
   vec3 cloud = mix(vec3(0.07, 0.08, 0.16), vec3(1.5, 0.62, 0.5), pow(toSun, 1.3) * exp(-el * 2.5));
-  c = mix(c, cloud, cl * 0.8);
+  c = mix(c, cloud, cl * 0.6);
   // a few early stars high up, away from the glow
   float st = step(0.9985, h2(floor(d.xz / (d.y + 0.3) * 260.0))) * smoothstep(0.35, 0.8, el);
   c += st * vec3(0.5, 0.55, 0.7);
   // a young moon, high to the south-east, its dark side faintly lit by the earth
-  vec3 moon = normalize(vec3(0.12, 0.4, -1.0));
+  vec3 moon = normalize(uMoon);
   float md = acos(clamp(dot(d, moon), -1.0, 1.0));
   float disc = smoothstep(0.0068, 0.006, md);
   vec3 lit = normalize(vec3(0.8, 0.5, 0.2));
@@ -91,9 +160,14 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function skyMaterial(k: number, trees: number): THREE.ShaderMaterial {
+function skyMaterial(k: number, trees: number, moon: THREE.Vector3): THREE.ShaderMaterial {
 	return new THREE.ShaderMaterial({
-		uniforms: { uK: { value: k }, uSun: { value: SUNSET.clone() }, uTrees: { value: trees } },
+		uniforms: {
+			uK: { value: k },
+			uSun: { value: SUNSET.clone() },
+			uMoon: { value: moon.clone() },
+			uTrees: { value: trees },
+		},
 		side: THREE.BackSide,
 		depthWrite: false,
 		vertexShader: SKY_VERTEX,
@@ -130,14 +204,14 @@ export async function renderClearing(
 	const C = newClearingRecord();
 	buildHouse(b, C);
 	buildGlasshouse(b, C);
-	buildNature(b, C);
+	buildNature(b, C, treeCap());
 
 	// ---------------------------------------------------------------- materials (Filament parameters, tinted per piece)
 	const lab = createLabUniforms();
 	const fil = (p: FilamentParams): THREE.Material => filament({ vertexColors: true, ...p }, lab);
 	const glass = new THREE.MeshPhysicalMaterial({
 		color: 0x000000,
-		roughness: 0.03,
+		roughness: 0.08,
 		metalness: 0,
 		ior: 1.52,
 		transparent: true,
@@ -185,7 +259,8 @@ export async function renderClearing(
 			doubleSided: true,
 		}),
 		painting: fil({ map: lawnMap, roughness: 0.96, reflectance: 0.3 }),
-		rug: fil({ map: gravelMap, roughness: 0.9, reflectance: 0.35 }),
+		// the gravel damp with dew: a thin clear coat catches the lanterns in warm glints near them
+		rug: fil({ map: gravelMap, roughness: 0.82, reflectance: 0.35, clearCoat: 0.22, clearCoatRoughness: 0.3 }),
 		oak: fil({ roughness: 0.9, grain: { kind: 'wood', depth: 0.0006, scale: 0.15, color: 0.5, rough: 0.2 } }),
 		books: fil({ map: birchMap, roughness: 0.72 }),
 		velvetMoss: fil({
@@ -294,28 +369,31 @@ export async function renderClearing(
 		scene.add(d, d.target);
 	}
 
+	// ---------------------------------------------------------------- the fox host and the shimmer
+	const camera = viewCamera(view, width / height);
+	const spot = foxSpot();
+	scene.add(buildFoxHost(spot, camera.position, groundY(spot.x, spot.z) + 0.03));
+	addSparkle(scene, C.X.lights, kelvin(2200), e);
+
 	// ---------------------------------------------------------------- sky and environment
-	const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(800, 64, 32), skyMaterial(e, 0.6));
+	const moon = moonDirection(camera, VIEWS[view].moon, 800);
+	const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(800, 64, 32), skyMaterial(e, 0.6, moon));
 	skyMesh.renderOrder = -1;
 	scene.add(skyMesh);
 	const envScene = new THREE.Scene();
-	envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 64, 32), skyMaterial(1, 2.5)));
+	envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 64, 32), skyMaterial(1, 2.5, moon)));
 	const pmrem = new THREE.PMREMGenerator(renderer);
 	const envRT = pmrem.fromScene(envScene, 0.02, 0.1, 100);
 	scene.environment = envRT.texture;
 	scene.environmentIntensity = e;
 
 	// ---------------------------------------------------------------- camera and render
-	const V = VIEWS[view];
-	const camera = new THREE.PerspectiveCamera(V.fov, width / height, 0.1, 1200);
-	camera.position.set(...V.pos);
-	camera.lookAt(...V.target);
 	const rt = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: 4 });
 	const composer = new EffectComposer(renderer, rt);
 	composer.setPixelRatio(1);
 	composer.setSize(width, height);
 	composer.addPass(new RenderPass(scene, camera));
-	composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.22, 0.4, 1.8));
+	composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.16, 0.12, 3.2));
 	composer.addPass(new OutputPass());
 	composer.render();
 	await nextFrame();

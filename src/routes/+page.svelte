@@ -4,7 +4,6 @@
 	import { opensInWorld } from '#lib/sandbox.js';
 	import BuildingBanner from '#lib/BuildingBanner.svelte';
 	import Clearing from '#lib/Clearing.svelte';
-	import FoxHost from '#lib/fox/FoxHost.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 
@@ -20,24 +19,18 @@
 	<meta name="description" content={m.site_tagline()} />
 </svelte:head>
 
-<section class="door" aria-labelledby="title">
+<section class="hero" aria-labelledby="title">
+	<Clearing />
 	<div class="words">
 		<h1 id="title">{m.site_title()}</h1>
-		<p class="lede">{m.site_tagline()}</p>
 		{#if __EVERROOM_WORLD__}
 			<!-- The page's one orchid accent: the way into the world, in the sandbox only for now (ADR 0008). -->
 			<a class="step-inside" href={resolve(localizeHref('/cafe') as '/cafe')}>{m.home_step_inside()}</a>
 		{/if}
 	</div>
-
-	<!-- The mark, at the size of a door: a moss arch with the room inside, a wooden threshold below. -->
-	<div class="arch">
-		<div class="room"><FoxHost /></div>
-	</div>
-	<div class="threshold" aria-hidden="true"></div>
 </section>
 
-<Clearing />
+<p class="lede">{m.site_tagline()}</p>
 
 <BuildingBanner />
 
@@ -48,19 +41,36 @@
 </section>
 
 <style>
-	.door {
-		display: grid;
-		gap: 1.75rem;
-		padding-block: 1.5rem 0;
+	/* The picture runs edge to edge; the words lie over its calm sky, on a soft night shade for contrast. */
+	.hero {
+		position: relative;
+		margin-inline: calc(-1 * var(--gutter));
+	}
+
+	.hero::after {
+		position: absolute;
+		inset: 0 0 auto;
+		block-size: 55%;
+		background: linear-gradient(rgb(15 24 19 / 0.82), rgb(15 24 19 / 0.45) 55%, rgb(15 24 19 / 0));
+		content: '';
+		pointer-events: none;
+	}
+
+	.words {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: 1;
+		padding: clamp(1rem, 4vw, 2.5rem) var(--gutter);
 	}
 
 	h1 {
-		font-size: clamp(3.5rem, 16vw, 6rem);
+		font-size: clamp(3.25rem, 14vw, 6rem);
+		text-shadow: 0 0.1em 0.6em rgb(15 24 19 / 0.6);
 		color: var(--linen);
 	}
 
 	.lede {
-		margin: 0.75rem 0 0;
+		margin: 1.5rem 0 0;
 		max-inline-size: 30ch;
 		font-size: clamp(1.125rem, 2.4vw, 1.3rem);
 		line-height: 1.5;
@@ -69,6 +79,7 @@
 
 	.step-inside {
 		display: inline-flex;
+		margin-inline-start: 0.1rem;
 		align-items: center;
 		min-block-size: 44px;
 		margin-block-start: 1.25rem;
@@ -82,27 +93,6 @@
 
 	.step-inside:hover {
 		background: var(--linen);
-	}
-
-	.arch {
-		padding: 0.6rem 0.6rem 0;
-		border-radius: 50vmin 50vmin 0 0 / 40vmin 40vmin 0 0;
-		background: var(--moss);
-		box-shadow: 0 2.5rem 4rem -1.5rem rgb(242 196 109 / 0.18);
-	}
-
-	.room {
-		block-size: min(72svh, 40rem);
-		border-radius: inherit;
-		overflow: hidden;
-		background: var(--night-deep);
-	}
-
-	.threshold {
-		block-size: 0.75rem;
-		margin-inline: -0.75rem;
-		border-radius: 0.375rem;
-		background: var(--wood);
 	}
 
 	.idea {
@@ -123,27 +113,5 @@
 	.status {
 		font-style: italic;
 		color: var(--moss-night);
-	}
-
-	@media (min-width: 52rem) {
-		.door {
-			grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-			grid-template-rows: 1fr auto;
-			column-gap: clamp(2rem, 5vw, 4rem);
-			row-gap: 0;
-			align-items: center;
-			padding-block-start: 3rem;
-		}
-
-		.arch {
-			grid-column: 2;
-			grid-row: 1;
-		}
-
-		.threshold {
-			grid-column: 1 / -1;
-			grid-row: 2;
-			margin-inline: 0;
-		}
 	}
 </style>
