@@ -19,6 +19,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
 - Places: the seven café tables, the counter (three stools), the sofa corner (the Chesterfield and the oxblood sofa
   round the coffee table), the window sofa, and three armchairs (two velvet by the rug, one leather by the window)
   that belong to no table. The counter's back is closed to guests until the apron (item 12).
+- An on-screen stick in the lower left walks the guest the way it is dragged, as fast as it is pushed, for as long
+  as it is held; its directions are as the camera saw them when it was grabbed.
 - Tapping a chair walks the guest to its side and sits it down; tapping anywhere else walks towards it, around the
   furniture. Tapping elsewhere while seated stands up first. Arrow keys walk and turn; the guest slides along
   furniture. Standing up leaves the guest beside the chair.

@@ -68,3 +68,23 @@ for (const path of ['/cafe', '/en/cafe']) {
 		expect(results.violations).toEqual([]);
 	});
 }
+
+test('the thumb stick gets a seated guest up and walking', async ({ page }) => {
+	await page.goto('/cafe');
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
+	await page
+		.getByRole('list', { name: 'Bordet vid dörren', exact: true })
+		.getByRole('button', { name: 'Plats 2' })
+		.click();
+	await expect(page.getByRole('status')).toHaveText(/Du sitter/, { timeout: 30_000 });
+	await page.getByRole('img', { name: /Kaféet i 3D/ }).scrollIntoViewIfNeeded();
+	const stick = page.locator('.stick');
+	const box = await stick.boundingBox();
+	expect(box).not.toBeNull();
+	if (!box) return;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2, box.y, { steps: 5 });
+	await expect(page.getByRole('status')).toHaveText('Du står i kaféet.', { timeout: 10_000 });
+	await page.mouse.up();
+});

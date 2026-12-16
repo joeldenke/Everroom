@@ -101,8 +101,11 @@ export function steer(guest: Guest, keys: { readonly ahead: number; readonly tur
 	if (guest.mode === 'standingUp') return guest;
 	const facing = guest.facing - keys.turn * KEY_TURN_SPEED * dt;
 	const d = keys.ahead * WALK_SPEED * 0.8 * dt;
-	const dx = Math.sin(facing) * d;
-	const dz = Math.cos(facing) * d;
+	return slide({ ...guest, facing }, Math.sin(facing) * d, Math.cos(facing) * d);
+}
+
+/** Moves the guest by (dx, dz) on the floor, sliding along furniture rather than through it. */
+function slide(guest: Guest, dx: number, dz: number): Guest {
 	let { x, z } = guest;
 	// a guest who stood up half inside its chair's clearance may always step out
 	const stuck = !isWalkable(guest);
@@ -113,7 +116,22 @@ export function steer(guest: Guest, keys: { readonly ahead: number; readonly tur
 	} else if (free({ x: x + dx, z })) x += dx;
 	else if (free({ x, z: z + dz })) z += dz;
 	const moved = Math.hypot(x - guest.x, z - guest.z);
-	return { ...guest, x, z, facing, mode: 'standing', path: [], seat: null, walked: guest.walked + moved };
+	return { ...guest, x, z, mode: 'standing', path: [], seat: null, walked: guest.walked + moved };
+}
+
+/**
+ * The thumb stick: walks along `dir` on the floor (its length, up to 1, is the share of walking speed) and turns
+ * to face it. Gets up first when seated.
+ */
+export function drive(guest: Guest, dir: { readonly x: number; readonly z: number }, dt: number): Guest {
+	const strength = Math.min(1, Math.hypot(dir.x, dir.z));
+	if (strength === 0) return guest;
+	if (isSeated(guest)) return getUp(guest, null);
+	if (guest.mode === 'standingUp') return guest;
+	const heading = Math.atan2(dir.x, dir.z);
+	const d = (WALK_SPEED * strength * dt) / Math.hypot(dir.x, dir.z);
+	const moved = slide(guest, dir.x * d, dir.z * d);
+	return { ...moved, facing: turnTowards(guest.facing, heading, TURN_SPEED * dt) };
 }
 
 /** The angle from a to b, wrapped to −π..π. */

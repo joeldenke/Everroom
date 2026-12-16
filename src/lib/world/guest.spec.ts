@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRANCE, FOOTPRINTS, SEATS } from './layout.js';
-import { arrive, steer, sitDown, standUp, step, walkTo, WALK_SPEED, type Guest } from './guest.js';
+import { arrive, drive, steer, sitDown, standUp, step, walkTo, WALK_SPEED, type Guest } from './guest.js';
 import { isWalkable } from './nav.js';
 
 const run = (guest: Guest, seconds: number, reduced = false): Guest => {
@@ -98,6 +98,40 @@ describe('a guest', () => {
 		it('stands up first when seated', () => {
 			const seated = run(sitDown(arrive(), seat), 10);
 			expect(steer(seated, { ahead: 1, turn: 0 }, 1 / 60).mode).toBe('standingUp');
+		});
+	});
+
+	describe('with the thumb stick', () => {
+		const push = (guest: Guest, dir: { x: number; z: number }, seconds: number): Guest => {
+			let g = guest;
+			for (let t = 0; t < seconds; t += 1 / 60) g = step(drive(g, dir, 1 / 60), 1 / 60);
+			return g;
+		};
+
+		it('walks the way the stick points, as fast as it is pushed, and turns to face it', () => {
+			const full = push(arrive(), { x: 0, z: -1 }, 1);
+			expect(ENTRANCE.z - full.z).toBeCloseTo(WALK_SPEED, 1);
+			const half = push(arrive(), { x: 0, z: -0.5 }, 1);
+			expect(ENTRANCE.z - half.z).toBeCloseTo(WALK_SPEED / 2, 1);
+			const side = push(arrive(), { x: -1, z: 0 }, 1);
+			expect(Math.sin(side.facing)).toBeCloseTo(-1, 2);
+		});
+
+		it('keeps a straight line while held the same way', () => {
+			const g = push(arrive(), { x: -1, z: 0 }, 1.5);
+			expect(g.z).toBeCloseTo(ENTRANCE.z, 5);
+		});
+
+		it('slides along furniture instead of walking through it', () => {
+			const g = push(arrive(), { x: 0, z: -1 }, 12);
+			expect(isWalkable(g)).toBe(true);
+		});
+
+		it('stands up first when seated, and does nothing at rest', () => {
+			const seated = run(sitDown(arrive(), seat), 10);
+			expect(drive(seated, { x: 0, z: -1 }, 1 / 60).mode).toBe('standingUp');
+			const g = arrive();
+			expect(drive(g, { x: 0, z: 0 }, 1 / 60)).toBe(g);
 		});
 	});
 });

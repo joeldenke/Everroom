@@ -30,8 +30,8 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
    walk and sit, arrow keys, the fox host at the counter, day and evening by the clock, the 2D list of places.
 7a. ~~**The world in a sandbox**~~ – done (ADR 0008): off on everroom.se, on in previews; the sandbox is
     https://sandbox-everroom.spiroomaster.workers.dev, kept equal to `main` by skill `ship`.
-7b. **Walk with a thumb stick** – an on-screen stick in a corner: drag and the guest keeps walking that way, as in a
-    game; tap to walk and tap a chair stay. Logic test first in `guest.ts`; shown in the sandbox.
+7b. ~~**Walk with a thumb stick**~~ – done: drag the stick in the lower left; the sandbox opens straight in the
+    café.
 7c. **The café in the clearing** – on the home page, a still picture of the café from a distance: an old-fashioned
     house in the forest clearing, warm light on the façade, a beautiful glasshouse in the garden and lanterns along
     the path. Built in code with the world's physically based light (ADR 0007), rendered in the cloud at build time

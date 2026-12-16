@@ -7,3 +7,11 @@ export function worldIsOn(env: Readonly<Record<string, string | undefined>>): bo
 	if (env.EVERROOM_WORLD !== undefined) return env.EVERROOM_WORLD === '1';
 	return env.CLOUDFLARE_PREVIEW_BUILD === 'true';
 }
+
+/**
+ * Whether the home page should step straight into the world: only at the sandbox's own address, where the owner
+ * tries the world (the owner's call, 2026-12-16). PR previews keep the home page, so its own work can be seen there.
+ */
+export function opensInWorld(hostname: string): boolean {
+	return hostname.startsWith('sandbox-');
+}

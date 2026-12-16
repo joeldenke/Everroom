@@ -1,9 +1,17 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { opensInWorld } from '#lib/sandbox.js';
 	import BuildingBanner from '#lib/BuildingBanner.svelte';
 	import FoxHost from '#lib/fox/FoxHost.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
+
+	// The sandbox's own address skips the home page and steps straight into the world (ADR 0008).
+	$effect(() => {
+		if (__EVERROOM_WORLD__ && opensInWorld(location.hostname))
+			void goto(resolve(localizeHref('/cafe') as '/cafe'), { replace: true });
+	});
 </script>
 
 <svelte:head>

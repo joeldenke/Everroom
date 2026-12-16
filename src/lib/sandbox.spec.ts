@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { worldIsOn } from './sandbox.js';
+import { opensInWorld, worldIsOn } from './sandbox.js';
 
 describe('the world is built only into the sandbox', () => {
 	it('is off in the production build of main', () => {
@@ -14,5 +14,17 @@ describe('the world is built only into the sandbox', () => {
 	it('is on when asked for, as the checks do', () => {
 		expect(worldIsOn({ EVERROOM_WORLD: '1' })).toBe(true);
 		expect(worldIsOn({ EVERROOM_WORLD: '0', CLOUDFLARE_PREVIEW_BUILD: 'true' })).toBe(false);
+	});
+});
+
+describe('the sandbox opens straight into the world', () => {
+	it('skips the home page at the sandbox address', () => {
+		expect(opensInWorld('sandbox-everroom.spiroomaster.workers.dev')).toBe(true);
+	});
+
+	it('keeps the home page on PR previews and everroom.se', () => {
+		expect(opensInWorld('claude-thumb-stick-everroom.spiroomaster.workers.dev')).toBe(false);
+		expect(opensInWorld('everroom.se')).toBe(false);
+		expect(opensInWorld('localhost')).toBe(false);
 	});
 });
