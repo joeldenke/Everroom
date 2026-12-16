@@ -6,6 +6,8 @@ still open.
 - **Everroom** – a kind café that is open day and night, online first, with real places later. Swedish and English
   both say *Everroom*. Its roots are Orkide, the orchid (ADR 0001, `docs/brand.md`).
 - **Guest** – anyone inside Everroom. Never "user" in texts.
+- **Look** – what a guest looks like: its animal and the colour of its scarf, chosen by the guest and changed any
+  time. Nothing to earn and nothing that ranks.
 - **Regular** – a guest who comes back. Being a regular gives no rank or power over others. *Draft.*
 - **Host** – a guest trusted to keep a room kind: welcomes, calms, and acts on reports. A host can mute a guest,
   move a guest out of a room and suspend an account. At first, hosts are named by the owner. *Draft.*

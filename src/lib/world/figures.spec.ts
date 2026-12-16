@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { buildAnimal } from './animals/model';
 import { createFoxHost, createGuestFigure, type Figure, type FigurePose } from './figures';
+import { ANIMALS, type Animal } from './look';
+
+const models = new Map(ANIMALS.map((a) => [a, buildAnimal(a)]));
+const guestAs = (animal: Animal, scarf = '#4f6b45') => {
+	const model = models.get(animal);
+	if (!model) throw new Error(animal);
+	return createGuestFigure(model, scarf);
+};
 
 const pose = (o: Partial<FigurePose> = {}): FigurePose => ({
 	walking: false,
@@ -36,40 +45,56 @@ const meshNamed = (figure: Figure, name: string) => {
 
 describe('figures', () => {
 	it('stay under the triangle and draw-call budget', () => {
-		for (const figure of [createGuestFigure('#4f6b45'), createFoxHost()]) {
-			const { triangles, draws } = stats(figure);
-			expect(triangles).toBeLessThan(6000);
-			expect(draws).toBeLessThanOrEqual(8);
-			figure.dispose();
+		for (const animal of ANIMALS) {
+			const { triangles, draws } = stats(guestAs(animal));
+			// one guest, close up; others in a room will want a coarser mesh (roadmap 8)
+			expect(triangles, animal).toBeLessThan(45_000);
+			expect(draws, animal).toBeLessThanOrEqual(11);
 		}
+		const fox = createFoxHost();
+		expect(stats(fox).triangles).toBeLessThan(6000);
+		expect(stats(fox).draws).toBeLessThanOrEqual(8);
+		fox.dispose();
 	});
 
-	it('a standing guest is about 1.2 m tall with feet on the floor', () => {
-		const guest = createGuestFigure('#4f6b45');
-		guest.update(pose());
-		const b = box(guest.object);
-		expect(b.min.y).toBeCloseTo(0, 1);
-		expect(b.max.y).toBeGreaterThan(1.1);
-		expect(b.max.y).toBeLessThan(1.3);
-	});
+	for (const animal of ANIMALS) {
+		it(`a standing ${animal} is 1.2 to 1.65 m to its ear tips, feet on the floor`, () => {
+			const guest = guestAs(animal);
+			guest.update(pose());
+			const b = box(guest.object);
+			expect(b.min.y).toBeCloseTo(0, 1);
+			expect(b.max.y).toBeGreaterThan(1.15);
+			expect(b.max.y).toBeLessThan(1.65);
+		});
 
-	it('a sitting guest rests its body on the seat', () => {
-		const guest = createGuestFigure('#4f6b45');
-		guest.update(pose({ sitting: true, seatHeight: 0.46 }));
-		expect(box(meshNamed(guest, 'body-fur')).min.y).toBeCloseTo(0.46, 2);
-		expect(box(guest.object).min.y).toBeGreaterThan(0.38);
-	});
+		it(`a sitting ${animal} rests its body on the seat`, () => {
+			const guest = guestAs(animal);
+			guest.update(pose({ sitting: true, seatHeight: 0.46 }));
+			expect(box(meshNamed(guest, 'guest-body-mesh')).min.y).toBeCloseTo(0.46, 2);
+			expect(box(meshNamed(guest, 'guest-legLeft-mesh')).min.y).toBeGreaterThan(0.3);
+		});
+	}
 
 	it('walking moves the legs, reduced motion keeps the body still', () => {
-		const guest = createGuestFigure('#4f6b45');
+		const guest = guestAs('hare');
 		const at = (stride: number, reduced: boolean) => {
 			guest.update(pose({ walking: true, stride, reduced }));
 			const b = box(guest.object);
-			return [b.min.z, b.max.y, box(meshNamed(guest, 'body-fur')).min.y];
+			return [b.min.z, b.max.y, box(meshNamed(guest, 'guest-body-mesh')).min.y];
 		};
 		expect(at(0.25, false)).not.toEqual(at(0, false));
 		const still = at(0, true);
 		for (const stride of [0.1, 0.25, 0.6, 0.9]) expect(at(stride, true)).toEqual(still);
+	});
+
+	it('a new scarf colour changes only the scarf', () => {
+		const guest = guestAs('fox', '#4f6b45');
+		const scarf = meshNamed(guest, 'guest-scarf-mesh');
+		if (!(scarf instanceof THREE.Mesh) || !(scarf.material instanceof THREE.MeshPhysicalMaterial))
+			throw new Error('no woollen scarf');
+		const wool = scarf.material;
+		guest.setScarf('#b04a7f');
+		expect(wool.color.getHexString(THREE.SRGBColorSpace)).toBe('b04a7f');
 	});
 
 	it('the fox host shows its head and scarf above a 1.07 m counter', () => {
@@ -83,7 +108,7 @@ describe('figures', () => {
 	});
 
 	it('dispose frees everything without throwing', () => {
-		for (const figure of [createGuestFigure('#b04a7f'), createFoxHost()]) {
+		for (const figure of [guestAs('badger', '#b04a7f'), createFoxHost()]) {
 			expect(() => {
 				figure.dispose();
 			}).not.toThrow();

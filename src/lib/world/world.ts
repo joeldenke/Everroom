@@ -3,7 +3,9 @@
 import { createCafeStage } from './cafe/stage.js';
 import { follow, framing, type CameraPose } from './camera.js';
 import { lightAt } from './daylight.js';
-import { createFoxHost, createGuestFigure } from './figures.js';
+import { loadAnimal } from './animals/load.js';
+import { createFoxHost, createGuestFigure, type GuestFigure } from './figures.js';
+import { scarfColour, type GuestLook } from './look.js';
 import {
 	arrive,
 	drive,
@@ -34,13 +36,17 @@ export interface CafeWorld {
 	setStick(stick: StickInput | null): void;
 	stand(): void;
 	setQuality(mode: QualityMode): void;
+	/** Dresses the guest as another animal or in another scarf, where it stands. */
+	setLook(look: GuestLook): void;
+	/** Stops drawing while something covers the café (the picker's dialog), so one 3D view runs at a time. */
+	setPaused(paused: boolean): void;
 	dispose(): void;
 }
 
 export interface CafeOptions {
 	readonly reduced: boolean;
-	/** The guest's scarf colour. */
-	readonly scarf: string;
+	/** The guest's animal and scarf. */
+	readonly look: GuestLook;
 	readonly onGuest: (view: GuestView) => void;
 }
 
@@ -58,11 +64,37 @@ const ARROWS: Record<string, { ahead: number; turn: number }> = {
 export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): CafeWorld {
 	const { reduced } = options;
 	const stage = createCafeStage(canvas, { reduced, preset: lightAt(new Date()) });
-	const guestFigure = createGuestFigure(options.scarf);
 	const fox = createFoxHost();
 	fox.object.position.set(FOX_HOST.x, 0, FOX_HOST.z);
 	fox.object.rotation.y = FOX_HOST.ry;
-	stage.scene.add(guestFigure.object, fox.object);
+	stage.scene.add(fox.object);
+
+	// the guest's animal is meshed in a worker; it steps in as soon as it is ready
+	let guestFigure: GuestFigure | null = null;
+	let look = options.look;
+	let disposed = false;
+	const dress = (next: GuestLook): void => {
+		const animalChanged = next.animal !== look.animal || !guestFigure;
+		look = next;
+		if (!animalChanged) {
+			guestFigure?.setScarf(scarfColour(next.scarf));
+			stage.invalidate();
+			return;
+		}
+		loadAnimal(next.animal)
+			.then((model) => {
+				if (disposed || look !== next) return;
+				if (guestFigure) {
+					stage.scene.remove(guestFigure.object);
+					guestFigure.dispose();
+				}
+				guestFigure = createGuestFigure(model, scarfColour(next.scarf));
+				stage.scene.add(guestFigure.object);
+				stage.invalidate();
+			})
+			.catch(() => undefined);
+	};
+	dress(look);
 
 	let guest: Guest = arrive();
 	let stick: StickInput | null = null;
@@ -133,10 +165,15 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 	// ------------------------------------------------------------------ the frame loop
 	let raf = 0;
 	let last = 0;
+	let paused = false;
 	let lastDrawn = 0;
 	let foxPhase = 0;
 	const frame = (now: number): void => {
 		raf = requestAnimationFrame(frame);
+		if (paused) {
+			last = 0;
+			return;
+		}
 		const dt = last ? Math.min((now - last) / 1000, 0.1) : 1 / 60;
 		last = now;
 
@@ -157,17 +194,18 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 			Math.abs(next.tx - pose.tx) + Math.abs(next.tz - pose.tz) > 1e-4;
 		pose = next;
 
-		const g = guestFigure.object;
-		g.position.set(guest.x, 0, guest.z);
-		g.rotation.y = guest.facing;
-		const sat = seatedness(guest);
-		guestFigure.update({
-			walking: guest.mode === 'walking' || (guestMoved && guest.mode === 'standing'),
-			stride: (guest.walked / STRIDE) % 1,
-			sitting: sat > 0.5,
-			seatHeight: guest.seat?.height ?? 0.46,
-			reduced,
-		});
+		if (guestFigure) {
+			const g = guestFigure.object;
+			g.position.set(guest.x, 0, guest.z);
+			g.rotation.y = guest.facing;
+			guestFigure.update({
+				walking: guest.mode === 'walking' || (guestMoved && guest.mode === 'standing'),
+				stride: (guest.walked / STRIDE) % 1,
+				sitting: seatedness(guest) > 0.5,
+				seatHeight: guest.seat?.height ?? 0.46,
+				reduced,
+			});
+		}
 		// the fox host only turns its head now and then; none with reduced motion
 		if (!reduced) foxPhase = (foxPhase + dt * 0.05) % 1;
 		fox.update({ walking: false, stride: foxPhase, sitting: false, seatHeight: 0, reduced });
@@ -219,7 +257,15 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 			quality = choose(quality, mode);
 			applyQuality();
 		},
+		setLook(next) {
+			dress(next);
+		},
+		setPaused(next) {
+			paused = next;
+			if (!next) stage.invalidate();
+		},
 		dispose() {
+			disposed = true;
 			cancelAnimationFrame(raf);
 			clearInterval(clock);
 			observer.disconnect();
@@ -228,7 +274,7 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 			removeEventListener('keydown', onKeyDown);
 			removeEventListener('keyup', onKeyUp);
 			removeEventListener('blur', onBlur);
-			guestFigure.dispose();
+			guestFigure?.dispose();
 			fox.dispose();
 			stage.dispose();
 		},

@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { PLACES, SEATS, type PlaceId } from './layout.js';
+	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
+	import Picker from './Picker.svelte';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
 	import type { CafeWorld, GuestView } from './world.js';
-
-	/** The guest's scarf: moss, until guests can choose (docs/brand.md). */
-	const SCARF = '#4f6b45';
 
 	const placeName: Record<PlaceId, () => string> = {
 		doorTable: m.place_doorTable,
@@ -37,6 +37,60 @@
 	let world: CafeWorld | undefined = $state();
 	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
 	let quality: QualityMode = $state('auto');
+
+	// who the guest is: read from this browser once the page runs; the first time, the guest chooses before stepping in
+	let look: GuestLook | null = $state(null);
+	let phase: 'unknown' | 'choosing' | 'in' = $state('unknown');
+	let kept = $state(false);
+	let changing = $state(false);
+	let dialog: HTMLDialogElement | undefined = $state();
+
+	const storage = (): Storage | null => {
+		try {
+			return localStorage;
+		} catch {
+			return null;
+		}
+	};
+
+	// only the browser knows: read once the page runs (the page itself is prerendered)
+	onMount(() => {
+		const store = storage();
+		kept = canKeep(store);
+		look = readLook(store);
+		phase = look ? 'in' : 'choosing';
+	});
+
+	function canKeep(store: Storage | null): boolean {
+		try {
+			store?.setItem('everroom.probe', '1');
+			store?.removeItem('everroom.probe');
+			return store !== null;
+		} catch {
+			return false;
+		}
+	}
+
+	function choose(next: GuestLook): void {
+		kept = saveLook(storage(), next);
+		look = next;
+		world?.setLook(next);
+		phase = 'in';
+		closeChange();
+	}
+
+	function openChange(): void {
+		changing = true;
+		world?.setPaused(true);
+		// the dialog's contents are drawn first, then it opens
+		queueMicrotask(() => dialog?.showModal());
+	}
+
+	function closeChange(): void {
+		dialog?.close();
+		changing = false;
+		world?.setPaused(false);
+	}
 
 	const seatOf = (id: string | null) => {
 		const seat = SEATS.find((s) => s.id === id);
@@ -107,7 +161,7 @@
 				if (cancelled) return;
 				mounted = mountCafe(canvas, {
 					reduced,
-					scarf: SCARF,
+					look: look ?? STAND_IN,
 					onGuest: (v) => {
 						view = v;
 					},
@@ -127,9 +181,15 @@
 </script>
 
 <div class="cafe">
-	{#if stage !== 'failed'}
-		<div class="view" role="img" aria-label={m.cafe_view_label()}>
-			<canvas {@attach mount}></canvas>
+	{#if phase === 'choosing'}
+		<Picker look={STAND_IN} confirm={m.picker_step_in()} {kept} onchoose={choose} level={1} />
+	{:else if phase === 'unknown'}
+		<div class="view" aria-hidden="true"></div>
+	{:else if stage !== 'failed'}
+		<div class="view">
+			<div class="picture" role="img" aria-label={m.cafe_view_label()}>
+				<canvas {@attach mount}></canvas>
+			</div>
 			{#if stage === 'shown'}
 				<!-- Touch only: the keyboard has the arrow keys and screen readers the list of places. -->
 				<div
@@ -142,6 +202,18 @@
 				>
 					<div class="knob" style:translate={knob}></div>
 				</div>
+				<button type="button" class="change" aria-label={m.cafe_change_look()} onclick={openChange}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<path
+							d="M12 13.5c-2.6 0-5 2.3-5 4.6 0 1.4 1 2.1 2.3 2.1 1.1 0 1.7-.6 2.7-.6s1.6.6 2.7.6c1.3 0 2.3-.7 2.3-2.1 0-2.3-2.4-4.6-5-4.6Z"
+						/>
+						<ellipse cx="6" cy="10.5" rx="1.9" ry="2.4" />
+						<ellipse cx="18" cy="10.5" rx="1.9" ry="2.4" />
+						<ellipse cx="9.2" cy="6" rx="1.9" ry="2.5" />
+						<ellipse cx="14.8" cy="6" rx="1.9" ry="2.5" />
+					</svg>
+					<span>{m.cafe_change_short()}</span>
+				</button>
 			{/if}
 			{#if stage === 'loading'}
 				<p class="loading">{m.cafe_loading()}</p>
@@ -149,66 +221,75 @@
 		</div>
 	{:else}
 		<p class="no-3d">{m.cafe_no_3d()}</p>
+		<p><button type="button" onclick={openChange}>{m.cafe_change_look()}</button></p>
 	{/if}
 
-	<div class="words">
-		<h1>{m.cafe_title()}</h1>
-		<figure class="welcome">
-			<figcaption>{m.cafe_fox_says()}</figcaption>
-			<blockquote><p>{m.cafe_welcome()}</p></blockquote>
-		</figure>
-		<p class="hint">{m.cafe_hint()}</p>
+	<dialog bind:this={dialog} aria-labelledby="picker-heading" onclose={closeChange}>
+		{#if changing && look}
+			<Picker {look} confirm={m.picker_done()} {kept} onchoose={choose} oncancel={closeChange} />
+		{/if}
+	</dialog>
 
-		<div class="now">
-			<p role="status">{status}</p>
-			{#if seated}
-				<button type="button" class="stand" onclick={stand}>{m.cafe_stand_up()}</button>
+	{#if phase !== 'choosing'}
+		<div class="words">
+			<h1>{m.cafe_title()}</h1>
+			<figure class="welcome">
+				<figcaption>{m.cafe_fox_says()}</figcaption>
+				<blockquote><p>{m.cafe_welcome()}</p></blockquote>
+			</figure>
+			<p class="hint">{m.cafe_hint()}</p>
+
+			<div class="now">
+				<p role="status">{status}</p>
+				{#if seated}
+					<button type="button" class="stand" onclick={stand}>{m.cafe_stand_up()}</button>
+				{/if}
+			</div>
+
+			<section aria-labelledby="places">
+				<h2 id="places">{m.cafe_places_heading()}</h2>
+				{#each places as place (place.id)}
+					<h3 id="place-{place.id}">{placeName[place.id]()}</h3>
+					<ul class="seats" aria-labelledby="place-{place.id}">
+						{#each place.seats as seat (seat.id)}
+							<li>
+								<button
+									type="button"
+									aria-pressed={view.seat === seat.id && seated}
+									onclick={() => {
+										if (view.seat === seat.id && seated) stand();
+										else sit(seat.id);
+									}}
+								>
+									{m.cafe_seat({ number: String(seat.number) })}
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/each}
+			</section>
+
+			{#if stage === 'shown'}
+				<fieldset class="quality">
+					<legend>{m.cafe_quality()}</legend>
+					{#each qualities as q (q.mode)}
+						<label>
+							<input
+								type="radio"
+								name="quality"
+								value={q.mode}
+								checked={quality === q.mode}
+								onchange={() => {
+									chooseQuality(q.mode);
+								}}
+							/>
+							{q.label()}
+						</label>
+					{/each}
+				</fieldset>
 			{/if}
 		</div>
-
-		<section aria-labelledby="places">
-			<h2 id="places">{m.cafe_places_heading()}</h2>
-			{#each places as place (place.id)}
-				<h3 id="place-{place.id}">{placeName[place.id]()}</h3>
-				<ul class="seats" aria-labelledby="place-{place.id}">
-					{#each place.seats as seat (seat.id)}
-						<li>
-							<button
-								type="button"
-								aria-pressed={view.seat === seat.id && seated}
-								onclick={() => {
-									if (view.seat === seat.id && seated) stand();
-									else sit(seat.id);
-								}}
-							>
-								{m.cafe_seat({ number: String(seat.number) })}
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/each}
-		</section>
-
-		{#if stage === 'shown'}
-			<fieldset class="quality">
-				<legend>{m.cafe_quality()}</legend>
-				{#each qualities as q (q.mode)}
-					<label>
-						<input
-							type="radio"
-							name="quality"
-							value={q.mode}
-							checked={quality === q.mode}
-							onchange={() => {
-								chooseQuality(q.mode);
-							}}
-						/>
-						{q.label()}
-					</label>
-				{/each}
-			</fieldset>
-		{/if}
-	</div>
+	{/if}
 </div>
 
 <style>
@@ -222,6 +303,10 @@
 		block-size: min(70svh, 44rem);
 		margin-inline: calc(-1 * var(--gutter, 1rem));
 		background: var(--night-deep);
+	}
+
+	.picture {
+		block-size: 100%;
 	}
 
 	canvas {
@@ -251,6 +336,39 @@
 		border-radius: 50%;
 		background: rgb(239 231 216 / 0.8);
 		pointer-events: none;
+	}
+
+	.change {
+		position: absolute;
+		inset-block-end: 1.25rem;
+		inset-inline-end: 1.25rem;
+		display: inline-flex;
+		gap: 0.4rem;
+		align-items: center;
+		min-block-size: 48px;
+		border-color: rgb(239 231 216 / 0.45);
+		border-radius: 999px;
+		background: rgb(15 24 19 / 0.7);
+	}
+
+	.change svg {
+		inline-size: 1.4rem;
+		block-size: 1.4rem;
+		fill: var(--linen);
+	}
+
+	dialog {
+		inline-size: min(100% - 1rem, 40rem);
+		max-block-size: calc(100dvh - 1rem);
+		padding: 1rem var(--gutter, 1rem) 1.5rem;
+		border: 1px solid var(--linen-soft);
+		border-radius: 1rem;
+		background: var(--night);
+		color: var(--linen);
+	}
+
+	dialog::backdrop {
+		background: rgb(8 12 10 / 0.7);
 	}
 
 	.loading {

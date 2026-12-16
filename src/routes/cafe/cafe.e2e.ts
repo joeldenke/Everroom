@@ -1,6 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+// these guests have chosen before (picker.e2e.ts covers the first visit)
+test.beforeEach(async ({ page }) => {
+	// the world is drawn by software WebGL here: loading and walking take most of the default 30 s
+	test.slow();
+	await page.addInitScript(() => {
+		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'badger', scarf: 'moss' }));
+	});
+});
+
 test('the home page leads into the café', async ({ page }) => {
 	await page.goto('/');
 	await page.getByRole('link', { name: 'Kliv in' }).click();

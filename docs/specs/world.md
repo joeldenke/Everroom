@@ -14,8 +14,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
 - Day and night follow the guest's own clock: day from 07:00 until 18:00, the lamp-lit evening the rest of the time.
 
 ## The first café (roadmap item 7)
-- Alone: no other guests yet. The guest (a badger in a moss scarf, a stand-in until guests choose) arrives just
-  inside the door; the welcome is written beside the view, not spoken.
+- Alone: no other guests yet. The guest (the animal it chose, see Guests) arrives just inside the door; the welcome
+  is written beside the view, not spoken.
 - Places: the seven café tables, the counter (three stools), the sofa corner (the Chesterfield and the oxblood sofa
   round the coffee table), the window sofa, and three armchairs (two velvet by the rug, one leather by the window)
   that belong to no table. The counter's back is closed to guests until the apron (item 12).
@@ -34,6 +34,20 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
 
 ## Guests
 - A guest is an animal (fox, badger, hare, owl, …) with a scarf in a chosen colour. No ranks, badges or things to earn.
+- **Choosing (roadmap 7d):** the first time a guest steps inside, it picks an animal (fox, badger or hare so far) and
+  one of six scarves (moss, orchid, lamplight, wood, linen, fjord) and sees itself turning on a round of café floor;
+  drag turns it. *Step inside* keeps the choice. Inside, *Change animal* (lower right, by the right thumb) opens the
+  same picker in a dialog; *Done* dresses the guest where it stands, *Cancel* or Escape leaves it as it was. Native
+  radio buttons, so keyboard and screen readers get the real thing; the preview is described in words.
+- **What is kept:** only `{ v: 1, animal, scarf }` under `everroom.look` in the browser's local storage, said in the
+  picker. Names from fixed lists, never colours or free text, so the same record can later live on the account
+  (roadmap 9) and be sent to others in a room (roadmap 8), where every client reads it through one check
+  (`parseLook`) and draws the scarf in its own palette. Where storage is closed (private mode) the guest still
+  chooses and is told it will not be remembered.
+- **How the animals are made:** soft bodies from signed distance shapes meshed with surface nets
+  (`src/lib/world/animals/`, skill `pbr-character-lab`), painted fur with baked occlusion, sheen, glossy eyes. They
+  are meshed in the guest's browser, in a worker, once per visit (about 0.3–0.5 s each on a laptop); about 40,000
+  triangles for one's own guest, close up. Others in a room will need a coarser mesh (roadmap 8).
 - A guest's name shows only to those at the same table; elsewhere others see the animal.
 - Anyone can walk in, look around and make gestures without an account. Talking needs an account: a name and a
   sign-in link by email, 18 and over (its own ADR when talk is built).
