@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { createTownStage } from './stage';
+
+function hasWebGL2(): boolean {
+	try {
+		return document.createElement('canvas').getContext('webgl2') !== null;
+	} catch {
+		return false;
+	}
+}
+
+describe('createTownStage', () => {
+	// skipped, not failed, where the test browser has no WebGL 2
+	it.skipIf(!hasWebGL2())('draws the town within the phone budget, day and evening', { timeout: 120_000 }, () => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 360;
+		canvas.height = 640;
+		document.body.append(canvas);
+		const stage = createTownStage(canvas, { reduced: true, preset: 'day' });
+		stage.resize(360, 640);
+		// standing on the square, looking north at the café
+		stage.camera.position.set(-4, 2.6, -2);
+		stage.camera.lookAt(-4, 1.2, -9);
+		expect(stage.render(performance.now(), true)).toBe(true);
+		const day = stage.stats();
+		expect(day.triangles).toBeGreaterThan(20_000);
+		expect(day.triangles).toBeLessThan(400_000);
+		// the whole town is a few dozen draws (shadow pass included in three's count)
+		expect(day.calls).toBeLessThan(60);
+
+		// a tap in the middle of the view lands on the café's front or the cobbles before it
+		const hit = stage.pick(0, -0.2);
+		expect(hit).not.toBeNull();
+		if (hit) {
+			expect(hit.z).toBeGreaterThan(-9.6);
+			expect(hit.z).toBeLessThan(-1);
+		}
+
+		stage.setPreset('evening');
+		expect(stage.render(performance.now(), true)).toBe(true);
+		expect(stage.stats().calls).toBeLessThan(60);
+		expect(() => {
+			stage.dispose();
+		}).not.toThrow();
+		canvas.remove();
+	});
+});

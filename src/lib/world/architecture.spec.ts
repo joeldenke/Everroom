@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 // ADR 0004: walking, seats, camera and the rest of the world's logic are pure TypeScript, tested without WebGL;
-// only the drawing (cafe/, figures.ts, the picker's preview.ts) and the glue that mounts it (world.ts) may touch
+// only the drawing (cafe/, town/, figures.ts, the picker's preview.ts) and the glue that mounts it (world.ts) may touch
 // three.js. The animals are meshed in animals/ without it, so the same code runs in a worker and in Node.
 const DRAWING = new Set(['world.ts', 'figures.ts', 'preview.ts']);
 
@@ -15,6 +15,6 @@ it("keeps the world's logic free of three.js", () => {
 	expect(files.length).toBeGreaterThan(10);
 	for (const file of files) {
 		const source = readFileSync(file, 'utf8');
-		expect(source, file.pathname).not.toMatch(/from ['"](three|\.\.?\/cafe\/|\.\.?\/figures)/);
+		expect(source, file.pathname).not.toMatch(/from ['"](three|\.\.?\/(cafe|town)\/|\.\.?\/figures)/);
 	}
 });

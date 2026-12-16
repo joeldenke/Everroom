@@ -2,18 +2,22 @@
 paths:
   - "src/lib/world/**"
   - "src/routes/cafe/**"
+  - "src/routes/town/**"
 ---
-# World (the walkable café)
+# World (the town and the café)
 
-- Logic (`layout`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`, `look`, `animals/`) never
-  imports three.js (`architecture.spec.ts`); only `cafe/`, `figures.ts`, `preview.ts` and the glue `world.ts` draw.
+- Logic (`layout`, `townplan`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`, `look`,
+  `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`, `preview.ts` and
+  the glue `world.ts` draw.
+- Walking, paths, seats and the camera take a `Ground` (`ground.ts`); never reach for the café's `FOOTPRINTS` or
+  `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees and benches stand.
 - A guest's look is names from fixed lists (`look.ts`); anything read from storage or, later, the room goes through
   `parseLook`. A new stored shape gets a new `v` and a migration.
 - `layout.ts` is the one source of where furniture and seats stand; `cafe/scene.ts` places pieces from it and still
   draws the study's `rnd()` calls in the same order, so the seeded jitter elsewhere stays the same.
 - `world.ts` and `preview.ts` are imported only lazily (`Cafe.svelte`, `Picker.svelte`); `npm run build` fails if
   they, their imports and the animal worker pass 250 KB gzip (`scripts/world-size.mjs`, ADR 0007).
-- Every action in the canvas also exists in the 2D list of places (`Cafe.svelte`); e2e tests use the list, never
-  WebGL frame rates or pixels.
+- Every action in the canvas also exists in the 2D list of places (`World.svelte`), the doors included; e2e tests use
+  the list, never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow).
 - The world is built only into the sandbox and previews (`src/lib/sandbox.ts`, ADR 0008): gate anything that leads
   into it with `__EVERROOM_WORLD__`; the e2e checks build with `EVERROOM_WORLD=1`.

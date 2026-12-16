@@ -1,6 +1,8 @@
-// The guest in the café: where it stands, where it walks and where it sits. Pure state, stepped by the frame loop;
-// the drawing only reads it. Facing is a rotation about y: the guest looks along (sin facing, cos facing).
-import { ENTRANCE, type Seat } from './layout.js';
+// The guest on a ground (the café, the town square): where it stands, where it walks and where it sits. Pure state,
+// stepped by the frame loop; the drawing only reads it. Facing is a rotation about y: the guest looks along
+// (sin facing, cos facing).
+import { CAFE_GROUND, type Ground } from './ground.js';
+import type { Placed, Seat } from './layout.js';
 import { findPath, isWalkable, pathToSeat, type Point } from './nav.js';
 
 /** Metres per second: an unhurried walk. */
@@ -20,6 +22,8 @@ export type GuestMode = 'standing' | 'walking' | 'sittingDown' | 'sitting' | 'st
 export type Errand = { readonly to: 'floor'; readonly point: Point } | { readonly to: 'seat'; readonly seat: Seat };
 
 export interface Guest {
+	/** Where the guest is walking: the café floor or the town. */
+	readonly ground: Ground;
 	readonly x: number;
 	readonly z: number;
 	readonly facing: number;
@@ -38,16 +42,18 @@ export interface Guest {
 	readonly then: Errand | null;
 }
 
-export function arrive(): Guest {
+/** A guest arriving on a ground, at its entrance unless told where. */
+export function arrive(ground: Ground = CAFE_GROUND, at: Placed = ground.entrance): Guest {
 	return {
-		x: ENTRANCE.x,
-		z: ENTRANCE.z,
-		facing: ENTRANCE.ry,
+		ground,
+		x: at.x,
+		z: at.z,
+		facing: at.ry,
 		mode: 'standing',
 		path: [],
 		walked: 0,
 		seat: null,
-		from: { x: ENTRANCE.x, z: ENTRANCE.z, facing: ENTRANCE.ry },
+		from: { x: at.x, z: at.z, facing: at.ry },
 		t: 0,
 		then: null,
 	};
@@ -71,7 +77,7 @@ function getUp(guest: Guest, then: Errand | null): Guest {
 export function walkTo(guest: Guest, target: Point): Guest {
 	if (isSeated(guest)) return getUp(guest, { to: 'floor', point: target });
 	if (guest.mode === 'standingUp') return { ...guest, then: { to: 'floor', point: target } };
-	const path = findPath(guest, target).slice(1);
+	const path = findPath(guest, target, guest.ground).slice(1);
 	if (path.length === 0) return { ...guest, mode: 'standing', path: [], seat: null };
 	return { ...guest, mode: 'walking', path, seat: null };
 }
@@ -80,7 +86,7 @@ export function sitDown(guest: Guest, seat: Seat): Guest {
 	if (guest.seat === seat && isSeated(guest)) return guest;
 	if (isSeated(guest)) return getUp(guest, { to: 'seat', seat });
 	if (guest.mode === 'standingUp') return { ...guest, then: { to: 'seat', seat } };
-	const path = pathToSeat(guest, seat).slice(1);
+	const path = pathToSeat(guest, seat, guest.ground).slice(1);
 	return { ...guest, mode: 'walking', path, seat };
 }
 
@@ -108,8 +114,8 @@ export function steer(guest: Guest, keys: { readonly ahead: number; readonly tur
 function slide(guest: Guest, dx: number, dz: number): Guest {
 	let { x, z } = guest;
 	// a guest who stood up half inside its chair's clearance may always step out
-	const stuck = !isWalkable(guest);
-	const free = (p: Point): boolean => stuck || isWalkable(p);
+	const stuck = !isWalkable(guest, guest.ground);
+	const free = (p: Point): boolean => stuck || isWalkable(p, guest.ground);
 	if (free({ x: x + dx, z: z + dz })) {
 		x += dx;
 		z += dz;

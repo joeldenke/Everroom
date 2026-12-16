@@ -11,7 +11,12 @@ still open.
 - **Regular** – a guest who comes back. Being a regular gives no rank or power over others. *Draft.*
 - **Host** – a guest trusted to keep a room kind: welcomes, calms, and acts on reports. A host can mute a guest,
   move a guest out of a room and suspend an account. At first, hosts are named by the owner. *Draft.*
-- **World** – the 3D Everroom a guest steps into from the website: cafés to walk into, built in code.
+- **World** – the 3D Everroom a guest steps into from the website: a town to walk in and cafés to walk into, built
+  in code.
+- **Town** – the outdoor part of the world: a small Swedish town of streets and a square that a guest walks in and
+  where the cafés are doors. Not a real-world place (that is a **Place**).
+- **Square** – the town's cobbled middle (*torget*), with the fountain and benches; the café is on its north side.
+- **Bench** – a seat outdoors in the town. Like an armchair it joins no talk.
 - **The fox host** – the fox who stands by the counter in every café and welcomes guests with a few written lines.
   A figure of the house, not a guest and not a **Host**; it does not chat.
 - **Café** – a house in the world that a guest walks into: warm, lamplit, with the orchid in the window. A café holds

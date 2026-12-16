@@ -1,13 +1,12 @@
-// Paths across the café floor: a grid of walkable cells kept clear of furniture by the guest's radius, A* through
-// it, then the corners pulled straight so the guest walks in lines, not steps.
-import { FLOOR, FOOTPRINTS, GUEST_RADIUS, type Footprint, type Seat } from './layout.js';
+// Paths across a ground (the café floor, the town square): a grid of walkable cells kept clear of furniture and
+// houses by the guest's radius, A* through it, then the corners pulled straight so the guest walks in lines.
+import { CAFE_GROUND, type Ground } from './ground.js';
+import { GUEST_RADIUS, type Footprint, type Seat } from './layout.js';
 
 export interface Point {
 	readonly x: number;
 	readonly z: number;
 }
-
-const CELL = 0.1;
 
 function distanceOutside(f: Footprint, p: Point): number {
 	if (f.shape === 'circle') return Math.hypot(p.x - f.x, p.z - f.z) - f.r;
@@ -24,41 +23,47 @@ function distanceOutside(f: Footprint, p: Point): number {
 }
 
 /** Whether a guest can stand here: on the floor and clear of every footprint. */
-export function isWalkable(p: Point, footprints: readonly Footprint[] = FOOTPRINTS, radius = GUEST_RADIUS): boolean {
-	if (p.x < FLOOR.minX + radius || p.x > FLOOR.maxX - radius) return false;
-	if (p.z < FLOOR.minZ + radius || p.z > FLOOR.maxZ - radius) return false;
-	return footprints.every((f) => distanceOutside(f, p) >= radius);
+export function isWalkable(p: Point, ground: Ground = CAFE_GROUND, radius = GUEST_RADIUS): boolean {
+	const { floor } = ground;
+	if (p.x < floor.minX + radius || p.x > floor.maxX - radius) return false;
+	if (p.z < floor.minZ + radius || p.z > floor.maxZ - radius) return false;
+	return ground.footprints.every((f) => distanceOutside(f, p) >= radius);
 }
 
 interface Grid {
+	readonly ground: Ground;
 	readonly cols: number;
 	readonly rows: number;
 	readonly open: Uint8Array;
 }
 
-const grids = new WeakMap<readonly Footprint[], Grid>();
+const grids = new WeakMap<Ground, Grid>();
 
-function gridFor(footprints: readonly Footprint[]): Grid {
-	const cached = grids.get(footprints);
+function gridFor(ground: Ground): Grid {
+	const cached = grids.get(ground);
 	if (cached) return cached;
-	const cols = Math.floor((FLOOR.maxX - FLOOR.minX) / CELL) + 1;
-	const rows = Math.floor((FLOOR.maxZ - FLOOR.minZ) / CELL) + 1;
+	const { floor, cell } = ground;
+	const cols = Math.floor((floor.maxX - floor.minX) / cell) + 1;
+	const rows = Math.floor((floor.maxZ - floor.minZ) / cell) + 1;
 	const open = new Uint8Array(cols * rows);
+	const grid = { ground, cols, rows, open };
 	for (let r = 0; r < rows; r++)
-		for (let c = 0; c < cols; c++) open[r * cols + c] = isWalkable(centre(c, r), footprints) ? 1 : 0;
-	const grid = { cols, rows, open };
-	grids.set(footprints, grid);
+		for (let c = 0; c < cols; c++) open[r * cols + c] = isWalkable(centre(grid, c, r), ground) ? 1 : 0;
+	grids.set(ground, grid);
 	return grid;
 }
 
-const centre = (c: number, r: number): Point => ({ x: FLOOR.minX + c * CELL, z: FLOOR.minZ + r * CELL });
+const centre = (grid: Grid, c: number, r: number): Point => ({
+	x: grid.ground.floor.minX + c * grid.ground.cell,
+	z: grid.ground.floor.minZ + r * grid.ground.cell,
+});
 
 function nearestOpen(grid: Grid, p: Point, within: Uint8Array = grid.open): number {
 	let best = -1;
 	let bestD = Infinity;
 	for (let i = 0; i < grid.open.length; i++) {
 		if (!within[i]) continue;
-		const q = centre(i % grid.cols, Math.floor(i / grid.cols));
+		const q = centre(grid, i % grid.cols, Math.floor(i / grid.cols));
 		const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
 		if (d < bestD) {
 			bestD = d;
@@ -97,11 +102,11 @@ function reachable(grid: Grid, start: number): Uint8Array {
 }
 
 /** Whether the straight line from a to b stays on walkable floor. */
-export function isClearLine(a: Point, b: Point, footprints: readonly Footprint[] = FOOTPRINTS): boolean {
-	const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL / 2));
+export function isClearLine(a: Point, b: Point, ground: Ground = CAFE_GROUND): boolean {
+	const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (ground.cell / 2));
 	for (let i = 0; i <= steps; i++) {
 		const t = steps === 0 ? 0 : i / steps;
-		if (!isWalkable({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, footprints)) return false;
+		if (!isWalkable({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, ground)) return false;
 	}
 	return true;
 }
@@ -181,24 +186,25 @@ function astar(grid: Grid, start: number, goal: number): number[] {
  * A walkable path from `from` to `to`, as corner points ending at the target, or at the nearest floor a guest can
  * reach when the target is inside furniture. Empty when there is no way there.
  */
-export function findPath(from: Point, to: Point, footprints: readonly Footprint[] = FOOTPRINTS): Point[] {
-	const grid = gridFor(footprints);
+export function findPath(from: Point, to: Point, ground: Ground = CAFE_GROUND): Point[] {
+	const grid = gridFor(ground);
+	const { floor, cell } = ground;
 	const startCell = nearestOpen(grid, from);
 	if (startCell < 0) return [];
 	const area = reachable(grid, startCell);
 	const goalCell = nearestOpen(grid, to, area);
 	if (goalCell < 0) return [];
-	const toCell = Math.round((to.z - FLOOR.minZ) / CELL) * grid.cols + Math.round((to.x - FLOOR.minX) / CELL);
+	const toCell = Math.round((to.z - floor.minZ) / cell) * grid.cols + Math.round((to.x - floor.minX) / cell);
 	const end =
-		isWalkable(to, footprints) && area[toCell]
+		isWalkable(to, ground) && area[toCell]
 			? to
-			: centre(goalCell % grid.cols, Math.floor(goalCell / grid.cols));
-	if (isWalkable(from, footprints) && isClearLine(from, end, footprints)) return [from, end];
+			: centre(grid, goalCell % grid.cols, Math.floor(goalCell / grid.cols));
+	if (isWalkable(from, ground) && isClearLine(from, end, ground)) return [from, end];
 	const cells = astar(grid, startCell, goalCell);
 	if (cells.length === 0) return [];
 	const raw: Point[] = [
 		from,
-		...cells.slice(1, -1).map((i) => centre(i % grid.cols, Math.floor(i / grid.cols))),
+		...cells.slice(1, -1).map((i) => centre(grid, i % grid.cols, Math.floor(i / grid.cols))),
 		end,
 	];
 	// pull the string: keep only the corners a straight line cannot skip
@@ -206,24 +212,37 @@ export function findPath(from: Point, to: Point, footprints: readonly Footprint[
 	let anchor = 0;
 	while (anchor < raw.length - 1) {
 		let next = raw.length - 1;
-		while (next > anchor + 1 && !isClearLine(raw[anchor], raw[next], footprints)) next--;
+		while (next > anchor + 1 && !isClearLine(raw[anchor], raw[next], ground)) next--;
 		path.push(raw[next]);
 		anchor = next;
 	}
 	return path;
 }
 
-const withoutSeat = new Map<string, readonly Footprint[]>();
+const withoutSeat = new WeakMap<Ground, Map<string, Ground>>();
+
+/** The ground as a guest heading for this seat sees it: the seat's own chair or stool is no obstacle. */
+export function groundToSeat(ground: Ground, seat: Seat): Ground {
+	let bySeat = withoutSeat.get(ground);
+	if (!bySeat) {
+		bySeat = new Map();
+		withoutSeat.set(ground, bySeat);
+	}
+	let open = bySeat.get(seat.id);
+	if (!open) {
+		const footprints: readonly Footprint[] = ground.footprints.filter(
+			(f) => f.shape !== 'circle' || f.seat !== seat.id,
+		);
+		open = { ...ground, footprints };
+		bySeat.set(seat.id, open);
+	}
+	return open;
+}
 
 /**
  * The path to a seat: the guest may step into the seat's own chair or stool (the sit-down takes it from there), so
  * the path ends beside it even when the chair is tucked against a wall.
  */
-export function pathToSeat(from: Point, seat: Seat): Point[] {
-	let footprints = withoutSeat.get(seat.id);
-	if (!footprints) {
-		footprints = FOOTPRINTS.filter((f) => f.shape !== 'circle' || f.seat !== seat.id);
-		withoutSeat.set(seat.id, footprints);
-	}
-	return findPath(from, seat, footprints);
+export function pathToSeat(from: Point, seat: Seat, ground: Ground = CAFE_GROUND): Point[] {
+	return findPath(from, seat, groundToSeat(ground, seat));
 }

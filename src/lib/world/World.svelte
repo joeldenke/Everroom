@@ -1,15 +1,27 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { PLACES, SEATS, type PlaceId } from './layout.js';
+	import { PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
 	import Picker from './Picker.svelte';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
-	import type { CafeWorld, GuestView } from './world.js';
+	import { TOWN_PLACES, TOWN_SEATS, type TownPlaceId } from './townplan.js';
+	import type { GuestView, World, WorldPlace } from './world.js';
 
-	const placeName: Record<PlaceId, () => string> = {
+	interface Props {
+		/** Where the guest is: the town or the café. */
+		place: WorldPlace;
+		/** The guest went through the café's door (in from the town, or out of the café). */
+		ondoor: () => void;
+	}
+	let { place, ondoor }: Props = $props();
+	// in the town, a guest who has just come out of the café stands on its steps
+	let fromCafe = false;
+
+	const placeName: Record<PlaceId | TownPlaceId, () => string> = {
 		doorTable: m.place_doorTable,
 		sofaCorner: m.place_sofaCorner,
 		armchairs: m.place_armchairs,
@@ -21,20 +33,53 @@
 		windowMiddle: m.place_windowMiddle,
 		windowSouth: m.place_windowSouth,
 		windowSofa: m.place_windowSofa,
+		cafeView: m.place_cafeView,
+		fountain: m.place_fountain,
+		lindens: m.place_lindens,
+		storgatan: m.place_storgatan,
 	};
+	// the words that differ between the town and the café
+	const TEXT = {
+		cafe: {
+			title: m.cafe_title,
+			view: m.cafe_view_label,
+			loading: m.cafe_loading,
+			no3d: m.cafe_no_3d,
+			hint: m.cafe_hint,
+			places: m.cafe_places_heading,
+			standing: m.cafe_status_standing,
+			door: m.cafe_go_out,
+		},
+		town: {
+			title: m.town_title,
+			view: m.town_view_label,
+			loading: m.town_loading,
+			no3d: m.town_no_3d,
+			hint: m.town_hint,
+			places: m.town_places_heading,
+			standing: m.town_status_standing,
+			door: m.town_go_in,
+		},
+	} as const;
+	// svelte-ignore state_referenced_locally
+	const text = TEXT[place];
+	// svelte-ignore state_referenced_locally
+	const seats: readonly Seat<PlaceId | TownPlaceId>[] = place === 'cafe' ? SEATS : TOWN_SEATS;
+	// svelte-ignore state_referenced_locally
+	const placeIds: readonly (PlaceId | TownPlaceId)[] = place === 'cafe' ? PLACES : TOWN_PLACES;
 	const qualities: { mode: QualityMode; label: () => string }[] = [
 		{ mode: 'auto', label: m.cafe_quality_auto },
 		{ mode: 'low', label: m.cafe_quality_low },
 		{ mode: 'medium', label: m.cafe_quality_medium },
 		{ mode: 'high', label: m.cafe_quality_high },
 	];
-	const places = PLACES.map((id) => ({
+	const places = placeIds.map((id) => ({
 		id,
-		seats: SEATS.filter((s) => s.place === id).map((s, i) => ({ id: s.id, number: i + 1 })),
+		seats: seats.filter((s) => s.place === id).map((s, i) => ({ id: s.id, number: i + 1 })),
 	}));
 
 	let view: GuestView = $state({ mode: 'standing', seat: null });
-	let world: CafeWorld | undefined = $state();
+	let world: World | undefined = $state();
 	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
 	let quality: QualityMode = $state('auto');
 
@@ -55,6 +100,7 @@
 
 	// only the browser knows: read once the page runs (the page itself is prerendered)
 	onMount(() => {
+		fromCafe = place === 'town' && page.state.fromCafe === true;
 		const store = storage();
 		kept = canKeep(store);
 		look = readLook(store);
@@ -93,9 +139,9 @@
 	}
 
 	const seatOf = (id: string | null) => {
-		const seat = SEATS.find((s) => s.id === id);
+		const seat = seats.find((s) => s.id === id);
 		if (!seat) return undefined;
-		const number = SEATS.filter((s) => s.place === seat.place).indexOf(seat) + 1;
+		const number = seats.filter((s) => s.place === seat.place).indexOf(seat) + 1;
 		return { place: placeName[seat.place](), number: String(number) };
 	};
 
@@ -105,7 +151,7 @@
 		if (view.mode === 'walking' && seat) return m.cafe_status_to_seat({ place: seat.place });
 		if (view.mode === 'walking') return m.cafe_status_walking();
 		if (view.mode === 'sittingDown' && seat) return m.cafe_status_to_seat({ place: seat.place });
-		return m.cafe_status_standing();
+		return text.standing();
 	});
 	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
 
@@ -154,20 +200,33 @@
 	// three.js and the café are loaded only here, after the page is shown, so the words never wait for them.
 	const mount: Attachment<HTMLCanvasElement> = (canvas) => {
 		let cancelled = false;
-		let mounted: CafeWorld | undefined;
+		let mounted: World | undefined;
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		// a seat chosen in the list before the world was ready: the guest goes there once it is
+		let chosen: string | null = null;
 		import('./world.js')
-			.then(({ mountCafe }) => {
-				if (cancelled) return;
-				mounted = mountCafe(canvas, {
+			.then(({ mountWorld }) => {
+				chosen = view.mode === 'sitting' ? view.seat : null;
+				return mountWorld(canvas, {
+					place,
+					fromCafe,
+					onDoor: ondoor,
 					reduced,
 					look: look ?? STAND_IN,
 					onGuest: (v) => {
 						view = v;
 					},
 				});
-				world = mounted;
+			})
+			.then((w) => {
+				if (cancelled) {
+					w.dispose();
+					return;
+				}
+				mounted = w;
+				world = w;
 				stage = 'shown';
+				if (chosen) w.sit(chosen);
 			})
 			.catch(() => {
 				stage = 'failed';
@@ -180,14 +239,14 @@
 	};
 </script>
 
-<div class="cafe">
+<div class="world">
 	{#if phase === 'choosing'}
 		<Picker look={STAND_IN} confirm={m.picker_step_in()} {kept} onchoose={choose} level={1} />
 	{:else if phase === 'unknown'}
 		<div class="view" aria-hidden="true"></div>
 	{:else if stage !== 'failed'}
 		<div class="view">
-			<div class="picture" role="img" aria-label={m.cafe_view_label()}>
+			<div class="picture" role="img" aria-label={text.view()}>
 				<canvas {@attach mount}></canvas>
 			</div>
 			{#if stage === 'shown'}
@@ -216,11 +275,11 @@
 				</button>
 			{/if}
 			{#if stage === 'loading'}
-				<p class="loading">{m.cafe_loading()}</p>
+				<p class="loading">{text.loading()}</p>
 			{/if}
 		</div>
 	{:else}
-		<p class="no-3d">{m.cafe_no_3d()}</p>
+		<p class="no-3d">{text.no3d()}</p>
 		<p><button type="button" onclick={openChange}>{m.cafe_change_look()}</button></p>
 	{/if}
 
@@ -232,12 +291,16 @@
 
 	{#if phase !== 'choosing'}
 		<div class="words">
-			<h1>{m.cafe_title()}</h1>
-			<figure class="welcome">
-				<figcaption>{m.cafe_fox_says()}</figcaption>
-				<blockquote><p>{m.cafe_welcome()}</p></blockquote>
-			</figure>
-			<p class="hint">{m.cafe_hint()}</p>
+			<h1>{text.title()}</h1>
+			{#if place === 'cafe'}
+				<figure class="welcome">
+					<figcaption>{m.cafe_fox_says()}</figcaption>
+					<blockquote><p>{m.cafe_welcome()}</p></blockquote>
+				</figure>
+			{:else}
+				<p class="intro">{m.town_intro()}</p>
+			{/if}
+			<p class="hint">{text.hint()}</p>
 
 			<div class="now">
 				<p role="status">{status}</p>
@@ -246,8 +309,10 @@
 				{/if}
 			</div>
 
+			<p><button type="button" class="door" onclick={ondoor}>{text.door()}</button></p>
+
 			<section aria-labelledby="places">
-				<h2 id="places">{m.cafe_places_heading()}</h2>
+				<h2 id="places">{text.places()}</h2>
 				{#each places as place (place.id)}
 					<h3 id="place-{place.id}">{placeName[place.id]()}</h3>
 					<ul class="seats" aria-labelledby="place-{place.id}">
@@ -293,7 +358,7 @@
 </div>
 
 <style>
-	.cafe {
+	.world {
 		display: grid;
 		gap: 1.5rem;
 	}
@@ -406,6 +471,17 @@
 
 	blockquote p {
 		margin: 0;
+	}
+
+	.intro {
+		margin: 0.75rem 0 0;
+	}
+
+	.door {
+		border-color: var(--orchid);
+		background: var(--orchid);
+		color: var(--night-deep);
+		font-weight: 600;
 	}
 
 	.hint {

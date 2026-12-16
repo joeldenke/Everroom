@@ -1,5 +1,6 @@
 // Fails the build if the world's code (what /cafe loads when the guest steps inside: world.ts, the character
-// picker's preview.ts, everything they import, three.js included, and the worker that meshes the animals) is over
+// picker's preview.ts, everything they import or load later (the town and the café), three.js included, and the
+// worker that meshes the animals) is over
 // the phone budget of ADR 0007: about 250 KB compressed.
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -9,7 +10,7 @@ const ENTRIES = ['src/lib/world/world.ts', 'src/lib/world/preview.ts'];
 const dir = '.svelte-kit/output/client';
 /** @type {unknown} */
 const raw = JSON.parse(readFileSync(`${dir}/.vite/manifest.json`, 'utf8'));
-/** @param {unknown} v @returns {v is Record<string, { file: string; imports?: string[] } | undefined>} */
+/** @param {unknown} v @returns {v is Record<string, { file: string; imports?: string[]; dynamicImports?: string[] } | undefined>} */
 const isManifest = (v) => typeof v === 'object' && v !== null;
 if (!isManifest(raw)) throw new Error('world-size: no Vite manifest');
 const manifest = raw;
@@ -29,7 +30,8 @@ const visit = (key) => {
 	const chunk = manifest[key];
 	if (!chunk) return;
 	total += gzipSync(readFileSync(`${dir}/${chunk.file}`), { level: 9 }).length;
-	for (const k of chunk.imports ?? []) visit(k);
+	// the places (town, café) are loaded on their own when the guest goes there; all of them count
+	for (const k of [...(chunk.imports ?? []), ...(chunk.dynamicImports ?? [])]) visit(k);
 };
 for (const entry of ENTRIES) visit(entry);
 // workers are emitted as chunks of their own, imported by no one

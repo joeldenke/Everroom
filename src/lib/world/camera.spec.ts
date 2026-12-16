@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CAMERA_BOUNDS, follow, framing } from './camera.js';
+import { follow, framing } from './camera.js';
+import { CAMERA_BOUNDS } from './ground.js';
 import { arrive, type Guest } from './guest.js';
 
 const at = (x: number, z: number, facing: number): Guest => ({ ...arrive(), x, z, facing });
