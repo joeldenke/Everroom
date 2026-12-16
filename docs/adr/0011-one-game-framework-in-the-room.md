@@ -1,0 +1,61 @@
+# 0011 – One game framework, decided in the room object
+
+Date: 2026-12-16. Status: proposed (a design pass without the owner; accepted when the owner answers the open
+questions in its PR). Builds on ADR 0005 ("games are decided in the room object").
+
+## Context
+Everroom will have many games at its tables: card games (skitgubbe first, then vändtia and finns i sjön), patience
+with watchers, board games (a race game with dice, dam, chess, backgammon), billiards and pinball. Each game needs
+the same things: chairs that become players, guests who watch, turns, guests who leave or lose their connection
+mid-game, hidden hands nobody else may see, and dice and decks nobody can predict. The room object hibernates when
+it is quiet and then forgets its memory (ADR 0010). The free tier allows 100,000 rows written a day across all
+rooms.
+
+## Decision
+- **One framework, many rules.** Every game is a pure module in `src/lib/games/<game>/` that implements one
+  interface:
+  - `setup(players, rng)` – the first state;
+  - `legal(state, seat, move)` – whether a move is allowed;
+  - `apply(state, seat, move, rng)` – the next state and the events to show;
+  - `view(state, seat | 'watcher')` – what one seat, or a watcher, may see;
+  - `leave(state, seat)` – what happens to a seat that goes;
+  - `outcome(state)` – the result once the game is over.
+
+  Rules are written test first and know nothing of sockets, three.js or Svelte. The client uses the same module to
+  show which moves are legal and to draw a view. Only the room's answer counts.
+- **The room object runs the table.** It owns the deck, the dice and the hands. It checks every move with `legal`,
+  applies it, and sends each guest only `view` for their seat. A watcher gets the watcher's view, which never shows a
+  hidden hand (except in patience, where the one hand lies open).
+- **Randomness stays in the room.** A seeded generator (seed from `crypto.getRandomValues`) lives in the game state.
+  Its seed is never sent, so no client can work out the deck or the next die.
+- **One row per running game.** After each move the table's state is written as one row in the room object's SQLite
+  storage, so a game survives hibernation and eviction. The row is deleted when the game ends or the table empties.
+  Hands are kept only as long as the game runs. Results and scores between games are never kept: no tallies, no
+  rankings (belief 4).
+- **Full views, not diffs.** After a move every guest at the table gets its whole view plus the move's events for
+  animation, each under about 2 KB of JSON. A guest who reconnects gets the same message. Nothing has to be
+  patched together.
+- **No timers in memory.** Seat holds and turn reminders use the object's single storage alarm (the next deadline
+  across all tables). `setTimeout` and `setInterval` would keep the object awake and billed.
+- **The table lifecycle is shared.** A table is *open*, then a game is *proposed*, then it is *playing*, then it is
+  *over*. Joining, watching, a seat held for a lost connection, sitting a quiet player out and *One more?* work the
+  same in every game (spec, *Games*).
+- **One protocol module** (`src/lib/rooms/protocol.ts`, versioned) is shared by the client and the room. Each game
+  adds only its own `move` and `view` types.
+
+## Considered options
+- *Clients run the game and the room relays moves*: cheaper to write, but every client would hold every hand and
+  could cheat. Ruled out by ADR 0005.
+- *A separate Durable Object per table*: cleaner isolation, but each table costs its own connections and requests,
+  and talk, blocks and presence would have to be shared between two objects. A room of about twelve guests has at
+  most a few tables, so one object holds them all.
+- *Keeping game state in memory only*: zero rows written, but a quiet table (everyone thinking) can hibernate and
+  lose the game.
+
+## Consequences
+- Adding a game is one rules module, its tests, its view component and its texts. The room changes only to register
+  it.
+- Writes grow with moves, not with guests. About 250 moves an hour at a busy table means the free tier carries about
+  400 table-hours of play a day (spec, *Free-tier budget*).
+- The privacy text says plainly that a running game (its cards and pieces) is kept while it is played and deleted
+  when it ends.

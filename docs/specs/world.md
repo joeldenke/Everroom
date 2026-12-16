@@ -1,7 +1,9 @@
 # The world
 
-What the 3D world does. Decided with the owner in `/grill-with-docs` (roadmap item 6); words from `GLOSSARY.md`;
-why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light and materials).
+What the 3D world does. Decided with the owner in `/grill-with-docs` (roadmap item 6); talking and games
+proposed in a design pass (2026-12-16) that awaits the owner's answers; words from `GLOSSARY.md`;
+why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and materials), 0010 (talk), 0011
+(games) and 0012 (billiards and pinball physics).
 
 ## Arriving
 - While the world is being built it is only in the sandbox (ADR 0008), not on everroom.se.
@@ -40,7 +42,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
   is written beside the view, not spoken.
 - Places: the seven café tables, the counter (three stools), the sofa corner (the Chesterfield and the oxblood sofa
   round the coffee table), the window sofa, and three armchairs (two velvet by the rug, one leather by the window)
-  that belong to no table. The counter's back is closed to guests until the apron (item 12).
+  that belong to no table. The counter's back is closed to guests until the apron (roadmap 14).
 - An on-screen stick in the lower left walks the guest the way it is dragged, as fast as it is pushed, for as long
   as it is held; its directions are as the camera saw them when it was grabbed.
 - Tapping a chair walks the guest to its side and sits it down; tapping anywhere else walks towards it, around the
@@ -63,13 +65,13 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
   radio buttons, so keyboard and screen readers get the real thing; the preview is described in words.
 - **What is kept:** only `{ v: 1, animal, scarf }` under `everroom.look` in the browser's local storage, said in the
   picker. Names from fixed lists, never colours or free text, so the same record can later live on the account
-  (roadmap 9) and be sent to others in a room (roadmap 8), where every client reads it through one check
+  (roadmap 8) and be sent to others in a room (roadmap 9), where every client reads it through one check
   (`parseLook`) and draws the scarf in its own palette. Where storage is closed (private mode) the guest still
   chooses and is told it will not be remembered.
 - **How the animals are made:** soft bodies from signed distance shapes meshed with surface nets
   (`src/lib/world/animals/`, skill `pbr-character-lab`), painted fur with baked occlusion, sheen, glossy eyes. They
   are meshed in the guest's browser, in a worker, once per visit (about 0.3–0.5 s each on a laptop); about 40,000
-  triangles for one's own guest, close up. Others in a room will need a coarser mesh (roadmap 8).
+  triangles for one's own guest, close up. Others in a room will need a coarser mesh (roadmap 9).
 - A guest's name shows only to those at the same table; elsewhere others see the animal.
 - Anyone can walk in, look around and make gestures without an account. Talking needs an account: a name and a
   sign-in link by email, 18 and over (its own ADR when talk is built).
@@ -81,40 +83,158 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
 
 ## Rooms, tables and seats
 - A café holds one or more rooms. A room holds about twelve guests; when it is full, another copy of the same room
-  opens, so nobody is turned away.
+  opens, so nobody is turned away. The square is a room too (a larger one, about twenty-four guests), with copies the
+  same way.
 - A table has two to six chairs. Sitting down joins the table's talk; standing up leaves it.
 - Armchairs in the corners belong to no table: sitting there joins no talk and nobody can speak to you there.
+- Some tables are played standing. A billiard table has two cue places and stools along the wall. A pinball machine
+  stands by a high table with stools. The cue places, the machine and the stools are that table's chairs, so they
+  join its talk like any chair.
 - Behind the counter hang two aprons. Any guest can put one on and be the café's barista: serve a cup to someone (a
   gesture, no account needed) and talk with people (an account, as for all talk). Put it down any time.
 
-## Games
-- Games are played at a table, never alone with a screen (belief 6). Seated, the cards lie in 2D over the table, big
-  enough to read and tap on a phone.
-- The first game is Spanish skitgubbe, two to five players; then other common card games one at a time (for example
-  vändtia and finns i sjön). Rules are pure logic, written test first; the game is decided in the room object, so
-  nobody sees another hand or cheats.
-- Patience is played at a café table where others can sit down, watch and give a tip.
-- Pinball stands in a café: one player at a time, others watch and queue. The machine shows only today's best score,
-  with no name. No list of people's scores anywhere (belief 4).
-- Folk games' rules are free to use; names, art and texts are always our own.
+## Together in a room (roadmap 9)
+- **Presence in real time** (ADR 0005): guests see each other walk, sit, stand and make gestures. The room is told
+  *intentions*, not a stream of positions: where a guest was tapped to walk, a chair to sit on, and, while the stick
+  is held, its direction when it changes (at most four times a second). Every client walks the others there with the
+  same pure walking code, so a room stays smooth without a message per frame.
+- Others are drawn with a coarser mesh than one's own guest. Their look arrives through `parseLook`, as for one's own.
+- A guest who loses the connection fades out after a few seconds; coming back within two minutes puts them back where
+  they were (in their chair, with their hand of cards).
+- When a room or the whole free tier is full for the day, the world says so calmly (*The café is resting; the
+  website is open*), and the 2D view and the website still work.
 
-## Talking
-- At a table: text talk with the guests at that table. In the whole room: gestures only (wave, raise a cup, nod).
-- No voice and no private messages between strangers in the first version.
-- Talk is not stored; the latest twenty lines of a table stay in memory for reports and go when the table is empty.
+## Talking (roadmap 10, ADR 0010)
+- **Where:** text talk only at a table, with the guests at that table. Everywhere else (the rest of the room, the
+  square, benches, armchairs) only gestures. No voice and no private messages between strangers, and no friend list
+  in the first version (open question in the PR that made this).
+- **Who:** talking needs an account (a name, a sign-in, 18 and over; its own ADR in roadmap 8). Without an account a
+  guest at a table can still play, make gestures and use the kind phrases. The table shows a quiet *Sign in to talk*
+  where the input would be.
+- **A line** is at most 200 characters, plain text, no links (a line with a web address is not sent), no images. One
+  line a second, at most five in ten seconds. The same line twice in a row is not sent.
+- **Kind phrases:** *Hi*, *Your turn*, *Well played*, *One more?*, *Thanks for the game*, *I have to go, bye*. A fixed
+  list in `messages/`, sent as keys and shown in each guest's own language, with or without an account.
+- **Gestures**, for anyone, anywhere in a room: wave, nod, raise a cup, clap, and *thinking* (a paw to the chin,
+  handy during a game). No laughing gesture (it can mock). Pointing exists only inside a game (patience, billiards),
+  where it points at something.
+- **In 3D:** a line appears in a paper speech bubble over its writer's animal, for the guests at that table only. It
+  stays three seconds plus a little per character (at most eight), one bubble per guest, and a new line replaces the
+  old. Guests elsewhere in the room see a small wordless bubble (three dots): someone is talking, not what. A
+  gesture plays a short animation and shows its vector icon over the animal for two seconds. Under reduced motion,
+  bubbles appear and fade without rising, and gestures show only the icon.
+- **The talk strip:** seated, the stick gives way to a talk strip along the bottom. Closed, it shows the latest line.
+  Open, it shows the table's latest lines with names and the input. The strip is the real record; bubbles only
+  mirror it. Each line has a menu: *Report* and *Block*.
+- **On a phone keyboard:** the input has a label, `enterkeyhint="send"`, a 44 px *Send* button and a character count
+  near the limit. While the keyboard is open the strip rides above it (`visualViewport`), the 3D view keeps its size
+  and its camera holds still, and Escape or *Done* closes it. Kind phrases sit as a row of chips above the input.
+- **Kept:** nothing is stored. Each seated guest's connection carries the latest twenty lines that guest saw, for a
+  report, and they go when the guest stands up or leaves (ADR 0010).
+
+## Games (ADR 0011)
+- Games are played at a table, never alone with a screen (belief 6). Rules are pure logic, written test first. The
+  game is decided in the room object, so nobody sees another hand or cheats. Folk games' rules are free to use;
+  names, art and texts are always our own (a card deck drawn in code, our own boards and pieces).
+- **Players and watchers:** in a game, a guest is a *player* (in a chair, in the game) or a *watcher* (in a chair at
+  the table but not in the game). Watchers see what the table shows openly, never a hidden hand. Guests standing
+  nearby see only the 3D table.
+- **Starting:** a seated guest opens the table's game box and picks a game that suits the number of guests at the
+  table. The others at the table see *Skitgubbe? Join or watch*. The one who proposed starts it once enough players
+  have joined. Anyone who sits down later watches and is in from the next round.
+- **Turns:** no clocks by default. After a minute on someone's turn their hand pulses gently. After three minutes the
+  others may choose *Let them sit out*, and the quiet player becomes a watcher.
+- **Leaving:** standing up leaves the game. Each game decides what happens to the seat (in a card game the hand leaves
+  play; on a board the pieces leave the board). A game goes on while it has enough players; otherwise it ends with
+  no winner.
+- **Lost connection:** the chair and the hand are held for two minutes. Coming back gets the whole view again.
+  After that, the guest leaves as if they stood up.
+- **Over:** the end says who went out first, or who is left holding cards, kindly. *One more?* starts the same game
+  with the same players. Nothing is kept between games: no wins counted, no lists, no ranking (belief 4).
+- **Blocking at a table:** a table where someone sits whom you blocked, or who blocked you, shows its chairs as taken.
+  You cannot sit there, and they cannot sit at yours. If you block someone at your own table, you stand up and see
+  them no more; they are not told why.
+- **How a game shows:** on a phone, seated, the camera moves above the table and the game lies in 2D over the lower
+  part of the screen. Your hand fans along the bottom (each card at least 44 px wide to tap). The table's piles sit
+  in the middle, and each other player's card count shows by their chair. Tap a card, then where it goes; dragging
+  works too. On a larger screen it is the same layer, roomier. The 3D table shows what lies openly: card backs, the
+  played pile, a board and its pieces. The 2D view uses the same game layer without the 3D. Cards are buttons
+  (*Queen of hearts, play*), and others' moves are read out politely (*The badger played the queen of hearts*).
+
+### Card games
+- **Spanish skitgubbe** first, two to five players; then **vändtia** and **finns i sjön** (two to five), one PR each.
+  Our own deck: four suits drawn in code in the brand's palette, big indices for a small phone.
+- **Patience** at a café table: the one playing has an open hand that everyone at the table sees. Watchers give a tip
+  by pointing at a card (the player sees it glow), with or without an account, and with words if they have one.
+
+### Board games
+- First a **race game with dice** of the Ludo family (the Swedish *fia*; *Fia med knuff* is a brand and not ours),
+  two to four players. Dice from the room, pieces knock each other home, and luck lets a first-timer beat a regular
+  (belief 4). Its name is our own (open question in the PR).
+- Then **dam** (checkers, 8 × 8, captures compulsory; the variant decided in its item), **chess** (no clock, no
+  computer opponent; rules checked against known move counts) and **backgammon** (no doubling cube; it is a betting
+  device).
+- Boards and pieces stand in 3D on the table, and the 2D layer over it is where a phone taps.
+
+### Billiards (ADR 0012)
+- A billiard table in the café's game room, two players, played standing at the cue places. Rules of the eight-ball
+  family, simplified, under our own name for the table (*biljard*).
+- **Aiming on a phone:** the view goes top-down. Dragging anywhere turns the cue round the cue ball (finer the further
+  from the ball). A power slider sits by the right thumb, with a *Shoot* button. A short guide line runs to the first
+  ball it meets. Keyboard: arrows aim (Shift for fine), up and down set power, Enter shoots.
+- The shot is decided by the room and replayed identically by every client (ADR 0012). Watchers see the cue turn
+  while the player aims (at most two updates a second) and the shot as it runs. A watcher can point at a ball as a
+  tip.
+
+### Pinball (ADR 0012)
+- One machine in the café, by a high table. One player at a time. Others at the table watch and join the queue; a
+  game is three balls, and with someone waiting, the next in the queue plays after that.
+- **Playing on a phone:** the machine fills the screen in portrait. Tapping the left or right half works the flippers,
+  and pulling down on the plunger launches the ball. Keyboard: left and right arrows (or Shift keys), Space for the
+  plunger. Under reduced motion there is no shake. The physics runs on the player's phone; watchers see the same
+  ball a second later.
+- The machine shows only today's best score (reset at midnight, Swedish time), with no name, once the room has
+  replayed and confirmed it. There is no list of people's scores anywhere (belief 4).
+- Pinball needs quick eyes and thumbs. The 2D view gives the queue, *Watch*, *Join the queue* and the score as text,
+  but it does not make pinball playable with a screen reader.
 
 ## Safety from day one
-- **Block**: hides the other guest completely, both ways; they are not told.
-- **Report**: from a guest's animal or a line of talk; the latest lines go with it. Stored 90 days, read only by hosts.
-- **Hosts**: named by the owner at first; can mute a guest, move a guest out of a room and suspend an account.
-- Plainly abusive words are filtered by a word list (no AI).
+- **Block**: hides the other guest completely, both ways; they are not told. At a table, see *Games*.
+- **Report**: from a guest's animal or a line of talk; the latest lines that the reporter saw go with it. Stored 90
+  days, read only by hosts.
+- **Hosts**: named by the owner at first, on their accounts; can mute a guest, move a guest out of a room and
+  suspend an account. A host's mute covers talk, kind phrases and gestures.
+- Plainly abusive words are filtered by a word list (no AI), one list per language in the repo, matched on whole
+  words after folding case, accents and digits used as letters. Names pass the same list.
 - With no host in, a guest reported by three different accounts is muted for a day until a host reviews it. The
   owner gets a calm daily summary, no push.
 
 ## The 2D view
 - Every action in the world also exists without 3D: a list of cafés, rooms and tables, who sits where, free chairs,
-  sit down, talk, gestures, block and report. It is what screen readers and axe check.
+  sit down, talk, kind phrases, gestures, the game layer, block and report. It is what screen readers and axe check.
+  Talk, gestures and others' moves at the table are read out in a polite live region.
+
+## Free-tier budget
+Everything stays within Cloudflare's free tier (roadmap, *Free first*). The daily limits that matter (checked
+2026-12-16): 100,000 Durable Object requests (a connection is one; incoming WebSocket messages count 1/20 each;
+outgoing are free), 13,000 GB-s of duration (billed only while handlers run, since hibernation), 100,000 SQLite rows
+written.
+
+| Who or what, per hour | Incoming messages | Requests |
+| --- | --- | --- |
+| A guest walking, sitting, gesturing, talking | about 900 | about 45 |
+| A card or board table (moves, not guests) | about 250 | about 13, plus 250 rows written |
+| A billiard table | about 60 shots plus aiming | about 10 |
+| A pinball machine while played | about 7,200 | about 360 |
+
+- Estimates: requests are the limit that binds, at about 2,000 guest-hours a day (about eighty guests round the
+  clock). Duration, at about 2 ms per message, stays far under its limit. Rows written
+  carry about 400 table-hours of play a day.
+- Every message stays under about 2 KB of JSON, except the snapshot a guest gets on joining (under 16 KB).
+- A heartbeat uses the room's automatic WebSocket reply, which does not wake the object. No `setTimeout` or
+  `setInterval` runs in a room object; deadlines use its storage alarm (ADR 0011).
 
 ## Phone budget
 - The world's code at most about 250 KB compressed; 60 fps on a mid-range phone (ADR 0007), quality stepping down by
-  itself; Auto, Low, Medium and High. Sound off until the guest turns it on.
+  itself; Auto, Low, Medium and High. Sound off until the guest turns it on. Each game's view loads only when its
+  game starts, and its size counts against the budget.

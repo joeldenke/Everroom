@@ -41,14 +41,36 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
 7e. **Walk outdoors in a town** – a first small town round a square (ADR 0009, `docs/specs/world.md`): streets,
     façades, lamps, trees, benches to sit on, the café as a door in and out, day and evening, in pieces under the
     budget. Open questions for the owner are in ADR 0009.
-8. **Together in a room** – presence in real time (ADR 0005), gestures, block, report and hosts, the 2D view.
-9. **Accounts and table talk** – a name and a sign-in link, 18 and over (its own ADR), text talk at a table.
-10. **The card table** – Spanish skitgubbe for two to five, decided in the room object.
-11. **Patience at the table** – with others watching and giving a tip.
-12. **The apron** – a guest can be the café's barista.
-13. **The cabin** – a small house in the forest for at most six.
-14. **Pinball** – one machine in the café, others watching, no names on scores.
-15. **The workbench** – guests make small things together in code at a workbench table, live in the room. Starts
+**Together, talking and playing (design pass 2026-12-16, awaiting the owner's answers):** `docs/specs/world.md`
+(*Together in a room*, *Talking*, *Games*, *Free-tier budget*), ADR 0010 (talk), 0011 (game framework), 0012
+(billiards and pinball physics). Accounts come before the room because hosts need one from the room's first day.
+The smallest way for two people to sit at a table, talk and play is items 8 to 11, four PRs. If playing needs no
+account, the game table could come before table talk.
+
+8. **Accounts** – a name and a sign-in, 18 and over, its own ADR (how to sign in on the free tier, what is kept);
+   hosts named by the owner on their accounts; the privacy text says what is stored. No meeting yet.
+9. **Together in a room** – the rooms Worker and its deploy step (ADR 0005), the café and the square as rooms;
+   presence as intentions, others drawn with a coarser mesh; gestures; block, report, hosts (mute, move out,
+   suspend); the 2D view; reconnecting; the calm *resting* message when the free tier is used up.
+10. **Table talk** – text at a table (ADR 0010): the talk strip, bubbles over animals, the phone keyboard, kind
+    phrases, the word list, pace limits, report from a line, the three-reports mute and the owner's daily summary.
+11. **The game table** – the shared game framework in the room (ADR 0011): game box, players and watchers, turns,
+    leaving, held chairs, *One more?*, the 2D game layer, and the first game, Spanish skitgubbe for two to five.
+12. **Patience at the table** – one open hand, others watching and pointing at a card as a tip.
+13. **The race game** – the first board game, of the Ludo family, two to four, with dice from the room; board and
+    pieces in 3D on the table.
+14. **The apron** – a guest can be the café's barista.
+15. **Dam** – checkers for two (variant chosen in the item).
+16. **Vändtia** – the second card game.
+17. **Finns i sjön** – the third card game.
+18. **The billiard table** – a game room in the café, eight-ball family for two, aiming on a phone, the shot decided
+    in the room and replayed everywhere (ADR 0012).
+19. **The cabin** – a small house in the forest for at most six.
+20. **Pinball** – one machine in the café by a high table, a queue, physics on the player's phone with the room
+    checking the score, today's best with no name (ADR 0012).
+21. **Chess** – for two, no clock, no computer opponent.
+22. **Backgammon** – for two, no doubling cube.
+23. **The workbench** – guests make small things together in code at a workbench table, live in the room. Starts
     with `/grill-with-docs` and its own ADR. Direction so far: code touches only that table's objects, through a small
     Everroom API (no network, page or other guests' data); it runs in a sandbox (e.g. QuickJS in WebAssembly) in the
     room's Durable Object with CPU, memory and step limits that fit the free tier; what a script says or shows counts
@@ -56,4 +78,6 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
     code on a phone is hard.
 
 ## Later
-Places and hubs on a map, private cabins for friends, voice, more card and board games, events at real places.
+Places and hubs on a map, private cabins for friends, friends who find each other again (both saying yes, no
+counts), voice (only with its own ADR on safety without recording, and cost; ADR 0010), billiards for four, more card
+and board games, events at real places.
