@@ -238,7 +238,10 @@ export async function renderClearing(
 		const key = `${String(card.v % 4)}|${card.lit.toFixed(2)}`;
 		let mat = roomMats.get(key);
 		if (!mat) {
-			mat = new THREE.MeshBasicMaterial({ map: roomTexture(card.v, card.lit), color: kelvin(2700).multiplyScalar(30 * e) });
+			mat = new THREE.MeshBasicMaterial({
+				map: roomTexture(card.v, card.lit),
+				color: kelvin(2700).multiplyScalar(30 * e),
+			});
 			roomMats.set(key, mat);
 		}
 		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(card.w, card.h), mat);

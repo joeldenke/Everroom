@@ -187,7 +187,12 @@ function orchidRoom(b: Batch, C: ClearingRecord, o: Rect): void {
 		M(lx, y0 + 1.4, zb + 0.5),
 		{ color: '#ffd9a0', ao: 1 },
 	);
-	C.X.lights.push({ type: 'point', cd: 140, k: 2600, pos: new THREE.Vector3(lx, y0 + 1.6, zb + 0.6).applyMatrix4(b.top) });
+	C.X.lights.push({
+		type: 'point',
+		cd: 140,
+		k: 2600,
+		pos: new THREE.Vector3(lx, y0 + 1.6, zb + 0.6).applyMatrix4(b.top),
+	});
 	// lace half curtains tied back to the sides
 	for (const s of [-1, 1]) {
 		const xc = s < 0 ? o.x0 + 0.12 : o.x1 - 0.12;
@@ -207,7 +212,12 @@ function orchidRoom(b: Batch, C: ClearingRecord, o: Rect): void {
 		});
 	});
 	// a small lamp hidden above the window lights the blooms from the front
-	C.X.lights.push({ type: 'point', cd: 6, k: 2700, pos: new THREE.Vector3(cx - 0.1, o.y1 - 0.12, -0.2).applyMatrix4(b.top) });
+	C.X.lights.push({
+		type: 'point',
+		cd: 6,
+		k: 2700,
+		pos: new THREE.Vector3(cx - 0.1, o.y1 - 0.12, -0.2).applyMatrix4(b.top),
+	});
 	// a second, smaller pot of moss green fern beside it
 	put(b, K.matte, cyl(0.07, 0.055, 0.12, 12), M(cx + 0.3, o.y0 + 0.06, -0.3), { color: '#7a4a32', ao: 1 });
 	for (let i = 0; i < 9; i++)
@@ -249,8 +259,10 @@ function tileCourse(b: Batch, x0: number, x1: number, z: number, depth: number):
 function slope(b: Batch, half: number, length: number, fasciaColor = WHITE): void {
 	slab(b, K.trim, [-half, half], [-0.16, 0], [0, length], { color: '#d9d1c2', ao: 0.8 });
 	const course = 0.3;
-	for (let z = length - course; z > -course; z -= course) tileCourse(b, -half + 0.03, half - 0.03, Math.max(0, z), course + 0.05);
-	for (const s of [-1, 1]) slab(b, K.trim, [s * half - 0.025, s * half + 0.025], [-0.24, 0.08], [0, length], { color: fasciaColor });
+	for (let z = length - course; z > -course; z -= course)
+		tileCourse(b, -half + 0.03, half - 0.03, Math.max(0, z), course + 0.05);
+	for (const s of [-1, 1])
+		slab(b, K.trim, [s * half - 0.025, s * half + 0.025], [-0.24, 0.08], [0, length], { color: fasciaColor });
 	slab(b, K.trim, [-half - 0.03, half + 0.03], [-0.26, 0.02], [length - 0.03, length + 0.02], { color: fasciaColor });
 }
 
@@ -280,10 +292,17 @@ function chimney(b: Batch, x: number, z: number): void {
 	slab(b, K.iron, [x - 0.42, x + 0.42], [y1 + 0.12, y1 + 0.16], [z - 0.36, z + 0.36], { color: '#ffffff', ao: 1 });
 	for (const sx of [-1, 1])
 		for (const sz of [-1, 1])
-			slab(b, K.iron, [x + sx * 0.36 - 0.02, x + sx * 0.36 + 0.02], [y1 - 0.06, y1 + 0.12], [z + sz * 0.3 - 0.02, z + sz * 0.3 + 0.02], {
-				color: '#ffffff',
-				ao: 1,
-			});
+			slab(
+				b,
+				K.iron,
+				[x + sx * 0.36 - 0.02, x + sx * 0.36 + 0.02],
+				[y1 - 0.06, y1 + 0.12],
+				[z + sz * 0.3 - 0.02, z + sz * 0.3 + 0.02],
+				{
+					color: '#ffffff',
+					ao: 1,
+				},
+			);
 }
 
 /** Granite plinth: two courses of rough stones around the footprint. */
@@ -304,7 +323,15 @@ function plinth(b: Batch): void {
 				const h = P / 2 + rr(-0.03, 0.02);
 				const g = softBox(l - 0.03, h - 0.025, 0.3, 0.05, [3, 2, 2], () => (rnd() - 0.5) * 0.012);
 				const c = new THREE.Color().setHSL(rr(0.05, 0.12), rr(0.03, 0.1), rr(0.36, 0.52));
-				put(b, K.stone, g, M(sx + dir.x * (t + l / 2), row * (P / 2) + h / 2, sz + dir.z * (t + l / 2), 0, ry, 0).multiply(M(0, 0, -0.1)), { color: c });
+				put(
+					b,
+					K.stone,
+					g,
+					M(sx + dir.x * (t + l / 2), row * (P / 2) + h / 2, sz + dir.z * (t + l / 2), 0, ry, 0).multiply(
+						M(0, 0, -0.1),
+					),
+					{ color: c },
+				);
 				t += l;
 			}
 		}
@@ -331,9 +358,15 @@ function porch(b: Batch, C: ClearingRecord): void {
 		[top - 0.4, dz + 0.36, dz + 0.72],
 	];
 	for (const [y, z0, z1] of steps)
-		put(b, K.stone, softBox(2.1, 0.2, z1 - z0 + 0.05, 0.03, [6, 2, 3], () => (rnd() - 0.5) * 0.004), M(0, y - 0.1 + 0.0, (z0 + z1) / 2), {
-			color: new THREE.Color('#77736b').offsetHSL(0, 0, rr(-0.04, 0.04)),
-		});
+		put(
+			b,
+			K.stone,
+			softBox(2.1, 0.2, z1 - z0 + 0.05, 0.03, [6, 2, 3], () => (rnd() - 0.5) * 0.004),
+			M(0, y - 0.1 + 0.0, (z0 + z1) / 2),
+			{
+				color: new THREE.Color('#77736b').offsetHSL(0, 0, rr(-0.04, 0.04)),
+			},
+		);
 	// turned posts and half posts against the wall
 	const postProfile: [number, number][] = [
 		[0.09, 0],
@@ -357,11 +390,29 @@ function porch(b: Batch, C: ClearingRecord): void {
 		slab(b, K.trim, [x - 0.04, x + 0.04], [top + 0.86, top + 0.92], [0.05, dz - 0.14], { color: WHITE });
 		slab(b, K.trim, [x - 0.03, x + 0.03], [top + 0.05, top + 0.1], [0.05, dz - 0.14], { color: WHITE });
 		for (let z = 0.16; z < dz - 0.2; z += 0.13)
-			put(b, K.trim, lathe([[0.02, 0], [0.025, 0.1], [0.015, 0.4], [0.025, 0.7], [0.02, 0.76]], 8), M(x, top + 0.1, z), { color: WHITE });
+			put(
+				b,
+				K.trim,
+				lathe(
+					[
+						[0.02, 0],
+						[0.025, 0.1],
+						[0.015, 0.4],
+						[0.025, 0.7],
+						[0.02, 0.76],
+					],
+					8,
+				),
+				M(x, top + 0.1, z),
+				{ color: WHITE },
+			);
 	}
 	// lintel beams, ceiling
 	slab(b, K.trim, [-hw, hw], [eave - 0.22, eave], [dz - 0.22, dz - 0.06], { color: WHITE });
-	for (const s of [-1, 1]) slab(b, K.trim, [s * (hw - 0.12) - 0.06, s * (hw - 0.12) + 0.06], [eave - 0.22, eave], [0, dz], { color: WHITE });
+	for (const s of [-1, 1])
+		slab(b, K.trim, [s * (hw - 0.12) - 0.06, s * (hw - 0.12) + 0.06], [eave - 0.22, eave], [0, dz], {
+			color: WHITE,
+		});
 	slab(b, K.trim, [-hw, hw], [eave - 0.02, eave], [0, dz], { color: '#e6dfd0', ao: 0.85 });
 	// gable: ochre boards with a white sunburst
 	b.at(M(0, 0, dz - 0.08), () => {
@@ -376,11 +427,33 @@ function porch(b: Batch, C: ClearingRecord): void {
 			const a = (i / 8) * Math.PI;
 			const tp = Math.tan(pitch);
 			const len = ((hw * tp) / (Math.sin(a) + Math.abs(Math.cos(a)) * tp)) * 0.82;
-			put(b, K.trim, box(0.045, len, 0.02), M(Math.cos(a) * len * 0.5, eave + 0.05 + Math.sin(a) * len * 0.5, 0.01, 0, 0, a - Math.PI / 2), { color: WHITE });
+			put(
+				b,
+				K.trim,
+				box(0.045, len, 0.02),
+				M(Math.cos(a) * len * 0.5, eave + 0.05 + Math.sin(a) * len * 0.5, 0.01, 0, 0, a - Math.PI / 2),
+				{ color: WHITE },
+			);
 		}
 		put(b, K.trim, cyl(0.16, 0.16, 0.03, 20, false), M(0, eave + 0.05, 0.02, Math.PI / 2), { color: WHITE });
 		// a pendant finial at the apex
-		put(b, K.trim, lathe([[0.0, 0], [0.04, 0.05], [0.05, 0.15], [0.02, 0.3], [0.03, 0.42], [0.0, 0.62]], 12), M(0, ridge - 0.55, 0.07), { color: WHITE });
+		put(
+			b,
+			K.trim,
+			lathe(
+				[
+					[0.0, 0],
+					[0.04, 0.05],
+					[0.05, 0.15],
+					[0.02, 0.3],
+					[0.03, 0.42],
+					[0.0, 0.62],
+				],
+				12,
+			),
+			M(0, ridge - 0.55, 0.07),
+			{ color: WHITE },
+		);
 	});
 	// the porch roof, ridge along z
 	b.at(M(0, 0, 0, 0, Math.PI / 2, 0), () => {
@@ -391,7 +464,13 @@ function porch(b: Batch, C: ClearingRecord): void {
 	// the lantern under the porch, the one lamp that is always lit
 	b.at(M(0, eave - 0.85, dz * 0.55), () => {
 		outdoors(b, () => {
-			lantern(b, C.X, { r: 0.14, h: 0.34, chain: 0.32, metal: K.iron, light: { type: 'point', cd: 90, k: 2300, shadow: true } });
+			lantern(b, C.X, {
+				r: 0.14,
+				h: 0.34,
+				chain: 0.32,
+				metal: K.iron,
+				light: { type: 'point', cd: 90, k: 2300, shadow: true },
+			});
 		});
 	});
 }
@@ -415,11 +494,18 @@ function door(b: Batch, C: ClearingRecord, o: Rect): void {
 	shape.lineTo(w / 2 + cw + 0.12, 0);
 	shape.lineTo(0, 0.38);
 	shape.closePath();
-	put(b, K.trim, new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false }), M(cx, o.y1 + cw + 0.04, 0), T);
+	put(
+		b,
+		K.trim,
+		new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false }),
+		M(cx, o.y1 + cw + 0.04, 0),
+		T,
+	);
 	slab(b, K.trim, [o.x0 - cw - 0.1, o.x1 + cw + 0.1], [o.y1 + cw, o.y1 + cw + 0.05], [0, 0.14], T);
 	// fanlight: three panes
 	slab(b, K.trim, [o.x0, o.x1], [fan - 0.06, fan], [-0.14, -0.06], T);
-	for (const t of [1 / 3, 2 / 3]) slab(b, K.trim, [o.x0 + w * t - 0.025, o.x0 + w * t + 0.025], [fan, o.y1], [-0.14, -0.06], T);
+	for (const t of [1 / 3, 2 / 3])
+		slab(b, K.trim, [o.x0 + w * t - 0.025, o.x0 + w * t + 0.025], [fan, o.y1], [-0.14, -0.06], T);
 	put(b, K.glass, new THREE.PlaneGeometry(w, o.y1 - fan), M(cx, (fan + o.y1) / 2, -0.1), { color: '#ffffff', ao: 1 });
 	C.cards.push({ m: b.top.clone().multiply(M(cx, (fan + o.y1) / 2, -0.6)), w: w + 1, h: 1.2, v: 1, lit: 1 });
 	// the leaves
@@ -440,11 +526,20 @@ function door(b: Batch, C: ClearingRecord, o: Rect): void {
 			[o.y0 + 0.74, o.y0 + 1.12],
 		] as const)
 			slab(b, K.door, [x - lw / 2 + 0.1, x + lw / 2 - 0.1], [y0, y1], [-0.07, -0.045], G);
-		put(b, K.glass, new THREE.PlaneGeometry(lw - 0.2, gy1 - gy0), M(x, (gy0 + gy1) / 2, -0.065), { color: '#ffffff', ao: 1 });
+		put(b, K.glass, new THREE.PlaneGeometry(lw - 0.2, gy1 - gy0), M(x, (gy0 + gy1) / 2, -0.065), {
+			color: '#ffffff',
+			ao: 1,
+		});
 		slab(b, K.door, [x - lw / 2, x + lw / 2], [gy0 - 0.02, gy0], [-0.075, -0.06], G);
 		slab(b, K.door, [x - lw / 2, x + lw / 2], [gy1, gy1 + 0.02], [-0.075, -0.06], G);
 		put(b, K.brass, sphere(0.03, 12, 8), M(cx + s * 0.07, o.y0 + 1.05, -0.03), { color: '#ffffff', ao: 1 });
-		C.cards.push({ m: b.top.clone().multiply(M(x, (gy0 + gy1) / 2, -0.4)), w: lw + 0.3, h: gy1 - gy0 + 0.6, v: 2, lit: 0.9 });
+		C.cards.push({
+			m: b.top.clone().multiply(M(x, (gy0 + gy1) / 2, -0.4)),
+			w: lw + 0.3,
+			h: gy1 - gy0 + 0.6,
+			v: 2,
+			lit: 0.9,
+		});
 	}
 	// the fanlight throws its light onto the porch
 	C.panes.push({ m: b.top.clone().multiply(M(cx, (fan + o.y1) / 2, 0.06)), w: w * 0.9, h: o.y1 - fan, nits: 25 });
@@ -475,9 +570,15 @@ function front(b: Batch, C: ClearingRecord): void {
 	const upper: Rect[] = [...xs, 0].map((x) => ({ x0: x - 0.47, x1: x + 0.47, y0: u0, y1: u1 }));
 	const holes = [...ground, ...upper, door0];
 	wall(b, -W / 2, W / 2, P, E, holes);
-	battens(b, -W / 2 + 0.15, W / 2 - 0.15, P + 0.12, () => E - 0.1, [...holes.map(trimRect), { x0: -1.0, x1: 1.0, y0: P, y1: P + 3.4 }]);
+	battens(b, -W / 2 + 0.15, W / 2 - 0.15, P + 0.12, () => E - 0.1, [
+		...holes.map(trimRect),
+		{ x0: -1.0, x1: 1.0, y0: P, y1: P + 3.4 },
+	]);
 	// corner boards, a belt between the storeys, a water table at the foot
-	for (const s of [-1, 1]) slab(b, K.trim, [s * W / 2 - (s > 0 ? 0.2 : 0), s * W / 2 + (s < 0 ? 0.2 : 0)], [P, E], [0, 0.05], { color: WHITE });
+	for (const s of [-1, 1])
+		slab(b, K.trim, [(s * W) / 2 - (s > 0 ? 0.2 : 0), (s * W) / 2 + (s < 0 ? 0.2 : 0)], [P, E], [0, 0.05], {
+			color: WHITE,
+		});
 	slab(b, K.trim, [-W / 2, W / 2], [P + HOUSE.storey + 0.02, P + HOUSE.storey + 0.24], [0, 0.05], { color: WHITE });
 	slab(b, K.trim, [-W / 2, W / 2], [P + HOUSE.storey + 0.24, P + HOUSE.storey + 0.28], [0, 0.09], { color: WHITE });
 	slab(b, K.trim, [-W / 2, W / 2], [P, P + 0.14], [0, 0.06], { color: WHITE });
@@ -510,7 +611,14 @@ function gable(b: Batch, C: ClearingRecord, windows: boolean): void {
 				{ x0: -0.4, x1: 0.4, y0: E + 0.6, y1: E + 1.5 },
 			]
 		: [];
-	wall(b, -D / 2, D / 2, P, E, holes.filter((o) => o.y1 <= E));
+	wall(
+		b,
+		-D / 2,
+		D / 2,
+		P,
+		E,
+		holes.filter((o) => o.y1 <= E),
+	);
 	const shape = new THREE.Shape();
 	shape.moveTo(-D / 2, E);
 	shape.lineTo(D / 2, E);
@@ -526,9 +634,15 @@ function gable(b: Batch, C: ClearingRecord, windows: boolean): void {
 		hole.closePath();
 		shape.holes.push(hole);
 	}
-	put(b, K.paint, new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false }), M(0, 0, -0.22), { color: OCHRE, axis: 1 });
+	put(b, K.paint, new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false }), M(0, 0, -0.22), {
+		color: OCHRE,
+		axis: 1,
+	});
 	battens(b, -D / 2 + 0.15, D / 2 - 0.15, P + 0.12, (x) => slopeTop(x) - 0.12, holes.map(trimRect));
-	for (const s of [-1, 1]) slab(b, K.trim, [s * D / 2 - (s > 0 ? 0.2 : 0), s * D / 2 + (s < 0 ? 0.2 : 0)], [P, E], [0, 0.05], { color: WHITE });
+	for (const s of [-1, 1])
+		slab(b, K.trim, [(s * D) / 2 - (s > 0 ? 0.2 : 0), (s * D) / 2 + (s < 0 ? 0.2 : 0)], [P, E], [0, 0.05], {
+			color: WHITE,
+		});
 	slab(b, K.trim, [-D / 2, D / 2], [P + HOUSE.storey + 0.02, P + HOUSE.storey + 0.24], [0, 0.05], { color: WHITE });
 	slab(b, K.trim, [-D / 2, D / 2], [P, P + 0.14], [0, 0.06], { color: WHITE });
 	slab(b, K.trim, [-D / 2, D / 2], [E - 0.05, E + 0.05], [0, 0.06], { color: WHITE });

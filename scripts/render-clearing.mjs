@@ -94,18 +94,28 @@ try {
 		await page.goto(`${BASE}/render/clearing?view=${view}&w=${String(w)}&h=${String(h)}`);
 		await page.waitForSelector('body[data-ready="1"]', { timeout: 240_000 });
 		const seconds = ((Date.now() - t0) / 1000).toFixed(1);
-		const canvas = page.locator('canvas');
+		/**
+		 * The canvas as a data URL, read inside the page.
+		 * @param {string} type
+		 * @param {number} [q]
+		 */
+		const dataUrl = async (type, q = 1) => {
+			/** @type {unknown} */
+			const out = await page.evaluate(`document.querySelector('canvas').toDataURL('${type}', ${String(q)})`);
+			if (typeof out !== 'string') throw new Error('render-clearing: no canvas');
+			return out;
+		};
 		// the highest quality that fits the budget, from 0.85 down
 		let quality = 0.85;
 		let url = '';
 		for (;;) {
-			url = await canvas.evaluate((c, q) => c.toDataURL('image/webp', q), quality);
+			url = await dataUrl('image/webp', quality);
 			if (url.length * 0.75 < BUDGET || quality <= 0.5) break;
 			quality -= 0.05;
 		}
 		const name = `clearing-${view}-${String(w)}`;
 		const bytes = save(`static/clearing/${name}.webp`, url);
-		if (png) save(`.cache/clearing/${name}.png`, await canvas.evaluate((c) => c.toDataURL('image/png')));
+		if (png) save(`.cache/clearing/${name}.png`, await dataUrl('image/png'));
 		console.log(
 			`render-clearing: ${name}.webp ${String(w)}x${String(h)} ${(bytes / 1024).toFixed(0)} KB (q ${quality.toFixed(2)}) in ${seconds} s`,
 		);

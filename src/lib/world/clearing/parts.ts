@@ -2,10 +2,18 @@
 // occlusion (the kit's default is shaped for the café's room), and the record of what the builders leave for the
 // stage (lit window rooms, window light, lamps).
 import * as THREE from 'three';
-import { box, newRecord, type AddOptions, type Batch, type CafeRecord, type MaterialKey, type PieceKey } from '../cafe/kit';
+import {
+	box,
+	newRecord,
+	type AddOptions,
+	type Batch,
+	type CafeRecord,
+	type MaterialKey,
+	type PieceKey,
+} from '../cafe/kit';
 
 /**
- * The kit batches by its own material keys; the clearing gives each slot its own material (stage.ts). Pieces of the
+ * The kit batches by its own material keys; the clearing gives each slot its own material (render.ts). Pieces of the
  * café's decor (lanterns, ferns, the orchid) keep their keys: `leaf`, `glass`, `glow`, `ceramic`, `orchid`, matte.
  */
 export const K = {

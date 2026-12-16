@@ -6,7 +6,15 @@ import { fern, lantern, palm } from '../cafe/decor';
 import { K, outdoors, put, slab, type ClearingRecord } from './parts';
 
 /** Where the glasshouse stands (metres); its door gable faces +z. */
-export const GLASSHOUSE = { x: 6.3, z: 0.4, w: 3.8, l: 5.6, plinth: 0.62, eave: 2.45, pitch: (34 * Math.PI) / 180 } as const;
+export const GLASSHOUSE = {
+	x: 6.3,
+	z: 0.4,
+	w: 3.8,
+	l: 5.6,
+	plinth: 0.62,
+	eave: 2.45,
+	pitch: (34 * Math.PI) / 180,
+} as const;
 const { w: GW, l: GL, plinth: GP, eave: GE, pitch } = GLASSHOUSE;
 const RIDGE = GE + (GW / 2) * Math.tan(pitch);
 const WHITE = '#f1ece2';
@@ -66,7 +74,13 @@ function gableEnd(b: Batch, door: boolean): void {
 		ped.lineTo(0.62, 0);
 		ped.lineTo(0, 0.3);
 		ped.closePath();
-		put(b, K.trim, new THREE.ExtrudeGeometry(ped, { depth: 0.08, bevelEnabled: false }), M(0, DOOR.y1 + 0.08, -0.02), T);
+		put(
+			b,
+			K.trim,
+			new THREE.ExtrudeGeometry(ped, { depth: 0.08, bevelEnabled: false }),
+			M(0, DOOR.y1 + 0.08, -0.02),
+			T,
+		);
 	}
 }
 
@@ -103,7 +117,14 @@ function roof(b: Batch): void {
 				const z = -GL / 2 + (GL * i) / n;
 				slab(b, K.trim, s > 0 ? [0, len] : [-len, 0], [-0.05, 0.03], [z - 0.025, z + 0.025], T);
 			}
-			slab(b, K.trim, s > 0 ? [len * 0.5 - 0.02, len * 0.5 + 0.02] : [-len * 0.5 - 0.02, -len * 0.5 + 0.02], [-0.03, 0.025], [-GL / 2, GL / 2], T);
+			slab(
+				b,
+				K.trim,
+				s > 0 ? [len * 0.5 - 0.02, len * 0.5 + 0.02] : [-len * 0.5 - 0.02, -len * 0.5 + 0.02],
+				[-0.03, 0.025],
+				[-GL / 2, GL / 2],
+				T,
+			);
 		});
 	}
 	slab(b, K.trim, [-0.06, 0.06], [RIDGE - 0.08, RIDGE + 0.1], [-GL / 2 - 0.08, GL / 2 + 0.08], T);
@@ -111,7 +132,10 @@ function roof(b: Batch): void {
 	for (let z = -GL / 2 + 0.1; z <= GL / 2 - 0.05; z += 0.2) {
 		put(b, K.iron, box(0.014, 0.2, 0.014), M(0, RIDGE + 0.2, z), { color: '#ffffff', ao: 1 });
 		put(b, K.iron, sphere(0.022, 8, 6), M(0, RIDGE + 0.31, z), { color: '#ffffff', ao: 1 });
-		put(b, K.iron, torus(0.06, 0.007, 4, 14), M(0, RIDGE + 0.2, z + 0.1, 0, Math.PI / 2, 0), { color: '#ffffff', ao: 1 });
+		put(b, K.iron, torus(0.06, 0.007, 4, 14), M(0, RIDGE + 0.2, z + 0.1, 0, Math.PI / 2, 0), {
+			color: '#ffffff',
+			ao: 1,
+		});
 	}
 	slab(b, K.iron, [-0.01, 0.01], [RIDGE + 0.1, RIDGE + 0.13], [-GL / 2, GL / 2], { color: '#ffffff', ao: 1 });
 	const finial: [number, number][] = [
@@ -131,9 +155,15 @@ function roof(b: Batch): void {
 function pelargonium(b: Batch, color: string): void {
 	put(b, K.matte, cyl(0.1, 0.075, 0.16, 12), M(0, 0.08, 0), { color: '#a35a3a' });
 	for (let i = 0; i < 10; i++)
-		put(b, K.leaf, sphere(rr(0.06, 0.09), 8, 6), M(rr(-0.1, 0.1), 0.2 + rr(0, 0.12), rr(-0.1, 0.1), 0, 0, 0, 1, 0.6, 1), {
-			color: new THREE.Color('#3f6a2c').offsetHSL(rr(-0.02, 0.02), 0, rr(-0.05, 0.04)),
-		});
+		put(
+			b,
+			K.leaf,
+			sphere(rr(0.06, 0.09), 8, 6),
+			M(rr(-0.1, 0.1), 0.2 + rr(0, 0.12), rr(-0.1, 0.1), 0, 0, 0, 1, 0.6, 1),
+			{
+				color: new THREE.Color('#3f6a2c').offsetHSL(rr(-0.02, 0.02), 0, rr(-0.05, 0.04)),
+			},
+		);
 	for (let i = 0; i < 4; i++)
 		put(b, K.bloom, sphere(rr(0.045, 0.06), 10, 8), M(rr(-0.1, 0.1), 0.36 + rr(0, 0.08), rr(-0.1, 0.1)), {
 			color: new THREE.Color(color).offsetHSL(0, 0, rr(-0.05, 0.05)),
@@ -142,29 +172,56 @@ function pelargonium(b: Batch, color: string): void {
 
 /** A potted lemon tree. */
 function lemonTree(b: Batch): void {
-	put(b, K.matte, lathe([[0, 0], [0.24, 0], [0.3, 0.42], [0.33, 0.45], [0, 0.44]], 16), null, { color: '#9a5636' });
+	put(
+		b,
+		K.matte,
+		lathe(
+			[
+				[0, 0],
+				[0.24, 0],
+				[0.3, 0.42],
+				[0.33, 0.45],
+				[0, 0.44],
+			],
+			16,
+		),
+		null,
+		{ color: '#9a5636' },
+	);
 	put(b, K.bark, cyl(0.025, 0.035, 0.9, 8), M(0, 0.85, 0), { color: '#6a5a44' });
 	const leaf = petal(0.1, 0.05, { cup: 0.2, seg: 2, cols: 1 });
 	for (let i = 0; i < 420; i++) {
-		const v = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(0.45 * Math.cbrt(rnd()));
+		const v = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1))
+			.normalize()
+			.multiplyScalar(0.45 * Math.cbrt(rnd()));
 		put(b, K.leaf, leaf, M(v.x, 1.45 + v.y * 0.8, v.z, rr(-1.5, 1.5), rnd() * 6, rr(-1, 1)), {
 			color: new THREE.Color('#2e5224').offsetHSL(0, 0, rr(-0.04, 0.05)),
 		});
 	}
 	for (let i = 0; i < 9; i++) {
 		const a = rnd() * Math.PI * 2;
-		put(b, K.bloom, sphere(0.04, 10, 8), M(Math.cos(a) * 0.42, 1.35 + rr(-0.2, 0.3), Math.sin(a) * 0.42, 0, 0, 0, 1, 1.25, 1), {
-			color: '#e8c23a',
-		});
+		put(
+			b,
+			K.bloom,
+			sphere(0.04, 10, 8),
+			M(Math.cos(a) * 0.42, 1.35 + rr(-0.2, 0.3), Math.sin(a) * 0.42, 0, 0, 0, 1, 1.25, 1),
+			{
+				color: '#e8c23a',
+			},
+		);
 	}
 }
 
 /** Staging bench along z, top at 0.82 m, x0..x1 deep. */
 function bench(b: Batch, x0: number, x1: number, z0: number, z1: number): void {
 	for (let x = x0; x < x1 - 0.02; x += 0.12)
-		slab(b, K.wood, [x + 0.01, x + 0.11], [0.79, 0.82], [z0, z1], { color: new THREE.Color('#8a6a4a').offsetHSL(0, 0, rr(-0.05, 0.03)), axis: 2 });
+		slab(b, K.wood, [x + 0.01, x + 0.11], [0.79, 0.82], [z0, z1], {
+			color: new THREE.Color('#8a6a4a').offsetHSL(0, 0, rr(-0.05, 0.03)),
+			axis: 2,
+		});
 	for (let z = z0 + 0.1; z < z1; z += 1.2)
-		for (const x of [x0 + 0.05, x1 - 0.05]) slab(b, K.wood, [x - 0.03, x + 0.03], [0, 0.79], [z - 0.03, z + 0.03], { color: '#6a4e34' });
+		for (const x of [x0 + 0.05, x1 - 0.05])
+			slab(b, K.wood, [x - 0.03, x + 0.03], [0, 0.79], [z - 0.03, z + 0.03], { color: '#6a4e34' });
 }
 
 function interior(b: Batch, C: ClearingRecord): void {
@@ -204,7 +261,13 @@ function interior(b: Batch, C: ClearingRecord): void {
 	] as const)
 		b.at(M(0, RIDGE - 0.95, z), () => {
 			outdoors(b, () => {
-				lantern(b, C.X, { r: 0.1, h: 0.24, chain: 0.5, metal: K.iron, light: { type: 'point', cd: 70, k: 2300, shadow } });
+				lantern(b, C.X, {
+					r: 0.1,
+					h: 0.24,
+					chain: 0.5,
+					metal: K.iron,
+					light: { type: 'point', cd: 70, k: 2300, shadow },
+				});
 			});
 		});
 }

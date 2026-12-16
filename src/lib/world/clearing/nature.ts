@@ -50,7 +50,9 @@ export function noise2(x: number, y: number): number {
 export function groundY(x: number, z: number): number {
 	const r = Math.hypot(x * 0.8, (z - 2) * 1.0);
 	const rise = THREE.MathUtils.smoothstep(r, 22, 60) * 6;
-	return rise * (0.6 + 0.8 * noise2(x * 0.05, z * 0.05)) + (noise2(x * 0.3, z * 0.3) - 0.5) * 0.08 * Math.min(1, r / 8);
+	return (
+		rise * (0.6 + 0.8 * noise2(x * 0.05, z * 0.05)) + (noise2(x * 0.3, z * 0.3) - 0.5) * 0.08 * Math.min(1, r / 8)
+	);
 }
 
 function pathDistance(x: number, z: number): number {
@@ -170,7 +172,8 @@ function stoneWall(b: Batch): void {
 	const fieldstone = (): THREE.BufferGeometry => {
 		const g = mergeVertices(ico.clone().deleteAttribute('normal').deleteAttribute('uv'));
 		const p = g.getAttribute('position');
-		for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * rr(0.75, 1.15), p.getY(i) * rr(0.7, 1.1), p.getZ(i) * rr(0.8, 1.15));
+		for (let i = 0; i < p.count; i++)
+			p.setXYZ(i, p.getX(i) * rr(0.75, 1.15), p.getY(i) * rr(0.7, 1.1), p.getZ(i) * rr(0.8, 1.15));
 		return g.toNonIndexed();
 	};
 	for (const [x0, x1] of [
@@ -181,9 +184,15 @@ function stoneWall(b: Batch): void {
 		for (let x = x0; x < x1 - 0.05; x += 0.5) {
 			const xe = Math.min(x + 0.5, x1);
 			const cx = (x + xe) / 2;
-			put(b, K.stone, box(xe - x, 0.58, 0.2), M(cx, groundY(cx, wz(cx)) + 0.28, wz(cx), 0, -Math.cos(cx * 0.13) * 0.065, 0), {
-				color: '#1f1d1a',
-			});
+			put(
+				b,
+				K.stone,
+				box(xe - x, 0.58, 0.2),
+				M(cx, groundY(cx, wz(cx)) + 0.28, wz(cx), 0, -Math.cos(cx * 0.13) * 0.065, 0),
+				{
+					color: '#1f1d1a',
+				},
+			);
 		}
 		for (let row = 0; row < 4; row++) {
 			let x = x0 + (row % 2) * 0.17;
@@ -199,9 +208,15 @@ function stoneWall(b: Batch): void {
 				const c = new THREE.Color()
 					.setHSL(rr(0.07, 0.13), rr(0.03, 0.08), rr(0.16, 0.3) - (top ? 0.04 : 0))
 					.lerp(new THREE.Color('#3f5228'), rnd() * mossy);
-				put(b, K.stone, fieldstone(), M(cx, y, z, rr(-0.15, 0.15), rr(-0.2, 0.2), rr(-0.2, 0.2), l * 0.62, h * 0.68, d / 2), {
-					color: c,
-				});
+				put(
+					b,
+					K.stone,
+					fieldstone(),
+					M(cx, y, z, rr(-0.15, 0.15), rr(-0.2, 0.2), rr(-0.2, 0.2), l * 0.62, h * 0.68, d / 2),
+					{
+						color: c,
+					},
+				);
 				x += l * 0.72;
 			}
 		}
@@ -209,9 +224,15 @@ function stoneWall(b: Batch): void {
 	for (const s of [-1, 1]) {
 		const x = gx + s * 1.18;
 		const y = groundY(x, WALL_Z);
-		put(b, K.stone, softBox(0.34, 1.05, 0.34, 0.035, [3, 6, 3], () => (rnd() - 0.5) * 0.02), M(x, y + 0.5, wz(x)), {
-			color: '#6f6b63',
-		});
+		put(
+			b,
+			K.stone,
+			softBox(0.34, 1.05, 0.34, 0.035, [3, 6, 3], () => (rnd() - 0.5) * 0.02),
+			M(x, y + 0.5, wz(x)),
+			{
+				color: '#6f6b63',
+			},
+		);
 		put(b, K.stone, softBox(0.44, 0.1, 0.44, 0.03, 3), M(x, y + 1.07, wz(x)), { color: '#66625b' });
 	}
 }
@@ -234,10 +255,16 @@ function spruce(b: Batch, x: number, z: number, h: number, detail = 1): void {
 				const a = a0 + (j / k) * Math.PI * 2 + rr(-0.25, 0.25);
 				const droop = rr(0.18, 0.45) + (1 - f) * 0.1;
 				const c = dark.clone().offsetHSL(0, 0, rr(-0.02, 0.04) + f * -0.02 + 0.02);
-				put(b, K.needles, branch, M(0, y, 0, 0, a, 0).multiply(M(0, 0, 0, -(Math.PI / 2 + droop), 0, 0, r * 0.5, r, r)), {
-					color: c,
-					ao: 0.55 + 0.45 * (1 - f) * rr(0.8, 1),
-				});
+				put(
+					b,
+					K.needles,
+					branch,
+					M(0, y, 0, 0, a, 0).multiply(M(0, 0, 0, -(Math.PI / 2 + droop), 0, 0, r * 0.5, r, r)),
+					{
+						color: c,
+						ao: 0.55 + 0.45 * (1 - f) * rr(0.8, 1),
+					},
+				);
 			}
 		}
 		// the leader at the top
@@ -270,9 +297,24 @@ function birch(b: Batch, x: number, z: number, h: number): void {
 			const cz = Math.sin(a) * cr;
 			const cy = h * t * 0.95;
 			// a thin branch from the trunk out to the cluster
-			put(b, K.bark, tube([[bend, cy - cr * 0.5, 0], [cx * 0.6, cy - 0.05, cz * 0.6], [cx, cy - 0.25, cz]], 0.007, 4, 3), null, {
-				color: '#3a3430',
-			});
+			put(
+				b,
+				K.bark,
+				tube(
+					[
+						[bend, cy - cr * 0.5, 0],
+						[cx * 0.6, cy - 0.05, cz * 0.6],
+						[cx, cy - 0.25, cz],
+					],
+					0.007,
+					4,
+					3,
+				),
+				null,
+				{
+					color: '#3a3430',
+				},
+			);
 			const base = new THREE.Color('#5d7a34').offsetHSL(rr(-0.02, 0.03), rr(-0.1, 0.05), rr(-0.06, 0.05));
 			for (let j = 0; j < 90; j++) {
 				const v = new THREE.Vector3(rr(-1, 1), rr(-1.4, 0.6), rr(-1, 1)).multiplyScalar(0.5);
@@ -298,7 +340,9 @@ function shrub(b: Batch, x: number, z: number, r: number, color: string, flowers
 		const cy = y0 + s * 0.7 + rnd() * r * 0.5;
 		const cz = z + Math.sin(a) * d;
 		for (let j = 0; j < 46; j++) {
-			const v = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(s * Math.cbrt(rnd()));
+			const v = new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1))
+				.normalize()
+				.multiplyScalar(s * Math.cbrt(rnd()));
 			put(b, K.leaf, leaf, M(cx + v.x, cy + v.y * 0.8, cz + v.z, rr(-1.5, 1.5), rnd() * 6, rr(-1, 1)), {
 				color: base.clone().offsetHSL(rr(-0.02, 0.02), 0, rr(-0.06, 0.05)),
 				ao: 0.55 + 0.45 * THREE.MathUtils.clamp(v.y / s + 0.5, 0, 1),
@@ -310,7 +354,14 @@ function shrub(b: Batch, x: number, z: number, r: number, color: string, flowers
 					b,
 					K.bloom,
 					r > 1 ? cyl(0.0, r * 0.07, r * 0.24, 8) : sphere(r * 0.06, 8, 6),
-					M(cx + rr(-s, s) * 0.8, cy + s * rr(0.5, 0.9), cz + rr(-s, s) * 0.8, rr(-0.3, 0.3), 0, rr(-0.3, 0.3)),
+					M(
+						cx + rr(-s, s) * 0.8,
+						cy + s * rr(0.5, 0.9),
+						cz + rr(-s, s) * 0.8,
+						rr(-0.3, 0.3),
+						0,
+						rr(-0.3, 0.3),
+					),
 					{ color: new THREE.Color(flowers).offsetHSL(0, 0, rr(-0.05, 0.05)) },
 				);
 	}
