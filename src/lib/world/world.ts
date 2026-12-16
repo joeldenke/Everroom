@@ -1,6 +1,7 @@
-// The walkable café: joins the drawing (cafe/stage.ts, figures.ts) to the pure logic (guest, camera, tap, quality,
-// daylight). Loaded lazily by CafeWorld.svelte, which owns the canvas; dispose() frees everything.
-import { createCafeStage } from './cafe/stage.js';
+// The walkable world, one place at a time (the town, the café): joins a place's drawing (town/stage.ts or
+// cafe/stage.ts, each loaded only when the guest is there) and the figures to the pure logic (guest, camera, tap,
+// quality, daylight). Loaded lazily by the page, which owns the canvas; dispose() frees everything.
+import type { CafeStage } from './cafe/stage.js';
 import { follow, framing, type CameraPose } from './camera.js';
 import { lightAt } from './daylight.js';
 import { loadAnimal } from './animals/load.js';
@@ -19,7 +20,9 @@ import {
 	type GuestMode,
 } from './guest.js';
 import { stickToWorld, type StickInput } from './stick.js';
-import { FOX_HOST, SEATS } from './layout.js';
+import { CAFE_GROUND, type Ground } from './ground.js';
+import { atCafeExit, FOX_HOST, type Placed } from './layout.js';
+import { atCafeDoor, CAFE_STEPS, TOWN_GROUND } from './townplan.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
 import { readTap } from './tap.js';
 
@@ -30,7 +33,12 @@ export interface GuestView {
 	readonly seat: string | null;
 }
 
-export interface CafeWorld {
+export type WorldPlace = 'cafe' | 'town';
+
+/** What a place's drawing offers the glue; the café's stage and the town's stage both are one. */
+export type Stage = CafeStage;
+
+export interface World {
 	sit(seatId: string): void;
 	/** The thumb stick's position, or null when it is let go. */
 	setStick(stick: StickInput | null): void;
@@ -43,7 +51,12 @@ export interface CafeWorld {
 	dispose(): void;
 }
 
-export interface CafeOptions {
+export interface WorldOptions {
+	readonly place: WorldPlace;
+	/** In the town: arrive on the café's steps (coming out of it) rather than out of the forest. */
+	readonly fromCafe?: boolean;
+	/** The guest walked through the door: into the café from the town, or out of it. */
+	readonly onDoor?: () => void;
 	readonly reduced: boolean;
 	/** The guest's animal and scarf. */
 	readonly look: GuestLook;
@@ -61,13 +74,30 @@ const ARROWS: Record<string, { ahead: number; turn: number }> = {
 	ArrowRight: { ahead: 0, turn: 1 },
 };
 
-export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): CafeWorld {
-	const { reduced } = options;
-	const stage = createCafeStage(canvas, { reduced, preset: lightAt(new Date()) });
-	const fox = createFoxHost();
-	fox.object.position.set(FOX_HOST.x, 0, FOX_HOST.z);
-	fox.object.rotation.y = FOX_HOST.ry;
-	stage.scene.add(fox.object);
+const GROUNDS: Readonly<Record<WorldPlace, Ground>> = { cafe: CAFE_GROUND, town: TOWN_GROUND };
+
+/** Loads the place's drawing (its own chunk) and mounts the world in the canvas. */
+export async function mountWorld(canvas: HTMLCanvasElement, options: WorldOptions): Promise<World> {
+	const { reduced, place } = options;
+	const preset = lightAt(new Date());
+	const stage: Stage =
+		place === 'cafe'
+			? (await import('./cafe/stage.js')).createCafeStage(canvas, { reduced, preset })
+			: (await import('./town/stage.js')).createTownStage(canvas, { reduced, preset });
+	return start(canvas, stage, options);
+}
+
+function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): World {
+	const { reduced, place } = options;
+	const ground = GROUNDS[place];
+	// the fox host keeps the café's counter
+	const fox = place === 'cafe' ? createFoxHost() : null;
+	if (fox) {
+		fox.object.position.set(FOX_HOST.x, 0, FOX_HOST.z);
+		fox.object.rotation.y = FOX_HOST.ry;
+		stage.scene.add(fox.object);
+	}
+	const atDoor = place === 'cafe' ? atCafeExit : atCafeDoor;
 
 	// the guest's animal is meshed in a worker; it steps in as soon as it is ready
 	let guestFigure: GuestFigure | null = null;
@@ -96,7 +126,9 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 	};
 	dress(look);
 
-	let guest: Guest = arrive();
+	const at: Placed | undefined = place === 'town' && options.fromCafe ? CAFE_STEPS : undefined;
+	let guest: Guest = arrive(ground, at);
+	let through = false;
 	let stick: StickInput | null = null;
 	/** The camera's yaw when the stick was grabbed: the stick's directions hold still for the whole drag. */
 	let stickYaw = 0;
@@ -137,7 +169,7 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 		const rect = canvas.getBoundingClientRect();
 		const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
 		const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-		const errand = readTap(stage.pick(ndcX, ndcY));
+		const errand = readTap(stage.pick(ndcX, ndcY), ground.seats);
 		if (!errand) return;
 		guest = errand.to === 'seat' ? sitDown(guest, errand.seat) : walkTo(guest, errand.point);
 		report();
@@ -187,11 +219,17 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 		guest = step(steer(driven, keys, dt), dt, reduced);
 		const guestMoved = guest !== before;
 		if (guestMoved) report();
+		// walking into the door is going through it, once
+		if (guestMoved && !through && atDoor(guest)) {
+			through = true;
+			options.onDoor?.();
+		}
 
 		const next = follow(pose, guest, dt, reduced);
+		// less than a millimetre is not worth drawing again for (the camera eases in ever smaller steps)
 		const cameraMoved =
-			Math.abs(next.x - pose.x) + Math.abs(next.y - pose.y) + Math.abs(next.z - pose.z) > 1e-4 ||
-			Math.abs(next.tx - pose.tx) + Math.abs(next.tz - pose.tz) > 1e-4;
+			Math.abs(next.x - pose.x) + Math.abs(next.y - pose.y) + Math.abs(next.z - pose.z) > 1e-3 ||
+			Math.abs(next.tx - pose.tx) + Math.abs(next.tz - pose.tz) > 1e-3;
 		pose = next;
 
 		if (guestFigure) {
@@ -208,7 +246,7 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 		}
 		// the fox host only turns its head now and then; none with reduced motion
 		if (!reduced) foxPhase = (foxPhase + dt * 0.05) % 1;
-		fox.update({ walking: false, stride: foxPhase, sitting: false, seatHeight: 0, reduced });
+		fox?.update({ walking: false, stride: foxPhase, sitting: false, seatHeight: 0, reduced });
 
 		const moving = guestMoved || cameraMoved;
 		stage.camera.position.set(pose.x, pose.y, pose.z);
@@ -241,7 +279,7 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 	report();
 	return {
 		sit(seatId) {
-			const seat = SEATS.find((s) => s.id === seatId);
+			const seat = ground.seats.find((s) => s.id === seatId);
 			if (seat) guest = sitDown(guest, seat);
 			report();
 		},
@@ -275,7 +313,7 @@ export function mountCafe(canvas: HTMLCanvasElement, options: CafeOptions): Cafe
 			removeEventListener('keyup', onKeyUp);
 			removeEventListener('blur', onBlur);
 			guestFigure?.dispose();
-			fox.dispose();
+			fox?.dispose();
 			stage.dispose();
 		},
 	};

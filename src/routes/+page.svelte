@@ -10,7 +10,7 @@
 	// The sandbox's own address skips the home page and steps straight into the world (ADR 0008).
 	$effect(() => {
 		if (__EVERROOM_WORLD__ && opensInWorld(location.hostname))
-			void goto(resolve(localizeHref('/cafe') as '/cafe'), { replace: true });
+			void goto(resolve(localizeHref('/town') as '/town'), { replace: true });
 	});
 </script>
 
@@ -25,7 +25,7 @@
 		<h1 id="title">{m.site_title()}</h1>
 		{#if __EVERROOM_WORLD__}
 			<!-- The page's one orchid accent: the way into the world, in the sandbox only for now (ADR 0008). -->
-			<a class="step-inside" href={resolve(localizeHref('/cafe') as '/cafe')}>{m.home_step_inside()}</a>
+			<a class="step-inside" href={resolve(localizeHref('/town') as '/town')}>{m.home_step_inside()}</a>
 		{/if}
 	</div>
 </section>

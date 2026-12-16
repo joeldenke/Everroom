@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cafeFloorWith } from './ground.js';
 import { ENTRANCE, FOOTPRINTS, SEATS } from './layout.js';
 import { arrive, drive, steer, sitDown, standUp, step, walkTo, WALK_SPEED, type Guest } from './guest.js';
 import { isWalkable } from './nav.js';
@@ -38,12 +39,9 @@ describe('a guest', () => {
 		expect(g.mode).toBe('standing');
 		expect(g.seat).toBeNull();
 		// clear of everything but the chair it just left
-		expect(
-			isWalkable(
-				g,
-				FOOTPRINTS.filter((f) => f.shape !== 'circle' || f.seat !== seat.id),
-			),
-		).toBe(true);
+		expect(isWalkable(g, cafeFloorWith(FOOTPRINTS.filter((f) => f.shape !== 'circle' || f.seat !== seat.id)))).toBe(
+			true,
+		);
 		expect(Math.hypot(g.x - seat.x, g.z - seat.z)).toBeLessThan(0.7);
 	});
 

@@ -7,11 +7,33 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
 - While the world is being built it is only in the sandbox (ADR 0008), not on everroom.se.
 - The website is the front door. Its one accent is *Step inside*; only then does the world load. Without WebGL, on a
   slow phone or by choice, the guest gets the 2D view instead.
-- The guest steps out of the forest onto a path in a small clearing. One café stands there at first, the lamp lit and
-  the orchid in the window; more cafés come later along the path.
+- The guest steps out of the forest into a small town (ADR 0009): along Skogsgatan to a cobbled square, where the
+  café stands on the north side, the lamp lit and the orchid in the window. *Step inside* on the home page leads
+  there, to `/town`.
 - Inside, the fox host stands by the counter: a few written lines (from `messages/`, no AI, no chat) to welcome and
   point at a free chair. Real hosts are guests.
 - Day and night follow the guest's own clock: day from 07:00 until 18:00, the lamp-lit evening the rest of the time.
+
+## The town (roadmap 7e)
+- A Swedish small town round a cobbled square (about 24 × 18 m) with a stone fountain, benches and four lindens.
+  Three short streets leave it: Skogsgatan west to the forest's edge (where guests arrive), Storgatan east and
+  Kyrkogatan south, each closed by a house at its end. About 70 × 35 m to walk in at first; `townplan.ts` is where
+  everything stands.
+- Houses of two or three storeys in plaster or painted boards (ochre, falu red, pale yellow, sage, pale blue), tiled
+  or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale slabs along every
+  front. Street lamps of black iron, birches along the streets, the spruces of the forest. All of it built in code
+  (`src/lib/world/town/`), no model or image files.
+- **The café is one of the doors.** Walking up to its door goes in (to `/cafe`); inside, walking back out through
+  the door, or *Step out onto the square*, comes out on its steps. The other houses are closed for now.
+- **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
+  bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
+  tree trunks so it never hides the guest.
+- **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, windows dark; in the
+  evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
+  cobbles (the four nearest are real lights).
+- **The 2D view** has the same actions: the benches by place, sit and stand, and *Go into the café*.
+- **In pieces:** the town and the café are separate pages; each loads only its own drawing. The world's code counts
+  both places, the picker and the animal worker together against the budget (`scripts/world-size.mjs`).
 
 ## The first café (roadmap item 7)
 - Alone: no other guests yet. The guest (the animal it chose, see Guests) arrives just inside the door; the welcome
@@ -53,8 +75,9 @@ why in ADR 0004 (engine), 0005 (rooms in real time) and 0007 (realistic light an
   sign-in link by email, 18 and over (its own ADR when talk is built).
 
 ## Places in the world
-- **Cafés** are the larger, livelier houses; **cabins** are small houses in the forest with one room for at most six
-  guests, open to anyone. Private cabins for friends come later, with their own safety decision.
+- **The town** is where guests walk outdoors: streets, a square, benches. **Cafés** are the larger, livelier houses
+  in it; **cabins** are small houses in the forest beyond its edge with one room for at most six guests, open to
+  anyone. Private cabins for friends come later, with their own safety decision.
 
 ## Rooms, tables and seats
 - A café holds one or more rooms. A room holds about twelve guests; when it is full, another copy of the same room

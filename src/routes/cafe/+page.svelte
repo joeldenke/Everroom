@@ -1,8 +1,14 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import Cafe from '#lib/world/Cafe.svelte';
+	import World from '#lib/world/World.svelte';
+
+	// out through the door: onto the square, on the café's steps
+	const out = (): void => {
+		void goto(resolve(localizeHref('/town') as '/town'), { state: { fromCafe: true } });
+	};
 </script>
 
 <svelte:head>
@@ -10,9 +16,9 @@
 	<meta name="description" content={m.cafe_description()} />
 </svelte:head>
 
-<Cafe />
+<World place="cafe" ondoor={out} />
 
-<p class="leave"><a href={resolve(localizeHref('/') as '/')}>{m.cafe_leave()}</a></p>
+<p class="leave"><a href={resolve(localizeHref('/') as '/')}>{m.world_leave()}</a></p>
 
 <style>
 	.leave {

@@ -1,0 +1,366 @@
+// The town drawn: renderer, sky, sun and shadows by day, lamplight and lit windows in the evening, and the houses,
+// streets and props merged into a few meshes. Same shape as the café's stage (world.ts drives either): the caller
+// owns the camera's position, the canvas size, quality and when to render (on demand).
+import * as THREE from 'three';
+import type { CafeStage, LightPreset } from '../cafe/stage';
+import { LAMPS } from '../townplan';
+import { buildHouses } from './houses';
+import { disposeShapes, Kit } from './kit';
+import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
+import { boards, cobbles, leaves, plaster, slabs, tiles } from './textures';
+
+interface Look {
+	readonly top: string;
+	readonly horizon: string;
+	readonly glow: string;
+	readonly glowK: number;
+	readonly hemi: readonly [string, string, number];
+	readonly sun: readonly [string, number];
+	readonly fog: readonly [number, number];
+	readonly env: number;
+	/** Brightness of lit windows and lamp heads. */
+	readonly windows: number;
+	readonly lamps: number;
+	readonly lampLights: number;
+}
+
+const LOOKS: Readonly<Record<LightPreset, Look>> = {
+	day: {
+		top: '#5d8fc4',
+		horizon: '#dfe7ea',
+		glow: '#fff3d6',
+		glowK: 0.5,
+		hemi: ['#d7e6f2', '#8a7a64', 1.5],
+		sun: ['#fff0d8', 3.1],
+		fog: [45, 150],
+		env: 0.9,
+		windows: 0.35,
+		lamps: 0.45,
+		lampLights: 0,
+	},
+	evening: {
+		top: '#0a1330',
+		horizon: '#3a3456',
+		glow: '#b0674a',
+		glowK: 0.6,
+		hemi: ['#3a4a7a', '#17120e', 0.55],
+		sun: ['#a9bbff', 0.28],
+		fog: [22, 95],
+		env: 0.3,
+		windows: 1.9,
+		lamps: 3.2,
+		lampLights: 22,
+	},
+};
+
+/** Where the sun (or moon) shines from, towards the café's front on the square's north side. */
+const SUN_DIR = new THREE.Vector3(-0.42, 0.72, 0.55).normalize();
+const SHADOW_SPAN = 24;
+/** Real lights at the lamps nearest the camera; the rest glow and pool light on the cobbles. */
+const NEAR_LAMPS = 4;
+
+const SKY_VERTEX = /* glsl */ `
+varying vec3 vDir;
+void main() {
+	vDir = normalize(position);
+	gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+const SKY_FRAGMENT = /* glsl */ `
+uniform vec3 uTop;
+uniform vec3 uHorizon;
+uniform vec3 uGlow;
+uniform float uGlowK;
+uniform vec3 uSun;
+varying vec3 vDir;
+void main() {
+	vec3 d = normalize(vDir);
+	float h = max(d.y, 0.0);
+	vec3 col = mix(uHorizon, uTop, pow(h, 0.55));
+	col += uGlow * uGlowK * pow(max(dot(d, uSun), 0.0), 6.0) * (1.0 - h);
+	gl_FragColor = vec4(col, 1.0);
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
+}`;
+
+export function createTownStage(
+	canvas: HTMLCanvasElement,
+	options: { reduced: boolean; preset: LightPreset },
+): CafeStage {
+	let width = canvas.clientWidth || canvas.width;
+	let height = canvas.clientHeight || canvas.height;
+
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+	renderer.setSize(width, height, false);
+	renderer.toneMapping = THREE.NeutralToneMapping;
+	renderer.shadowMap.enabled = true;
+	renderer.shadowMap.type = THREE.PCFShadowMap;
+	const scene = new THREE.Scene();
+	const camera = new THREE.PerspectiveCamera(55, width / Math.max(height, 1), 0.1, 220);
+
+	// ---------------------------------------------------------------- surfaces and materials
+	const tex = { cobbles: cobbles(), slabs: slabs(), boards: boards(), plaster: plaster(), tiles: tiles() };
+	const leafTex = leaves();
+	const surface = (s: { map: THREE.Texture }, bump: number, rough: number): THREE.MeshStandardMaterial =>
+		new THREE.MeshStandardMaterial({
+			vertexColors: true,
+			map: s.map,
+			bumpMap: s.map,
+			bumpScale: bump,
+			roughness: rough,
+		});
+	const plain = (rough: number, metal = 0): THREE.MeshStandardMaterial =>
+		new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
+	const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+	const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+	const materials: Record<string, THREE.Material> = {
+		plaster: surface(tex.plaster, 0.6, 0.92),
+		boards: surface(tex.boards, 1.2, 0.78),
+		stone: surface(tex.plaster, 1.4, 0.88),
+		trim: plain(0.6),
+		tile: surface(tex.tiles, 2.5, 0.72),
+		slate: surface(tex.tiles, 1.5, 0.55),
+		glass: new THREE.MeshStandardMaterial({ color: 0x1a2129, roughness: 0.06, metalness: 0.3 }),
+		lit: litMat,
+		door: plain(0.5),
+		cloth: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }),
+		bloom: plain(0.7),
+		iron: plain(0.45, 0.55),
+		lamp: lampMat,
+		wood: surface(tex.boards, 0.6, 0.7),
+		water: new THREE.MeshStandardMaterial({ color: 0x24363b, roughness: 0.04, metalness: 0.1 }),
+		cobble: surface(tex.cobbles, 3, 0.86),
+		slab: surface(tex.slabs, 1.2, 0.8),
+		grass: surface(tex.plaster, 1, 1),
+		bark: plain(0.95),
+		leaf: plain(0.85),
+		foliage: new THREE.MeshStandardMaterial({
+			vertexColors: true,
+			map: leafTex,
+			alphaTest: 0.5,
+			side: THREE.DoubleSide,
+			roughness: 0.8,
+		}),
+	};
+
+	// ---------------------------------------------------------------- the town, merged
+	const town = new THREE.Group();
+	town.name = 'town';
+	scene.add(town);
+	const kit = new Kit();
+	const windows = { dark: 0, lit: 0 };
+	buildGround(kit);
+	const ground = kit.build(town, materials, { cast: false, receive: true });
+	buildHouses(kit, windows);
+	buildLamps(kit);
+	buildBenches(kit);
+	buildFountain(kit);
+	const built = kit.build(town, materials);
+	buildTrees(kit);
+	kit.build(town, materials);
+	for (const m of [built.get('lit'), built.get('lamp'), built.get('glass'), built.get('water')])
+		if (m) m.castShadow = false;
+	const pickable = [...ground.values(), ...built.values()];
+	disposeShapes();
+	disposeProps();
+
+	// ---------------------------------------------------------------- sky, light, fog
+	const skyUniforms = {
+		uTop: { value: new THREE.Color() },
+		uHorizon: { value: new THREE.Color() },
+		uGlow: { value: new THREE.Color() },
+		uGlowK: { value: 0 },
+		uSun: { value: SUN_DIR.clone() },
+	};
+	const skyMat = new THREE.ShaderMaterial({
+		uniforms: skyUniforms,
+		vertexShader: SKY_VERTEX,
+		fragmentShader: SKY_FRAGMENT,
+		side: THREE.BackSide,
+		depthWrite: false,
+		fog: false,
+	});
+	const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 12), skyMat);
+	sky.name = 'sky';
+	sky.renderOrder = -1;
+	scene.add(sky);
+	scene.fog = new THREE.Fog(0xffffff, 40, 150);
+
+	const hemi = new THREE.HemisphereLight();
+	const sun = new THREE.DirectionalLight();
+	sun.castShadow = true;
+	sun.shadow.mapSize.set(2048, 2048);
+	sun.shadow.bias = -0.0005;
+	sun.shadow.normalBias = 0.03;
+	const sc = sun.shadow.camera;
+	sc.left = -SHADOW_SPAN;
+	sc.right = SHADOW_SPAN;
+	sc.top = SHADOW_SPAN;
+	sc.bottom = -SHADOW_SPAN;
+	sc.near = 1;
+	sc.far = 120;
+	scene.add(hemi, sun, sun.target);
+	const lampLights = Array.from({ length: NEAR_LAMPS }, () => {
+		const l = new THREE.PointLight(0xffc27a, 0, 18, 2);
+		scene.add(l);
+		return l;
+	});
+
+	// pools of lamplight on the cobbles, for every lamp
+	const poolTex = (() => {
+		const n = 64;
+		const data = new Uint8Array(n * n * 4);
+		for (let j = 0; j < n; j++)
+			for (let i = 0; i < n; i++) {
+				const r = Math.hypot(i / (n - 1) - 0.5, j / (n - 1) - 0.5) * 2;
+				const a = Math.round(255 * Math.pow(Math.max(0, 1 - r), 2));
+				data.set([a, a, a, 255], (i + j * n) * 4);
+			}
+		const t = new THREE.DataTexture(data, n, n);
+		t.needsUpdate = true;
+		return t;
+	})();
+	const poolMat = new THREE.MeshBasicMaterial({
+		color: 0xffb867,
+		map: poolTex,
+		transparent: true,
+		blending: THREE.AdditiveBlending,
+		depthWrite: false,
+		fog: false,
+	});
+	const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9), poolMat, LAMPS.length);
+	LAMPS.forEach((l, i) => {
+		pools.setMatrixAt(i, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(l.x, 0.06, l.z));
+	});
+	pools.name = 'lamp-pools';
+	scene.add(pools);
+
+	const pmrem = new THREE.PMREMGenerator(renderer);
+	let envRT: THREE.WebGLRenderTarget | null = null;
+
+	let needsRender = true;
+	let preset = options.preset;
+	function applyPreset(id: LightPreset): void {
+		preset = id;
+		const L = LOOKS[id];
+		skyUniforms.uTop.value.set(L.top);
+		skyUniforms.uHorizon.value.set(L.horizon);
+		skyUniforms.uGlow.value.set(L.glow);
+		skyUniforms.uGlowK.value = L.glowK;
+		// in the evening the glow sits low in the west, where the sun went down
+		skyUniforms.uSun.value.copy(id === 'day' ? SUN_DIR : new THREE.Vector3(-1, 0.08, 0.2).normalize());
+		const fog = scene.fog as THREE.Fog;
+		fog.color.set(L.horizon);
+		fog.near = L.fog[0];
+		fog.far = L.fog[1];
+		hemi.color.set(L.hemi[0]);
+		hemi.groundColor.set(L.hemi[1]);
+		hemi.intensity = L.hemi[2];
+		sun.color.set(L.sun[0]);
+		sun.intensity = L.sun[1];
+		sun.castShadow = id === 'day';
+		litMat.color.setScalar(L.windows);
+		lampMat.color.setScalar(L.lamps);
+		pools.visible = id === 'evening';
+		for (const l of lampLights) l.visible = L.lampLights > 0;
+		// reflections of this sky in the windows and the fountain
+		const envScene = new THREE.Scene();
+		envScene.add(new THREE.Mesh(sky.geometry, skyMat));
+		envRT?.dispose();
+		envRT = pmrem.fromScene(envScene, 0, 0.1, 300);
+		scene.environment = envRT.texture;
+		scene.environmentIntensity = L.env;
+		needsRender = true;
+	}
+
+	/** Shadows and the nearest lamps follow the part of town the camera looks at. */
+	const focus = new THREE.Vector3(Infinity, 0, 0);
+	const look = new THREE.Vector3();
+	function follow(): void {
+		camera.getWorldDirection(look);
+		const fx = camera.position.x + look.x * 8;
+		const fz = camera.position.z + look.z * 8;
+		if (Math.hypot(fx - focus.x, fz - focus.z) < 3) return;
+		focus.set(fx, 0, fz);
+		sun.target.position.copy(focus);
+		sun.position.copy(focus).addScaledVector(SUN_DIR, 60);
+		const L = LOOKS[preset];
+		const nearest = [...LAMPS].sort((a, b) => Math.hypot(a.x - fx, a.z - fz) - Math.hypot(b.x - fx, b.z - fz));
+		lampLights.forEach((l, i) => {
+			const lamp = nearest[i];
+			l.position.set(lamp.x, LAMP_Y - 0.1, lamp.z);
+			l.intensity = L.lampLights;
+		});
+	}
+
+	function setQuality(pr: number, fine: boolean): void {
+		renderer.setPixelRatio(pr);
+		renderer.setSize(width, height, false);
+		const size = fine ? 2048 : 1024;
+		if (sun.shadow.mapSize.x !== size) {
+			sun.shadow.mapSize.set(size, size);
+			sun.shadow.map?.dispose();
+			sun.shadow.map = null;
+		}
+		needsRender = true;
+	}
+	applyPreset(options.preset);
+
+	const info = { calls: 0, triangles: 0 };
+	const raycaster = new THREE.Raycaster();
+	const ndc = new THREE.Vector2();
+
+	return {
+		scene,
+		camera,
+		setPreset: applyPreset,
+		setQuality,
+		resize(w, h) {
+			width = w;
+			height = h;
+			camera.aspect = w / Math.max(h, 1);
+			camera.updateProjectionMatrix();
+			renderer.setSize(w, h, false);
+			needsRender = true;
+		},
+		invalidate() {
+			needsRender = true;
+		},
+		render(_now, force = false) {
+			if (!needsRender && !force) return false;
+			camera.updateMatrixWorld();
+			follow();
+			sky.position.copy(camera.position);
+			renderer.render(scene, camera);
+			info.calls = renderer.info.render.calls;
+			info.triangles = renderer.info.render.triangles;
+			needsRender = false;
+			return true;
+		},
+		pick(x, y) {
+			ndc.set(x, y);
+			camera.updateMatrixWorld();
+			raycaster.setFromCamera(ndc, camera);
+			const hit = raycaster.intersectObjects(pickable, false).at(0);
+			return hit ? { x: hit.point.x, y: hit.point.y, z: hit.point.z } : null;
+		},
+		stats() {
+			return { ...info };
+		},
+		dispose() {
+			scene.traverse((o) => {
+				if (o instanceof THREE.Mesh) (o as THREE.Mesh).geometry.dispose();
+			});
+			for (const m of [...Object.values(materials), skyMat, poolMat]) m.dispose();
+			for (const t of Object.values(tex)) t.map.dispose();
+			poolTex.dispose();
+			leafTex.dispose();
+			envRT?.dispose();
+			pmrem.dispose();
+			sun.shadow.dispose();
+			scene.environment = null;
+			renderer.dispose();
+			renderer.forceContextLoss();
+		},
+	};
+}

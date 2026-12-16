@@ -16,7 +16,7 @@ and only there (read only the item it points to). What each feature does: `docs/
 Stack (ADR 0002): SvelteKit (Svelte 5, TypeScript) on Cloudflare Workers (`adapter-cloudflare`, pages prerendered as
 static assets, deployed by Workers Builds on every push to `main`), Paraglide for Swedish (`/`) and English (`/en/`),
 Vitest and Playwright. Live: https://everroom.se (`docs/domain.md`). Rules: `.claude/rules/web.md`; the walkable
-café (`src/lib/world/`, three.js, ADR 0004/0007): `.claude/rules/world.md`.
+world, town and café (`src/lib/world/`, three.js, ADR 0004/0007/0009): `.claude/rules/world.md`.
 - `src/routes/` – pages and their end-to-end tests (`*.e2e.ts`). `src/lib/` – components and pure logic, tested
   next to them (`*.spec.ts` in Node, `*.svelte.spec.ts` in Chromium). `messages/` – all texts.
 - `_headers` – security headers for every asset; the CSP is `csp` in `vite.config.ts`.
