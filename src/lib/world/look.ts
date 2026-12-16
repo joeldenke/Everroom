@@ -1,6 +1,6 @@
 // What a guest looks like: an animal and a scarf colour (docs/specs/world.md, Guests). Only names from fixed lists,
-// never colours or free text, so the same small record can later be kept on the account (roadmap 9) and sent to
-// everyone in a room (roadmap 8) without trusting what another browser sends: `parseLook` is the one gate in.
+// never colours or free text, so the same small record can later be kept on the account (roadmap 8) and sent to
+// everyone in a room (roadmap 9) without trusting what another browser sends: `parseLook` is the one gate in.
 
 export const ANIMALS = ['fox', 'badger', 'hare'] as const;
 export type Animal = (typeof ANIMALS)[number];

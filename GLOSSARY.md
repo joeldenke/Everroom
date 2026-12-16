@@ -27,15 +27,27 @@ still open.
   people. Anyone can take a free apron and put it down any time; it gives no power and no rank. Not a **Host**.
 - **Armchair** – a seat in a corner, at no table: a guest there joins no talk and cannot be spoken to, but sees the
   room and can make gestures.
-- **Game** – something played together at a table (a card game such as Spanish skitgubbe, patience with others
-  watching) or at a machine in a café (pinball, one at a time while others watch). No list of people's scores.
+- **Game** – something played together at a table: a card game (Spanish skitgubbe first), patience with others
+  watching, a board game, billiards, or pinball at a machine (one at a time while others watch). Nothing is kept
+  between games: no wins counted, no list of people's scores.
+- **Player** – a guest in a chair who takes part in the table's game. Leaving the chair leaves the game.
+- **Watcher** – a guest in a chair at a table who is not in its game: sees what lies openly on the table, never a
+  hidden hand, and can still talk, point and give a tip. Not a spectator in a crowd; watchers sit at the table.
+- **Hand** – the cards only one player may see. Only the room knows every hand.
+- **Queue** – the guests at a pinball machine's table waiting for their turn, in order. It ranks nobody.
 - **Room** – a space inside a café where guests are together at the same time (a reading room, a game room, a
   workshop). A room holds about twelve guests; when it is full, another copy of the same room opens, so nobody is
   turned away.
 - **Table** – a few chairs in a room, two to six, where guests sit down to do one thing together and talk. Sitting
-  down at a table is how guests join its talk.
+  down at a table is how guests join its talk. Some tables are played standing (a billiard table's cue places, the
+  stools by a pinball machine); those places are its chairs.
 - **Free chair** – an empty chair at a table: the invitation to sit down.
-- **Gesture** – a small wordless sign every guest can make, with or without an account: wave, raise a cup, nod.
+- **Gesture** – a small wordless sign every guest can make, with or without an account: wave, nod, raise a cup, clap,
+  thinking.
+- **Talk** – lines of text between the guests at one table, seen only by them. Needs an account. Text only, and never
+  outside a table.
+- **Kind phrase** – one of a few fixed short lines (*Hi*, *Your turn*, *Well played*) that any guest at a table can
+  send, with or without an account; each guest reads it in their own language. Not talk: it carries no free text.
 - **Block** – a guest hides another guest completely, both ways; the blocked guest is not told.
 - **Report** – a guest tells the hosts about something unkind; the latest lines of the talk go with it.
 - **Place** – a real-world café or venue that welcomes Everroom guests. *Draft.*

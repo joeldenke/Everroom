@@ -13,7 +13,7 @@ and free tiers only still hold.
   moss-green boarded house on the square's north side. Its house is the size of its room (12 × 9 m) and its door
   is where the room's door is.
 - **The forest stays as the town's edge.** Skogsgatan runs west into spruces and birches, and guests arrive from
-  there. Cabins (roadmap 13) can stand in that forest.
+  there. Cabins (roadmap 19) can stand in that forest.
 - **Small at first:** one square and three short streets, each closed by a house, about 70 × 35 m.
 - **The town and the café are separate pages**, `/town` and `/cafe`, each loading only its own drawing. Going
   through the door changes the page. Both stay gated to the sandbox (ADR 0008).
