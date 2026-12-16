@@ -8,7 +8,7 @@ export const ROOM = { x: 6, z: 4.5, h: 3.6 } as const;
 /** The guest's body seen from above, for keeping clear of furniture and walls. */
 export const GUEST_RADIUS = 0.18;
 
-export type SeatKind = 'chair' | 'stool' | 'sofa' | 'armchair';
+export type SeatKind = 'chair' | 'stool' | 'sofa' | 'armchair' | 'bench';
 
 /** Places that group seats in the 2D view; a table's seats share one talk once talk exists. */
 export type PlaceId =
@@ -24,11 +24,12 @@ export type PlaceId =
 	| 'windowSofa'
 	| 'armchairs';
 
-export interface Seat {
+/** A seat on some ground; `P` names the places it groups under (the café's tables, the town's benches). */
+export interface Seat<P extends string = string> {
 	readonly id: string;
-	readonly place: PlaceId;
-	/** The table whose talk the seat joins, or null for an armchair, which joins none. */
-	readonly table: PlaceId | null;
+	readonly place: P;
+	/** The table whose talk the seat joins, or null for an armchair or bench, which joins none. */
+	readonly table: P | null;
 	readonly kind: SeatKind;
 	readonly x: number;
 	readonly z: number;
@@ -216,6 +217,11 @@ export const FOX_HOST: Placed = { x: -0.8, z: -3.6, ry: 0 };
 /** Where a guest arrives: just inside the door, facing into the room. */
 export const ENTRANCE: Placed = { x: 1.6, z: 3.7, ry: Math.PI };
 
+/** Walking right up to the door from inside (past where a guest arrives) is walking out of it. */
+export function atCafeExit(p: { readonly x: number; readonly z: number }): boolean {
+	return Math.abs(p.x - ENTRANCE.x) < 0.55 && p.z > 4.1;
+}
+
 // ------------------------------------------------------------------ derived: seats and footprints
 
 /** World position of a point given in a piece's own frame. */
@@ -225,10 +231,10 @@ export function toWorld(p: Placed, lx: number, lz: number): { x: number; z: numb
 	return { x: p.x + c * lx + s * lz, z: p.z - s * lx + c * lz };
 }
 
-function sofaSeats(sofa: Sofa, from: number): Seat[] {
+function sofaSeats(sofa: Sofa, from: number): Seat<PlaceId>[] {
 	const cw = (sofa.width - 2 * sofa.arm) / sofa.seats;
 	const cushionDepth = sofa.depth - sofa.back;
-	const seats: Seat[] = [];
+	const seats: Seat<PlaceId>[] = [];
 	for (let i = 0; i < sofa.seats; i++) {
 		const lx = -sofa.width / 2 + sofa.arm + cw * (i + 0.5);
 		const p = toWorld(sofa, lx, -sofa.depth / 2 + sofa.back + cushionDepth / 2);
@@ -246,8 +252,8 @@ function sofaSeats(sofa: Sofa, from: number): Seat[] {
 	return seats;
 }
 
-function buildSeats(): Seat[] {
-	const seats: Seat[] = [];
+function buildSeats(): Seat<PlaceId>[] {
+	const seats: Seat<PlaceId>[] = [];
 	for (const t of CAFE_TABLES) {
 		t.chairs.forEach((c, i) => {
 			seats.push({
@@ -297,7 +303,7 @@ function buildSeats(): Seat[] {
 	return seats;
 }
 
-export const SEATS: readonly Seat[] = buildSeats();
+export const SEATS: readonly Seat<PlaceId>[] = buildSeats();
 
 /** The order places are listed in the 2D view, from the door inwards. */
 export const PLACES: readonly PlaceId[] = [

@@ -1,0 +1,83 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+	// the world is drawn by software WebGL here: loading and walking take most of the default 30 s
+	test.slow();
+	await page.addInitScript(() => {
+		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'hare', scarf: 'fjord' }));
+	});
+});
+
+test('the home page leads into the town', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('link', { name: 'Kliv in' }).click();
+	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByText('Du har klivit ut ur skogen')).toBeVisible();
+});
+
+test('the English home page leads into the English town', async ({ page }) => {
+	await page.goto('/en/');
+	await page.getByRole('link', { name: 'Step inside' }).click();
+	await expect(page).toHaveURL(/\/en\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'The square' })).toBeVisible({ timeout: 30_000 });
+});
+
+test('the town is drawn in 3D, described for screen readers', async ({ page }) => {
+	await page.goto('/town');
+	await expect(page.getByRole('img', { name: /Staden i 3D/ })).toBeVisible();
+	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
+	await expect(page.locator('canvas')).toHaveAttribute('width', /\d+/);
+	await expect(page.getByRole('button', { name: 'Byt djur eller halsduk' })).toBeVisible();
+});
+
+test('a guest steps out of the café and sits down on a bench by the fountain', async ({ page }) => {
+	await page.goto('/cafe');
+	await page.getByRole('button', { name: 'Gå ut på torget' }).click();
+	// leaving the café's world for the town's takes a while under software WebGL
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
+	// the guest stands on the café's steps, a few metres from the fountain
+	await page
+		.getByRole('list', { name: 'Bänkarna runt fontänen', exact: true })
+		.getByRole('button', { name: 'Plats 1' })
+		.click();
+	await expect(page.getByRole('status')).toHaveText('Du sitter: Bänkarna runt fontänen, plats 1.', {
+		timeout: 60_000,
+	});
+	await page.getByRole('button', { name: 'Res dig' }).click();
+	await expect(page.getByRole('status')).toHaveText('Du står i stan.', { timeout: 10_000 });
+});
+
+test('without WebGL the town is still there as a list, door included', async ({ page }) => {
+	await page.addInitScript(() => {
+		const original: unknown = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value;
+		Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+			value(this: HTMLCanvasElement, id: string, ...rest: unknown[]): unknown {
+				if (id.startsWith('webgl') || typeof original !== 'function') return null;
+				return Reflect.apply(original, this, [id, ...rest]) as unknown;
+			},
+		});
+	});
+	await page.goto('/town');
+	await expect(page.getByText('Din webbläsare kan inte visa staden i 3D')).toBeVisible({ timeout: 30_000 });
+	await page
+		.getByRole('list', { name: 'Bänkarna på Storgatan', exact: true })
+		.getByRole('button', { name: 'Plats 2' })
+		.click();
+	await expect(page.getByRole('status')).toHaveText('Du sitter: Bänkarna på Storgatan, plats 2.');
+	await page.getByRole('button', { name: 'Gå in på kaféet' }).click();
+	await expect(page).toHaveURL(/\/cafe\/?$/);
+});
+
+for (const path of ['/town', '/en/town']) {
+	test(`${path} has no accessibility violations (WCAG 2.2 AA)`, async ({ page }) => {
+		await page.goto(path);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		const results = await new AxeBuilder({ page })
+			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+			.analyze();
+		expect(results.violations).toEqual([]);
+	});
+}

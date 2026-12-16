@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { framing } from './camera';
+import { arrive, step, walkTo, type Guest } from './guest';
+import { findPath, isWalkable, pathToSeat } from './nav';
+import {
+	atCafeDoor,
+	BENCHES,
+	CAFE_DOOR,
+	CAFE_HOUSE,
+	CAFE_STEPS,
+	HOUSES,
+	LAMPS,
+	TOWN_ENTRANCE,
+	TOWN_GROUND,
+	TOWN_PLACES,
+	TOWN_SEATS,
+	TREES,
+	type House,
+} from './townplan';
+import { ROOM, ENTRANCE } from './layout';
+
+const corners = (h: House): [number, number, number, number] => {
+	// every house stands square to the axes (ry a multiple of π/2)
+	const across = Math.abs(Math.sin(h.ry)) > 0.5;
+	const hw = (across ? h.d : h.w) / 2;
+	const hd = (across ? h.w : h.d) / 2;
+	return [h.x - hw, h.x + hw, h.z - hd, h.z + hd];
+};
+const overlap = (a: House, b: House): boolean => {
+	const [ax0, ax1, az0, az1] = corners(a);
+	const [bx0, bx1, bz0, bz1] = corners(b);
+	return ax0 < bx1 - 0.01 && bx0 < ax1 - 0.01 && az0 < bz1 - 0.01 && bz0 < az1 - 0.01;
+};
+const inHouse = (x: number, z: number): boolean =>
+	HOUSES.some((h) => {
+		const [x0, x1, z0, z1] = corners(h);
+		return x > x0 && x < x1 && z > z0 && z < z1;
+	});
+const run = (g: Guest, seconds: number): Guest => {
+	let guest = g;
+	for (let t = 0; t < seconds; t += 1 / 30) guest = step(guest, 1 / 30);
+	return guest;
+};
+
+describe('the town', () => {
+	it('stands every house square to the street and clear of every other', () => {
+		for (const h of HOUSES)
+			expect(Math.abs(Math.sin(2 * h.ry)), `${String(h.x)},${String(h.z)}`).toBeLessThan(1e-9);
+		for (let i = 0; i < HOUSES.length; i++)
+			for (let j = i + 1; j < HOUSES.length; j++)
+				expect(overlap(HOUSES[i], HOUSES[j]), `houses ${String(i)} and ${String(j)}`).toBe(false);
+	});
+
+	it('gives the café a house the size of its room, its door on the square', () => {
+		expect(CAFE_HOUSE.w).toBe(ROOM.x * 2);
+		expect(CAFE_HOUSE.d).toBe(ROOM.z * 2);
+		// the room's door is at x = 1.6 inside; the house's door is at the same place along its front
+		expect(CAFE_HOUSE.door).toBeCloseTo(ENTRANCE.x, 5);
+		expect(CAFE_HOUSE.z + CAFE_HOUSE.d / 2).toBeCloseTo(-9, 5);
+	});
+
+	it('puts no lamp, tree or bench inside a house', () => {
+		for (const p of [...LAMPS, ...TREES, ...BENCHES])
+			expect(inHouse(p.x, p.z), `${String(p.x)},${String(p.z)}`).toBe(false);
+	});
+
+	it('lets a guest out of the forest reach every bench and the café door', () => {
+		expect(isWalkable(TOWN_ENTRANCE, TOWN_GROUND)).toBe(true);
+		for (const seat of TOWN_SEATS) {
+			const end = pathToSeat(TOWN_ENTRANCE, seat, TOWN_GROUND).at(-1);
+			expect(end, seat.id).toBeDefined();
+			if (end) expect(Math.hypot(end.x - seat.x, end.z - seat.z), seat.id).toBeLessThan(0.9);
+		}
+		const door = { x: (CAFE_DOOR.minX + CAFE_DOOR.maxX) / 2, z: CAFE_DOOR.maxZ - 0.1 };
+		const there = run(walkTo(arrive(TOWN_GROUND), door), 60);
+		expect(atCafeDoor(there)).toBe(true);
+	});
+
+	it('brings a guest out of the café onto the square, clear of the door', () => {
+		expect(isWalkable(CAFE_STEPS, TOWN_GROUND)).toBe(true);
+		expect(atCafeDoor(CAFE_STEPS)).toBe(false);
+		expect(findPath(CAFE_STEPS, TOWN_ENTRANCE, TOWN_GROUND).length).toBeGreaterThan(1);
+	});
+
+	it('names every bench place in the 2D view', () => {
+		expect(new Set(TOWN_SEATS.map((s) => s.place))).toEqual(new Set(TOWN_PLACES));
+		expect(new Set(TOWN_SEATS.map((s) => s.id)).size).toBe(TOWN_SEATS.length);
+	});
+
+	it('never puts the camera inside a house, wherever the guest stands and looks', () => {
+		const { floor } = TOWN_GROUND;
+		let checked = 0;
+		const inside: string[] = [];
+		for (let x = floor.minX; x <= floor.maxX; x += 1.5)
+			for (let z = floor.minZ; z <= floor.maxZ; z += 1.5) {
+				if (!isWalkable({ x, z }, TOWN_GROUND)) continue;
+				for (let k = 0; k < 8; k++) {
+					const c = framing({ ...arrive(TOWN_GROUND), x, z, facing: (k * Math.PI) / 4 });
+					if (inHouse(c.x, c.z)) inside.push(`guest at ${String(x)},${String(z)}`);
+					checked++;
+				}
+			}
+		expect(inside).toEqual([]);
+		expect(checked).toBeGreaterThan(500);
+	});
+
+	it('never hides the guest behind a lamp post or a tree trunk', () => {
+		const posts = [...LAMPS.map((l) => ({ ...l, r: 0.1 })), ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.12 }))];
+		const { floor } = TOWN_GROUND;
+		const hidden: string[] = [];
+		for (let x = floor.minX; x <= floor.maxX; x += 1.5)
+			for (let z = floor.minZ; z <= floor.maxZ; z += 1.5) {
+				if (!isWalkable({ x, z }, TOWN_GROUND)) continue;
+				for (let k = 0; k < 8; k++) {
+					const c = framing({ ...arrive(TOWN_GROUND), x, z, facing: (k * Math.PI) / 4 });
+					for (const p of posts) {
+						// distance from the post to the segment camera → guest, seen from above
+						const dx = x - c.x;
+						const dz = z - c.z;
+						const t = Math.max(
+							0,
+							Math.min(1, ((p.x - c.x) * dx + (p.z - c.z) * dz) / (dx * dx + dz * dz || 1)),
+						);
+						const d = Math.hypot(c.x + dx * t - p.x, c.z + dz * t - p.z);
+						if (d <= p.r)
+							hidden.push(`guest at ${String(x)},${String(z)} behind ${String(p.x)},${String(p.z)}`);
+					}
+				}
+			}
+		expect(hidden).toEqual([]);
+	});
+});

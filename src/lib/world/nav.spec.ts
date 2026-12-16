@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ENTRANCE, FOOTPRINTS, GUEST_RADIUS, SEATS, type Footprint } from './layout.js';
+import { cafeFloorWith } from './ground.js';
+import { ENTRANCE, GUEST_RADIUS, SEATS, type Footprint } from './layout.js';
 import { findPath, isWalkable, pathToSeat } from './nav.js';
 
 const length = (path: readonly { x: number; z: number }[]): number =>
@@ -14,7 +15,7 @@ describe('findPath', () => {
 
 	it('goes around a table instead of through it', () => {
 		const table: Footprint = { shape: 'circle', x: 0, z: 0, r: 0.4 };
-		const path = findPath({ x: -1.5, z: 0 }, { x: 1.5, z: 0 }, [table]);
+		const path = findPath({ x: -1.5, z: 0 }, { x: 1.5, z: 0 }, cafeFloorWith([table]));
 		expect(path.length).toBeGreaterThan(2);
 		for (let i = 1; i < path.length; i++)
 			for (let t = 0; t <= 1; t += 0.05) {
@@ -29,10 +30,10 @@ describe('findPath', () => {
 
 	it('stops at the nearest floor when the target is inside furniture', () => {
 		const table: Footprint = { shape: 'circle', x: 0, z: 0, r: 0.4 };
-		const end = findPath({ x: -2, z: 0 }, { x: 0.1, z: 0 }, [table]).at(-1);
+		const end = findPath({ x: -2, z: 0 }, { x: 0.1, z: 0 }, cafeFloorWith([table])).at(-1);
 		expect(end).toBeDefined();
 		if (!end) return;
-		expect(isWalkable(end, [table])).toBe(true);
+		expect(isWalkable(end, cafeFloorWith([table]))).toBe(true);
 		expect(Math.hypot(end.x - 0.1, end.z)).toBeLessThan(0.75);
 	});
 
@@ -48,6 +49,6 @@ describe('findPath', () => {
 	it('never walks through the café furniture', () => {
 		const path = findPath(ENTRANCE, { x: -5.5, z: -3.8 });
 		expect(path.length).toBeGreaterThan(1);
-		for (const p of path) expect(isWalkable(p, FOOTPRINTS)).toBe(true);
+		for (const p of path) expect(isWalkable(p)).toBe(true);
 	});
 });

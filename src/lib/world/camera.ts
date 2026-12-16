@@ -1,6 +1,5 @@
 // The calm camera from above and behind the guest, like looking into a dollhouse (docs/specs/world.md). Pure: the
 // frame loop eases the three.js camera to the pose it returns.
-import { ROOM } from './layout.js';
 import type { Guest } from './guest.js';
 import { seatedness } from './guest.js';
 
@@ -17,26 +16,16 @@ export interface CameraPose {
 	readonly yaw: number;
 }
 
-/** How far the camera may go: inside the walls and under the ceiling beams. */
-export const CAMERA_BOUNDS = { x: ROOM.x - 0.28, z: ROOM.z - 0.28, minY: 0.3, maxY: ROOM.h - 0.25 } as const;
-
-const BACK = 2.4;
-const UP = 0.85;
-/** How far ahead of the guest the camera looks, so the room shows past it. */
-const AHEAD = 1.4;
 /** Seconds for the camera to close most of the gap to its goal. */
 const EASE = 0.45;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const turn = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-/** How far back from the guest the camera can go along this yaw before it meets a wall. */
+/** How far back from the guest the camera can go along this yaw before it meets a wall or a house. */
 function room(guest: Guest, yaw: number): number {
-	const dx = -Math.sin(yaw);
-	const dz = -Math.cos(yaw);
-	const tx = dx > 0 ? (CAMERA_BOUNDS.x - guest.x) / dx : dx < 0 ? (-CAMERA_BOUNDS.x - guest.x) / dx : Infinity;
-	const tz = dz > 0 ? (CAMERA_BOUNDS.z - guest.z) / dz : dz < 0 ? (-CAMERA_BOUNDS.z - guest.z) / dz : Infinity;
-	return Math.max(0, Math.min(tx, tz, BACK));
+	const { view } = guest.ground;
+	return view.behind(guest.x, guest.z, -Math.sin(yaw), -Math.cos(yaw), view.back);
 }
 
 /**
@@ -49,7 +38,7 @@ function chooseYaw(guest: Guest, current: number): number {
 	for (let k = 0; k <= 12; k++)
 		for (const sign of k === 0 ? [1] : [1, -1]) {
 			const yaw = guest.facing + sign * k * (Math.PI / 12);
-			const short = BACK - room(guest, yaw);
+			const short = guest.ground.view.back - room(guest, yaw);
 			const score = short * 4 + Math.abs(turn(guest.facing, yaw)) + 0.5 * Math.abs(turn(current, yaw));
 			if (score < bestScore) {
 				best = yaw;
@@ -60,15 +49,17 @@ function chooseYaw(guest: Guest, current: number): number {
 }
 
 function poseFrom(guest: Guest, yaw: number): CameraPose {
+	const { view } = guest.ground;
 	const head = 1.05 - 0.4 * seatedness(guest);
 	const back = room(guest, yaw);
+	const at = view.clamp(guest.x - Math.sin(yaw) * back, guest.z - Math.cos(yaw) * back);
 	return {
-		x: clamp(guest.x - Math.sin(yaw) * back, -CAMERA_BOUNDS.x, CAMERA_BOUNDS.x),
-		y: clamp(head + UP, CAMERA_BOUNDS.minY, CAMERA_BOUNDS.maxY),
-		z: clamp(guest.z - Math.cos(yaw) * back, -CAMERA_BOUNDS.z, CAMERA_BOUNDS.z),
-		tx: guest.x + Math.sin(yaw) * AHEAD,
+		x: at.x,
+		y: clamp(head + view.up, view.minY, view.maxY),
+		z: at.z,
+		tx: guest.x + Math.sin(yaw) * view.ahead,
 		ty: head - 0.15,
-		tz: guest.z + Math.cos(yaw) * AHEAD,
+		tz: guest.z + Math.cos(yaw) * view.ahead,
 		yaw,
 	};
 }

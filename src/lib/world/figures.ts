@@ -1,9 +1,11 @@
-// The figures in the walkable café: guests (a badger stand-in for now) and the fox host behind the counter.
-// Built from simple shapes like the home page's fox (skill `character-3d`), but sized in metres for the café,
-// lit physically, and merged into a few meshes per figure so a full café stays cheap to draw.
+// The figures in the walkable café: guests (the animal each guest chose, meshed in animals/) and the fox host behind
+// the counter (built from simple shapes like the home page's fox, skill `character-3d`), sized in metres for the
+// café and lit physically.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFox } from '../fox/scene';
+import type { AnimalModel } from './animals/model';
+import type { PartName } from './animals/species';
 
 export interface FigurePose {
 	walking: boolean;
@@ -96,143 +98,189 @@ const disposeAll = (root: THREE.Object3D) => {
 	for (const m of materials) m.dispose();
 };
 
-// Badger colours (sRGB): grey coat, near-black stripes and legs, an off-white blaze. Mid albedo under real light.
-const BADGER = {
-	coat: new THREE.Color(0x8a857d),
-	dark: new THREE.Color(0x2b2724),
-	blaze: new THREE.Color(0xc9c1b1),
-	eye: new THREE.Color(0x1c1714),
-};
-
-/** The hips' lowest point above the feet when standing: a sitting guest's body rests here on the seat. */
-const BADGER_SEAT = 0.21;
-const HIP_Y = 0.3;
-
 /**
- * A guest: a badger about 1.2 m tall in a scarf of the given colour. Feet at y = 0, facing +z. The caller places
- * the group (at a seat's x/z and rotation when sitting).
+ * A guest: an animal from `animals/model.ts` (meshed from its distance fields) in a scarf of the given colour. Feet at
+ * y = 0, facing +z; the caller places the group (at a seat's x/z and rotation when sitting). The scarf's colour can
+ * change without meshing the animal again.
  */
-export function createGuestFigure(scarf: string): Figure {
+export interface GuestFigure extends Figure {
+	setScarf(colour: string): void;
+}
+
+export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigure {
 	const object = new THREE.Group();
-	object.name = 'guest';
+	object.name = `guest-${model.animal}`;
 	const body = new THREE.Group();
 	body.name = 'guest-body';
 	object.add(body);
 
-	const ball = new THREE.SphereGeometry(1, 16, 12);
-	const pea = new THREE.SphereGeometry(1, 10, 8);
-	const torso = new THREE.SphereGeometry(1, 24, 16);
-	const kit = new Kit();
-
-	// Torso: a broad grey pear with a dark belly.
-	kit.put('fur', torso, (_x, y) => (y < -0.55 ? BADGER.dark : BADGER.coat), [0, 0.55, 0], [0.31, 0.34, 0.27]);
-	kit.put('fur', pea, BADGER.coat, [0, 0.33, -0.25], [0.06, 0.05, 0.08]);
-
-	// Arms hang a little outward from the shoulders.
-	const arm = new THREE.CapsuleGeometry(0.065, 0.2, 3, 10);
-	for (const side of [-1, 1]) {
-		const shoulder = new THREE.Matrix4().compose(
-			new THREE.Vector3(side * 0.29, 0.74, 0.02),
-			new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, 0, side * 0.15)),
-			new THREE.Vector3(1, 1, 1),
-		);
-		kit.put('fur', arm, BADGER.dark, [0, -0.14, 0], ONE, NONE, shoulder);
-		kit.put('fur', pea, BADGER.dark, [0, -0.29, 0.01], [0.07, 0.07, 0.07], NONE, shoulder);
-	}
-
-	// Head: the blaze down the middle, a dark stripe through each eye, pale cheeks, grey behind.
-	const face = (x: number, y: number, z: number) => {
-		if (z < -0.15 && y < 0.6) return BADGER.coat;
-		const ax = Math.abs(x);
-		if (ax < 0.2) return BADGER.blaze;
-		if (ax < 0.58 && y > -0.75) return BADGER.dark;
-		return y < 0.15 ? BADGER.blaze : BADGER.coat;
-	};
-	const headBall = new THREE.SphereGeometry(1, 24, 18);
-	kit.put('fur', headBall, face, [0, 0.95, 0.02], [0.26, 0.22, 0.24]);
-	kit.put('fur', ball, BADGER.blaze, [0, 0.9, 0.2], [0.1, 0.08, 0.13]);
-	kit.put('fur', pea, BADGER.dark, [0, 0.91, 0.33], [0.04, 0.032, 0.03]);
-	for (const side of [-1, 1]) {
-		kit.put(
-			'fur',
-			ball,
-			(_x, y) => (y > 0.45 ? BADGER.blaze : BADGER.dark),
-			[side * 0.2, 1.1, -0.03],
-			[0.055, 0.05, 0.03],
-		);
-		kit.put('eye', pea, BADGER.eye, [side * 0.104, 0.985, 0.232], [0.03, 0.035, 0.022]);
-		kit.put('glint', pea, 0xffffff, [side * 0.104 - 0.009, 0.997, 0.25], [0.009, 0.009, 0.006]);
-	}
-
-	// The scarf: a ring round the neck and one end hanging down the chest.
-	const wool = new THREE.Color(scarf);
-	kit.put(
-		'scarf',
-		new THREE.TorusGeometry(0.17, 0.05, 8, 24),
-		wool,
-		[0, 0.82, 0.01],
-		[1, 1, 1.2],
-		[Math.PI / 2 - 0.1, 0, 0],
-	);
-	kit.put(
-		'scarf',
-		new THREE.CapsuleGeometry(0.045, 0.18, 3, 10),
-		wool,
-		[0.1, 0.68, 0.255],
-		[1, 1, 0.55],
-		[0.2, 0, -0.15],
-	);
-
-	const fur = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
-	const materials = {
-		fur,
-		eye: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25 }),
-		glint: new THREE.MeshBasicMaterial({ vertexColors: true }),
-		scarf: new THREE.MeshPhysicalMaterial({
-			vertexColors: true,
-			roughness: 0.92,
-			sheen: 0.6,
-			sheenRoughness: 0.8,
-			sheenColor: wool.clone().lerp(new THREE.Color(0xffffff), 0.3),
-		}),
-	};
-	kit.build(body, materials, 'body');
-
-	// Legs swing from hip pivots; each is one mesh.
-	const leg = new THREE.CapsuleGeometry(0.075, 0.14, 3, 10);
-	const legs = [-1, 1].map((side) => {
-		const pivot = new THREE.Group();
-		pivot.position.set(side * 0.13, HIP_Y, 0);
-		body.add(pivot);
-		kit.put('fur', leg, BADGER.dark, [0, -0.13, 0]);
-		kit.put('fur', ball, BADGER.dark, [0, -0.25, 0.05], [0.085, 0.05, 0.13]);
-		kit.build(pivot, { fur }, `leg-${side < 0 ? 'left' : 'right'}`);
-		return pivot;
+	const fur = new THREE.MeshPhysicalMaterial({
+		vertexColors: true,
+		roughness: 0.86,
+		sheen: 0.55,
+		sheenRoughness: 0.55,
+		sheenColor: new THREE.Color(0xf3e6d2),
 	});
-	for (const g of [ball, pea, torso, headBall, arm, leg]) g.dispose();
+	const wool = new THREE.Color(scarf);
+	const scarfMat = new THREE.MeshPhysicalMaterial({
+		vertexColors: true,
+		color: wool,
+		roughness: 0.93,
+		sheen: 0.7,
+		sheenRoughness: 0.7,
+		sheenColor: wool.clone().lerp(new THREE.Color(0xffffff), 0.35),
+	});
 
+	const pivots = new Map<PartName, THREE.Group>();
+	for (const part of model.parts) {
+		const pivot = new THREE.Group();
+		pivot.name = `guest-${part.name}`;
+		pivot.position.set(...part.pivot);
+		body.add(pivot);
+		pivots.set(part.name, pivot);
+		const g = new THREE.BufferGeometry();
+		const [px, py, pz] = part.pivot;
+		const P = part.positions.slice();
+		for (let i = 0; i < P.length; i += 3) {
+			P[i] -= px;
+			P[i + 1] -= py;
+			P[i + 2] -= pz;
+		}
+		g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+		g.setAttribute('normal', new THREE.BufferAttribute(part.normals, 3));
+		g.setAttribute('color', new THREE.BufferAttribute(linear(part.colors), 3));
+		g.setIndex(new THREE.BufferAttribute(part.indices, 1));
+		g.computeBoundingSphere();
+		const mesh = new THREE.Mesh(g, part.name === 'scarf' ? scarfMat : fur);
+		mesh.name = `guest-${part.name}-mesh`;
+		mesh.castShadow = true;
+		mesh.receiveShadow = true;
+		pivot.add(mesh);
+	}
+	const head = pivots.get('head') ?? body;
+	// a sitting guest rests the lowest point of its hips on the seat
+	const seatDrop = Math.min(...model.parts.filter((p) => p.name === 'body').map((p) => lowest(p.positions)));
+	addFace(head, model);
+
+	const legs = [pivots.get('legLeft'), pivots.get('legRight')];
+	const tail = pivots.get('tail');
+	let t = 0;
 	return {
 		object,
+		setScarf(colour) {
+			wool.set(colour);
+			scarfMat.color.copy(wool);
+			scarfMat.sheenColor.copy(wool).lerp(new THREE.Color(0xffffff), 0.35);
+		},
 		update(pose) {
 			const [left, right] = legs;
+			t = pose.reduced ? 0 : t + 1 / 60;
 			if (pose.sitting) {
-				body.position.set(0, pose.seatHeight - BADGER_SEAT, 0);
+				body.position.set(0, pose.seatHeight - seatDrop, 0);
 				body.rotation.set(0, 0, 0);
-				for (const l of legs) l.rotation.set(-1.35, 0, 0);
+				left?.rotation.set(-1.4, 0, 0.04);
+				right?.rotation.set(-1.4, 0, -0.04);
+				// the tail curls round to the side, clear of the chair's back
+				tail?.rotation.set(0.5, 1.1, 0);
+				head.rotation.set(0.06, pose.reduced ? 0 : Math.sin(t * 0.4) * 0.12, 0);
 				return;
 			}
 			const moving = pose.walking && !pose.reduced;
 			const phase = pose.stride * TAU;
-			const swing = moving ? Math.sin(phase) * 0.5 : 0;
-			left.rotation.set(swing, 0, 0);
-			right.rotation.set(-swing, 0, 0);
-			body.position.set(0, moving ? Math.abs(Math.sin(phase)) * 0.025 : 0, 0);
-			body.rotation.set(0, 0, moving ? Math.sin(phase) * 0.03 : 0);
+			const swing = moving ? Math.sin(phase) * 0.55 : 0;
+			left?.rotation.set(swing, 0, 0);
+			right?.rotation.set(-swing, 0, 0);
+			body.position.set(0, moving ? Math.abs(Math.sin(phase)) * 0.03 : 0, 0);
+			body.rotation.set(moving ? 0.05 : 0, 0, moving ? Math.sin(phase) * 0.035 : 0);
+			const idle = pose.reduced ? 0 : 1;
+			tail?.rotation.set(0, Math.sin(moving ? phase : t * 1.3) * (moving ? 0.25 : 0.12) * idle, 0);
+			head.rotation.set(
+				moving ? -0.04 : Math.sin(t * 0.7) * 0.03 * idle,
+				moving ? 0 : Math.sin(t * 0.45) * 0.16 * idle,
+				0,
+			);
 		},
 		dispose() {
 			disposeAll(object);
 		},
 	};
+}
+
+function lowest(positions: Float32Array): number {
+	let y = Infinity;
+	for (let i = 1; i < positions.length; i += 3) y = Math.min(y, positions[i]);
+	return y;
+}
+
+/** sRGB vertex colours to the renderer's linear working space. */
+function linear(srgb: Float32Array): Float32Array {
+	const out = new Float32Array(srgb.length);
+	const c = new THREE.Color();
+	for (let i = 0; i < srgb.length; i += 3) {
+		c.setRGB(srgb[i], srgb[i + 1], srgb[i + 2], THREE.SRGBColorSpace);
+		out[i] = c.r;
+		out[i + 1] = c.g;
+		out[i + 2] = c.b;
+	}
+	return out;
+}
+
+/** Glossy eyes with a big dark pupil, an iris ring and a glint, and the nose; added to the head's pivot. */
+function addFace(head: THREE.Group, model: AnimalModel): void {
+	const pivot = head.position;
+	const eyeGeo = new THREE.SphereGeometry(1, 24, 16);
+	const eyeMat = new THREE.MeshPhysicalMaterial({
+		vertexColors: true,
+		roughness: 0.12,
+		clearcoat: 1,
+		clearcoatRoughness: 0.04,
+	});
+	const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+	const glintGeo = new THREE.SphereGeometry(1, 10, 8);
+	for (const eye of model.eyes) {
+		const g = eyeGeo.clone();
+		const pos = g.getAttribute('position');
+		const col = new Float32Array(pos.count * 3);
+		const iris = new THREE.Color().setRGB(...eye.iris, THREE.SRGBColorSpace);
+		const pupil = new THREE.Color(0x0b0807);
+		const rim = new THREE.Color(0x1a110c);
+		const c = new THREE.Color();
+		for (let i = 0; i < pos.count; i++) {
+			const a = Math.acos(Math.max(-1, Math.min(1, pos.getZ(i))));
+			if (a < 0.38) c.copy(pupil);
+			else if (a < 0.7) c.copy(iris).lerp(rim, Math.max(0, (a - 0.55) / 0.15));
+			else c.copy(rim);
+			col.set([c.r, c.g, c.b], i * 3);
+		}
+		g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+		const mesh = new THREE.Mesh(g, eyeMat);
+		mesh.name = 'guest-eye';
+		mesh.position.set(eye.c[0] - pivot.x, eye.c[1] - pivot.y, eye.c[2] - pivot.z);
+		mesh.scale.set(...eye.r);
+		mesh.rotation.set(-0.05, eye.out, 0);
+		head.add(mesh);
+		const glint = new THREE.Mesh(glintGeo, glintMat);
+		glint.name = 'guest-glint';
+		glint.position.set(-0.32, 0.38, 0.9);
+		glint.scale.setScalar(0.2);
+		mesh.add(glint);
+	}
+	eyeGeo.dispose();
+	const { c, r, colour } = model.nose;
+	const nose = new THREE.Mesh(
+		new THREE.SphereGeometry(1, 24, 16),
+		new THREE.MeshPhysicalMaterial({
+			color: new THREE.Color().setRGB(...colour, THREE.SRGBColorSpace),
+			roughness: 0.35,
+			clearcoat: 0.6,
+			clearcoatRoughness: 0.2,
+		}),
+	);
+	nose.name = 'guest-nose';
+	nose.position.set(c[0] - pivot.x, c[1] - pivot.y, c[2] - pivot.z);
+	nose.scale.set(...r);
+	nose.castShadow = true;
+	head.add(nose);
 }
 
 /** The fox host is scaled so its scarf and head clear a 1.07 m counter (about 1.7 m to the top of its head). */

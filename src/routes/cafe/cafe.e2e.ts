@@ -1,19 +1,32 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-test('the home page leads into the café', async ({ page }) => {
-	await page.goto('/');
-	await page.getByRole('link', { name: 'Kliv in' }).click();
+// these guests have chosen before (picker.e2e.ts covers the first visit)
+test.beforeEach(async ({ page }) => {
+	// the world is drawn by software WebGL here: loading and walking take most of the default 30 s
+	test.slow();
+	await page.addInitScript(() => {
+		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'badger', scarf: 'moss' }));
+	});
+});
+
+test('the café is a door on the square, and its door leads back out onto the square', async ({ page }) => {
+	await page.goto('/town');
+	await page.getByRole('button', { name: 'Gå in på kaféet' }).click();
 	await expect(page).toHaveURL(/\/cafe\/?$/);
 	await expect(page.getByRole('heading', { level: 1, name: 'Kaféet' })).toBeVisible();
 	await expect(page.getByText('Välkommen in!')).toBeVisible();
+	await page.getByRole('button', { name: 'Gå ut på torget' }).click();
+	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
 });
 
-test('the English home page leads into the English café', async ({ page }) => {
-	await page.goto('/en/');
-	await page.getByRole('link', { name: 'Step inside' }).click();
-	await expect(page).toHaveURL(/\/en\/cafe\/?$/);
+test('the English café opens onto the English square', async ({ page }) => {
+	await page.goto('/en/cafe');
 	await expect(page.getByRole('heading', { level: 1, name: 'The café' })).toBeVisible();
+	await page.getByRole('button', { name: 'Step out onto the square' }).click();
+	await expect(page).toHaveURL(/\/en\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'The square' })).toBeVisible({ timeout: 30_000 });
 });
 
 test('the café is drawn in 3D, described for screen readers', async ({ page }) => {

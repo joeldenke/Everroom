@@ -35,6 +35,12 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
 7c. ~~**The café in the clearing**~~ – done: a picture on the home page of the house at dusk with the glasshouse and
     lanterns, built in code (`src/lib/world/clearing/`), rendered by `npm run render:clearing` and committed as WebP
     (addition to ADR 0007).
+7d. **Choose your character** – the guest picks an animal (fox, badger, hare) and a scarf colour, sees it turning,
+    changes it from inside; kept in the browser in a shape that can move to the account and the room. Still to come:
+    the owl and more animals, blinking and a mouth that moves, a coarser mesh for others in a room.
+7e. **Walk outdoors in a town** – a first small town round a square (ADR 0009, `docs/specs/world.md`): streets,
+    façades, lamps, trees, benches to sit on, the café as a door in and out, day and evening, in pieces under the
+    budget. Open questions for the owner are in ADR 0009.
 8. **Together in a room** – presence in real time (ADR 0005), gestures, block, report and hosts, the 2D view.
 9. **Accounts and table talk** – a name and a sign-in link, 18 and over (its own ADR), text talk at a table.
 10. **The card table** – Spanish skitgubbe for two to five, decided in the room object.
