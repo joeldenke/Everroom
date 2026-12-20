@@ -17,9 +17,7 @@ Stack (ADR 0002): SvelteKit (Svelte 5, TypeScript) on Cloudflare Workers (`adapt
 static assets, deployed by Workers Builds on every push to `main`), Paraglide for Swedish (`/`) and English (`/en/`),
 Vitest and Playwright. Live: https://everroom.se (`docs/domain.md`). Rules: `.claude/rules/web.md`; the walkable
 world, town and café (`src/lib/world/`, three.js, ADR 0004/0007/0009): `.claude/rules/world.md`.
-- `src/routes/` – pages and their end-to-end tests (`*.e2e.ts`). `src/lib/` – components and pure logic, tested
-  next to them (`*.spec.ts` in Node, `*.svelte.spec.ts` in Chromium). `messages/` – all texts.
-- `_headers` – security headers for every asset; the CSP is `csp` in `vite.config.ts`.
+- Security headers for every asset are in `_headers`; the CSP is `csp` in `vite.config.ts`.
 
 ## Area rules
 `.claude/rules/<area>.md` holds each area's rules and pitfalls, loaded for files matching its `paths`
@@ -41,12 +39,18 @@ Every line read stays for the rest of the session, and this file is in every cal
   in the PR, `docs/roadmap/`, a spec or a rule file.
 
 ## Workflow
+- **One repository per session:** start a session with Everroom alone. With more repositories its hooks (sync,
+  read and bash guards, the Stop check) and permission rules don't load, and nothing stops a slip.
 - **Latest main first:** the SessionStart hook `.claude/hooks/sync-main.sh` puts the session branch on the latest
   `origin/main`. If it warns, sync by hand before any work.
 - **Design before code:** a new feature or open question starts with `/grill-with-docs`; logic is written with
   `/tdd`, test first. Ship with skill `ship`.
 - Never push to `main`: branch and PR. The PR title becomes a line in the release notes. GitHub: REST only
   (`gh api repos/.../pulls`); GraphQL and `gh pr create` don't work here.
+- **Guards** (`.claude/settings.json`): deny rules for what can't be undone (lost work, force pushes, pushes to
+  `main`, `.env` files); editing the hooks, settings, `scripts/check-q.sh` or the workflows asks the owner first,
+  because they decide what passes. The Stop hook runs `scripts/check-q.sh quick` in cloud sessions and sends Claude
+  back while it fails (three tries). CI (`Check`) runs the full check on every PR. Reviews follow `REVIEW.md`.
 - **Done** means `scripts/check-q.sh` green for the PR's latest commit (lint, types, unit and component tests, build,
   end-to-end with axe), then merged and deployed to Cloudflare. Never say something works without one; say what was not
   tested (a real phone, until the owner has tried it).
