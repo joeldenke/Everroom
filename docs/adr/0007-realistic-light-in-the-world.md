@@ -44,3 +44,7 @@ means no images as inputs: nothing drawn by hand, photographed or made by an ima
 output, and the code that makes it is its source; change the code and render again in the same PR. The phone budget
 above does not apply to such a render (it runs once, offline), only its file sizes do.
 
+## Addition (2026-12-22): all pictures in this style
+The owner rejected a flat drawn picture of the town: every picture of Everroom, also on the website, is the world in
+realistic 3D. The studio of the clearing's picture (sky, materials, exposure, bloom) is shared
+(`src/lib/world/clearing/studio.ts`), so new pictures match it. `docs/brand.md` (*Look*) holds the rule.

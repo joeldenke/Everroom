@@ -1,7 +1,6 @@
 # 0011 – One game framework, decided in the room object
 
-Date: 2026-12-16. Status: proposed (a design pass without the owner; accepted when the owner answers the open
-questions in its PR). Builds on ADR 0005 ("games are decided in the room object").
+Date: 2026-12-16. Status: accepted (the owner, 2026-12-22). Builds on ADR 0005 ("games are decided in the room object").
 
 ## Context
 Everroom will have many games at its tables: card games (skitgubbe first, then vändtia and finns i sjön), patience

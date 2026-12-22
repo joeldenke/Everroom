@@ -1,7 +1,7 @@
 // The café in the clearing: a two-storey Swedish country house in ochre board-and-batten with white trim, six-pane
 // windows, a tiled roof with two chimneys, a gabled porch with a lantern, and the orchid in a lit ground-floor window.
 import * as THREE from 'three';
-import { M, box, cyl, lathe, rnd, rr, sphere, softBox, type Batch } from '../cafe/kit';
+import { M, box, cyl, lathe, rnd, rr, sphere, softBox, type Batch, type PieceKey } from '../cafe/kit';
 import { lantern, orchid } from '../cafe/decor';
 import { K, outdoors, put, slab, type ClearingRecord } from './parts';
 
@@ -27,8 +27,9 @@ export const DOORSTEP = { x: HOUSE.x, z: HOUSE.z + D / 2 + 2.5 } as const;
 const OCHRE = '#d6b77a';
 const WHITE = '#efe9dc';
 const GREEN = '#2f4a3a';
+const CLAY = '#8c4632';
 
-interface Rect {
+export interface Rect {
 	readonly x0: number;
 	readonly x1: number;
 	readonly y0: number;
@@ -36,7 +37,16 @@ interface Rect {
 }
 
 /** Wall from boxes around rectangular openings, in a façade frame (outer surface z = 0, wall towards -z). */
-function wall(b: Batch, x0: number, x1: number, y0: number, y1: number, holes: readonly Rect[], t = 0.22): void {
+export function wall(
+	b: Batch,
+	x0: number,
+	x1: number,
+	y0: number,
+	y1: number,
+	holes: readonly Rect[],
+	t = 0.22,
+	{ color = OCHRE, key = K.paint }: { color?: string; key?: PieceKey } = {},
+): void {
 	const xs = [...new Set([x0, x1, ...holes.flatMap((o) => [o.x0, o.x1])])]
 		.filter((x) => x >= x0 && x <= x1)
 		.sort((a, b2) => a - b2);
@@ -46,28 +56,29 @@ function wall(b: Batch, x0: number, x1: number, y0: number, y1: number, holes: r
 		const cut = holes.filter((o) => o.x0 <= xa + 1e-6 && o.x1 >= xb - 1e-6).sort((a, b2) => a.y0 - b2.y0);
 		let y = y0;
 		for (const o of cut) {
-			slab(b, K.paint, [xa, xb], [y, Math.max(y, o.y0)], [-t, 0], { color: OCHRE, axis: 1 });
+			slab(b, key, [xa, xb], [y, Math.max(y, o.y0)], [-t, 0], { color, axis: 1 });
 			y = Math.max(y, o.y1);
 		}
-		slab(b, K.paint, [xa, xb], [y, y1], [-t, 0], { color: OCHRE, axis: 1 });
+		slab(b, key, [xa, xb], [y, y1], [-t, 0], { color, axis: 1 });
 	}
 }
 
 /** Vertical battens over the boards, skipping the given rectangles; `top` gives the top at x (gables). */
-function battens(
+export function battens(
 	b: Batch,
 	x0: number,
 	x1: number,
 	y0: number,
 	top: (x: number) => number,
 	skip: readonly Rect[],
+	color = OCHRE,
 ): void {
 	for (let x = x0 + 0.13; x < x1 - 0.1; x += 0.24) {
 		const y1 = top(x);
 		if (y1 - y0 < 0.05) continue;
 		const cut = skip.filter((o) => x > o.x0 - 0.03 && x < o.x1 + 0.03).sort((a, b2) => a.y0 - b2.y0);
 		let y = y0;
-		const tint = new THREE.Color(OCHRE).offsetHSL(0, rr(-0.03, 0.02), rr(-0.025, 0.02));
+		const tint = new THREE.Color(color).offsetHSL(0, rr(-0.03, 0.02), rr(-0.025, 0.02));
 		for (const o of cut) {
 			slab(b, K.paint, [x - 0.028, x + 0.028], [y, Math.min(y1, o.y0)], [0, 0.028], { color: tint, axis: 1 });
 			y = Math.max(y, o.y1);
@@ -87,10 +98,10 @@ interface WindowOptions {
 }
 
 /** The skip rectangle of a window's casing, sill and crown. */
-const trimRect = (o: Rect): Rect => ({ x0: o.x0 - 0.16, x1: o.x1 + 0.16, y0: o.y0 - 0.16, y1: o.y1 + 0.4 });
+export const trimRect = (o: Rect): Rect => ({ x0: o.x0 - 0.16, x1: o.x1 + 0.16, y0: o.y0 - 0.16, y1: o.y1 + 0.4 });
 
 /** A six-pane casement window in a white casing with a sill and a crown, set into the wall in a façade frame. */
-function windowAt(b: Batch, C: ClearingRecord, o: Rect, opt: WindowOptions): void {
+export function windowAt(b: Batch, C: ClearingRecord, o: Rect, opt: WindowOptions): void {
 	const w = o.x1 - o.x0;
 	const h = o.y1 - o.y0;
 	const cx = (o.x0 + o.x1) / 2;
@@ -231,7 +242,7 @@ function orchidRoom(b: Batch, C: ClearingRecord, o: Rect): void {
 }
 
 /** A corrugated strip of clay tiles in a slope frame (y up out of the roof, z down the slope). */
-function tileCourse(b: Batch, x0: number, x1: number, z: number, depth: number): void {
+function tileCourse(b: Batch, x0: number, x1: number, z: number, depth: number, clay: string): void {
 	const tile = 0.26;
 	const seg = tile * 2;
 	// short runs of tiles in slightly different clays, staggered from course to course
@@ -248,7 +259,7 @@ function tileCourse(b: Batch, x0: number, x1: number, z: number, depth: number):
 			p.setY(i, 0.045 * Math.pow(Math.abs(Math.sin(Math.PI * u)), 0.7));
 		}
 		g.computeVertexNormals();
-		const c = new THREE.Color('#8c4632').offsetHSL(rr(-0.01, 0.012), rr(-0.05, 0.04), rr(-0.035, 0.03));
+		const c = new THREE.Color(clay).offsetHSL(rr(-0.01, 0.012), rr(-0.05, 0.04), rr(-0.035, 0.03));
 		if (rnd() < 0.08) c.lerp(new THREE.Color('#5a5a3a'), 0.25);
 		// each course tips up at its lower edge so it laps over the next one
 		put(b, K.roof, g, M((s0 + s1) / 2, 0.02, z + depth / 2, -0.07), { color: c, ao: 1 });
@@ -256,29 +267,39 @@ function tileCourse(b: Batch, x0: number, x1: number, z: number, depth: number):
 }
 
 /** One slope of a roof in a slope frame: boards under, tile courses on top, white barge boards and a fascia. */
-function slope(b: Batch, half: number, length: number, fasciaColor = WHITE): void {
+function slope(b: Batch, half: number, length: number, clay: string, fasciaColor = WHITE): void {
 	slab(b, K.trim, [-half, half], [-0.16, 0], [0, length], { color: '#d9d1c2', ao: 0.8 });
 	const course = 0.3;
 	for (let z = length - course; z > -course; z -= course)
-		tileCourse(b, -half + 0.03, half - 0.03, Math.max(0, z), course + 0.05);
+		tileCourse(b, -half + 0.03, half - 0.03, Math.max(0, z), course + 0.05, clay);
 	for (const s of [-1, 1])
 		slab(b, K.trim, [s * half - 0.025, s * half + 0.025], [-0.24, 0.08], [0, length], { color: fasciaColor });
 	slab(b, K.trim, [-half - 0.03, half + 0.03], [-0.26, 0.02], [length - 0.03, length + 0.02], { color: fasciaColor });
 }
 
 /** A gable roof with its ridge along x: ridge height `ridge`, half span `hs` (at the walls), pitch, overhangs. */
-function gableRoof(b: Batch, ridge: number, hw: number, hs: number, pitch: number, ov: number, ovg: number): void {
+export function gableRoof(
+	b: Batch,
+	ridge: number,
+	hw: number,
+	hs: number,
+	pitch: number,
+	ov: number,
+	ovg: number,
+	clay = CLAY,
+	ridgeClay = '#7e3e2c',
+): void {
 	const length = (hs + ov) / Math.cos(pitch);
 	for (const s of [1, -1])
 		b.at(M(0, ridge, 0, 0, s > 0 ? 0 : Math.PI, 0), () => {
 			b.at(M(0, 0, 0, pitch), () => {
-				slope(b, hw + ovg, length);
+				slope(b, hw + ovg, length, clay);
 			});
 		});
 	// ridge tiles
 	for (let x = -hw - ovg; x < hw + ovg - 0.05; x += 0.4)
 		put(b, K.roof, cyl(0.12, 0.13, 0.42, 14), M(x + 0.2, ridge + 0.05, 0, 0, 0, Math.PI / 2), {
-			color: new THREE.Color('#7e3e2c').offsetHSL(0, 0, rr(-0.04, 0.03)),
+			color: new THREE.Color(ridgeClay).offsetHSL(0, 0, rr(-0.04, 0.03)),
 			ao: 1,
 		});
 }
@@ -476,7 +497,7 @@ function porch(b: Batch, C: ClearingRecord): void {
 }
 
 /** The front door: two green leaves with raised panels and glazed tops, a lit fanlight, brass handles. */
-function door(b: Batch, C: ClearingRecord, o: Rect): void {
+export function door(b: Batch, C: ClearingRecord, o: Rect, color = GREEN): void {
 	const w = o.x1 - o.x0;
 	const cx = (o.x0 + o.x1) / 2;
 	const fan = o.y1 - 0.45;
@@ -512,7 +533,7 @@ function door(b: Batch, C: ClearingRecord, o: Rect): void {
 	const lw = w / 2 - 0.01;
 	for (const s of [-1, 1]) {
 		const x = cx + (s * w) / 4;
-		const G = { color: GREEN };
+		const G = { color };
 		const gy0 = o.y0 + 1.24;
 		const gy1 = fan - 0.2;
 		// stiles and rails around the glazed pane, solid below
@@ -546,7 +567,7 @@ function door(b: Batch, C: ClearingRecord, o: Rect): void {
 }
 
 /** An iron lantern on a bracket, in a façade frame: x along the wall, y the lantern's foot. */
-function wallLantern(b: Batch, C: ClearingRecord, x: number, y: number): void {
+export function wallLantern(b: Batch, C: ClearingRecord, x: number, y: number): void {
 	const I = { color: '#ffffff' };
 	slab(b, K.iron, [x - 0.06, x + 0.06], [y - 0.25, y + 0.15], [0.03, 0.06], I);
 	put(b, K.iron, box(0.025, 0.025, 0.3), M(x, y - 0.02, 0.2), I);

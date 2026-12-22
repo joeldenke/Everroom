@@ -18,7 +18,8 @@ Everroom is a kind universe shaped like an old café that never closes. These be
 7. **Rooted like a plant.** Everroom grows slowly, from the roots, with the seasons. Calm over urgent: no streaks,
    no endless feed, no notifications that pull people back. A visit can be short and still be good.
 8. **Privacy first.** No tracking, no ads, no selling attention; we store the least we need and say so plainly.
-9. **Beautiful and old-fashioned on purpose.** Warm wood, paper, lamplight, plants and hand-drawn lines. Craft over
-   trends: it should feel like a place that has always been there.
+9. **Beautiful and old-fashioned on purpose.** Warm wood, paper, lamplight and plants, in light and materials that look real.
+   Everroom is one place: every picture of it shows the same world a guest can walk into, never another style. Craft
+   over trends: it should feel like a place that has always been there.
 10. **Made for the phone in your hand.** Small screens, short visits and slow networks come first.
 11. **Small and polished over big and rough.** Ship one thing that feels finished before starting the next.

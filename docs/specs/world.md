@@ -1,7 +1,7 @@
 # The world
 
 What the 3D world does. Decided with the owner in `/grill-with-docs` (roadmap item 6); talking and games
-proposed in a design pass (2026-12-16) that awaits the owner's answers; words from `GLOSSARY.md`;
+designed 2026-12-16 and decided by the owner 2026-12-22 (billiards and pinball still proposed); words from `GLOSSARY.md`;
 why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and materials), 0010 (talk), 0011
 (games) and 0012 (billiards and pinball physics).
 
@@ -19,10 +19,15 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 ## The town (roadmap 7e)
 - A Swedish small town round a cobbled square (about 24 × 18 m) with a stone fountain, benches and four lindens.
   Three short streets leave it: Skogsgatan west to the forest's edge (where guests arrive), Storgatan east and
-  Kyrkogatan south, each closed by a house at its end. About 70 × 35 m to walk in at first; `townplan.ts` is where
-  everything stands.
-- Houses of two or three storeys in plaster or painted boards (ochre, falu red, pale yellow, sage, pale blue), tiled
-  or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale slabs along every
+  Kyrkogatan south. The first two are closed by a house; Kyrkogatan comes out at the stream. About 70 × 45 m to walk
+  in; `townplan.ts` is where everything stands.
+- **The stream** (*ån*) runs east–west past Kyrkogatan's end, six metres wide between granite quays with iron rails
+  and wooden houses on both sides. An arched stone bridge, level with the quays, is the only way over. The café's
+  **terrace** stands on posts over the water: three tables (two, four and three chairs) with candles under strings of
+  lamps. A terrace table is a table like the café's, so its chairs join its talk (roadmap 13). Two benches across the
+  water look at it. The water mirrors the town once the guest is on Kyrkogatan or the quays.
+- An old wooden town: houses of two storeys in painted boards (falu red, ochre, pale yellow, sage, pale blue), a few
+  plastered, tiled or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale slabs along every
   front. Street lamps of black iron, birches along the streets, the spruces of the forest. All of it built in code
   (`src/lib/world/town/`), no model or image files.
 - **The café is one of the doors.** Walking up to its door goes in (to `/cafe`); inside, walking back out through
@@ -33,7 +38,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, windows dark; in the
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
   cobbles (the four nearest are real lights).
-- **The 2D view** has the same actions: the benches by place, sit and stand, and *Go into the café*.
+- **The 2D view** has the same actions: the benches and terrace tables by place, sit and stand, and *Go into the café*.
 - **In pieces:** the town and the café are separate pages; each loads only its own drawing. The world's code counts
   both places, the picker and the animal worker together against the budget (`scripts/world-size.mjs`).
 
@@ -42,7 +47,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   is written beside the view, not spoken.
 - Places: the seven café tables, the counter (three stools), the sofa corner (the Chesterfield and the oxblood sofa
   round the coffee table), the window sofa, and three armchairs (two velvet by the rug, one leather by the window)
-  that belong to no table. The counter's back is closed to guests until the apron (roadmap 14).
+  that belong to no table. The counter's back is closed to guests until the apron (roadmap 16).
 - An on-screen stick in the lower left walks the guest the way it is dragged, as fast as it is pushed, for as long
   as it is held; its directions are as the camera saw them when it was grabbed.
 - Tapping a chair walks the guest to its side and sits it down; tapping anywhere else walks towards it, around the
@@ -65,16 +70,16 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   radio buttons, so keyboard and screen readers get the real thing; the preview is described in words.
 - **What is kept:** only `{ v: 1, animal, scarf }` under `everroom.look` in the browser's local storage, said in the
   picker. Names from fixed lists, never colours or free text, so the same record can later live on the account
-  (roadmap 8) and be sent to others in a room (roadmap 9), where every client reads it through one check
+  (roadmap 12) and be sent to others in a room (roadmap 8), where every client reads it through one check
   (`parseLook`) and draws the scarf in its own palette. Where storage is closed (private mode) the guest still
   chooses and is told it will not be remembered.
 - **How the animals are made:** soft bodies from signed distance shapes meshed with surface nets
   (`src/lib/world/animals/`, skill `pbr-character-lab`), painted fur with baked occlusion, sheen, glossy eyes. They
   are meshed in the guest's browser, in a worker, once per visit (about 0.3–0.5 s each on a laptop); about 40,000
-  triangles for one's own guest, close up. Others in a room will need a coarser mesh (roadmap 9).
+  triangles for one's own guest, close up. Others in a room will need a coarser mesh (roadmap 8).
 - A guest's name shows only to those at the same table; elsewhere others see the animal.
 - Anyone can walk in, look around and make gestures without an account. Talking needs an account: a name and a
-  sign-in link by email, 18 and over (its own ADR when talk is built).
+  passkey, 18 and over (its own ADR when talk is built).
 
 ## Places in the world
 - **The town** is where guests walk outdoors: streets, a square, benches. **Cafés** are the larger, livelier houses
@@ -93,7 +98,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - Behind the counter hang two aprons. Any guest can put one on and be the café's barista: serve a cup to someone (a
   gesture, no account needed) and talk with people (an account, as for all talk). Put it down any time.
 
-## Together in a room (roadmap 9)
+## Together in a room (roadmap 8)
 - **Presence in real time** (ADR 0005): guests see each other walk, sit, stand and make gestures. The room is told
   *intentions*, not a stream of positions: where a guest was tapped to walk, a chair to sit on, and, while the stick
   is held, its direction when it changes (at most four times a second). Every client walks the others there with the
@@ -104,11 +109,23 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - When a room or the whole free tier is full for the day, the world says so calmly (*The café is resting; the
   website is open*), and the 2D view and the website still work.
 
-## Talking (roadmap 10, ADR 0010)
+## Coffee (roadmap 9)
+- A guest orders at the counter, carries the cup to a seat and drinks: a sip now and then, and the cup can be raised
+  to someone. The cup stands on the table while the guest plays. It costs nothing, and nothing is counted or earned.
+- No account is needed, and everything can be done from the 2D view too.
+
+## The host's dialogue (roadmap 10)
+- Walking up to the fox host, or choosing it in the 2D view, opens a dialogue: a short line and two to four fixed
+  answers as buttons. The host greets, takes the coffee order, points out a free table and says how things work.
+- Every line is written in `messages/`, in both languages; no AI, no free text, and nothing said is kept. It is a
+  small tree of data with pure logic, so other hosts can get their own. It never holds the guest: Escape or walking
+  away ends it.
+
+## Talking (roadmap 13, ADR 0010; gestures and kind phrases from roadmap 8)
 - **Where:** text talk only at a table, with the guests at that table. Everywhere else (the rest of the room, the
   square, benches, armchairs) only gestures. No voice and no private messages between strangers, and no friend list
   in the first version (open question in the PR that made this).
-- **Who:** talking needs an account (a name, a sign-in, 18 and over; its own ADR in roadmap 8). Without an account a
+- **Who:** talking needs an account (a name, a sign-in, 18 and over; its own ADR in roadmap 12). Without an account a
   guest at a table can still play, make gestures and use the kind phrases. The table shows a quiet *Sign in to talk*
   where the input would be.
 - **A line** is at most 200 characters, plain text, no links (a line with a web address is not sent), no images. One
@@ -206,6 +223,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   suspend an account. A host's mute covers talk, kind phrases and gestures.
 - Plainly abusive words are filtered by a word list (no AI), one list per language in the repo, matched on whole
   words after folding case, accents and digits used as letters. Names pass the same list.
+- Until accounts exist (roadmap 12) there are no hosts: the room has no free text, and the owner alone reads reports.
 - With no host in, a guest reported by three different accounts is muted for a day until a host reviews it. The
   owner gets a calm daily summary, no push.
 

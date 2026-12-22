@@ -51,13 +51,19 @@ Old-fashioned, cosy and rooted in nature: a reading room, a greenhouse and a caf
   (orchid, fern, ivy) as ornament at the edges, never behind text.
 - **Light:** one warm light source per picture, from a lamp or a window. Day is greenhouse light; night is lamplight
   against deep forest. Night is not a dark theme of day; it is the same room after sunset.
-- **Pictures:** drawn, not photographed; no stock people, no generated images. Drawn in code with the vendored
-  `illustration-*` skills in this palette. The hero (`docs/art/hero.svg`, from `art/hero.mjs`): a fox host at the
-  café table by the night window, a game between two mugs, a free chair under the lamp, the orchid on the sill. Change the script, never
-  the SVG.
-- **The world in 3D** (ADR 0007): realistic, physically based light and materials, built in code: old American
-  oak, velvet, brass, marble, lanterns and plants, warm lamplight at night and greenhouse light by day. Pictures on
-  the website stay drawn.
+- **Pictures are the world in 3D** (ADR 0007, owner's decision 2026-12-22): every picture of Everroom, on the website
+  too, is rendered from our own code with realistic, physically based light and materials. "Draw" or "rita" a place
+  means this, never a flat or cartoon drawing. The house in the clearing (home page) sets the look outdoors and the
+  café sets the realism indoors; a new picture is taken in the same studio (`src/lib/world/clearing/studio.ts`).
+  No photos, stock people or image models. Hand-drawn SVG only when the owner asks for it by name, and for small marks
+  and ornament; `docs/art/hero.svg` is from before this and is not a model for new pictures.
+- **Materials:** old American oak, velvet, brass, marble, lanterns and plants, warm lamplight at night and greenhouse
+  light by day.
+- **The town is an old Swedish wooden town:** low houses in falu red board and batten, ochre and pale oil paint, white
+  trim and pilasters, clay tiles, gutters, climbing roses and flower boxes, wrought-iron signs, granite setts laid in
+  arcs, fieldstones along the walls. The owner's photos of Eksjö are inspiration for the style; never copy a real
+  house, sign or name.
+- **The animals** keep their round, friendly shapes but have real fur, cloth and light.
 - **Motion:** slow and small (a flickering lamp, steam, a leaf). Off under reduced motion.
 
 ## Never

@@ -73,13 +73,13 @@
 	"cafe_change_short": "Change animal",
 	"town_title": "The square",
 	"town_page_title": "The square – Everroom",
-	"town_description": "Walk around Everroom's little town: a cobbled square, lamps and lindens, and the café on the north side.",
+	"town_description": "Walk around Everroom's little town: a cobbled square, lamps and lindens, the café on the north side and tables on a terrace over the stream.",
 	"town_intro": "You have stepped out of the forest into a little town. The café is on the north side of the square, where the window is lit.",
-	"town_hint": "Tap where you want to go, or hold the stick in the lower left and drag the way you want to walk. Tap a bench to sit down. Walk up to the café's door to go in. With a keyboard: the arrow keys walk, Tab leads to the benches and the door.",
+	"town_hint": "Tap where you want to go, or hold the stick in the lower left and drag the way you want to walk. Tap a bench or a chair to sit down. Walk up to the café's door to go in. With a keyboard: the arrow keys walk, Tab leads to the benches and the door.",
 	"town_view_label": "The town in 3D, seen from above and behind you. Everything you can do here is also in the list below.",
 	"town_loading": "Lighting the street lamps …",
 	"town_no_3d": "Your browser can't show the town in 3D right now. Everything is still here below.",
-	"town_places_heading": "Benches in town",
+	"town_places_heading": "Benches and tables in town",
 	"town_status_standing": "You're standing in the town.",
 	"town_go_in": "Go into the café",
 	"cafe_go_out": "Step out onto the square",
@@ -87,5 +87,9 @@
 	"place_fountain": "The benches round the fountain",
 	"place_lindens": "The benches under the lindens",
 	"place_storgatan": "The benches on Storgatan",
-	"place_cafeView": "The bench across from the café"
+	"place_cafeView": "The bench across from the café",
+	"place_terraceWest": "The table on the terrace, nearest the bridge",
+	"place_terraceMiddle": "The table in the middle of the terrace",
+	"place_terraceEast": "The table at the far end of the terrace",
+	"place_quay": "The benches across the stream"
 }

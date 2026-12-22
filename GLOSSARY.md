@@ -16,6 +16,8 @@ still open.
 - **Town** – the outdoor part of the world: a small Swedish town of streets and a square that a guest walks in and
   where the cafés are doors. Not a real-world place (that is a **Place**).
 - **Square** – the town's cobbled middle (*torget*), with the fountain and benches; the café is on its north side.
+- **Stream** – the water (*ån*) at the end of Kyrkogatan, crossed on the stone bridge; quays run along it.
+- **Terrace** – the café's wooden deck over the stream (*bryggan*), with tables like the ones indoors.
 - **Bench** – a seat outdoors in the town. Like an armchair it joins no talk.
 - **The fox host** – the fox who stands by the counter in every café and welcomes guests with a few written lines.
   A figure of the house, not a guest and not a **Host**; it does not chat.

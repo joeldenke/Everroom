@@ -1,7 +1,6 @@
 # 0010 – Talk is text at the table; no voice
 
-Date: 2026-12-16. Status: proposed (a design pass without the owner; accepted when the owner answers the open
-questions in its PR). Sharpens ADR 0005 on where a table's last lines live.
+Date: 2026-12-16. Status: accepted (the owner, 2026-12-22). Sharpens ADR 0005 on where a table's last lines live.
 
 ## Context
 The owner asked how guests can talk with each other and then play together. The spec already says that talk is text

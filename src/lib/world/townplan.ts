@@ -1,12 +1,14 @@
-// The town as plain data: a small Swedish town round a cobbled square, with the café on its north side. Houses,
+// The town as plain data: an old Swedish wooden town round a cobbled square, with the café on its north side. Houses,
 // lamps, trees, benches and the fountain stand where this file says; walking, sitting and the 2D view read it, and
 // the drawing in `town/` builds from the same numbers. No three.js here.
 // Axes (metres): x east, z south, y up. The square is x −12..12, z −9..9; streets leave it west (towards the forest),
-// east and south. A rotation `ry` turns a house's front (local +z) to face (sin ry, cos ry).
+// east and south; Kyrkogatan, the south one, comes out on a quay by the stream, with a stone bridge over it and a
+// café terrace on the water. A rotation `ry` turns a house's front (local +z) to face (sin ry, cos ry).
 import type { Bounds, Ground, View } from './ground.js';
-import type { Footprint, Placed, Seat } from './layout.js';
+import { CAFE_TABLE_RADIUS, type Footprint, type Placed, type Seat } from './layout.js';
 
-export type TownPlaceId = 'cafeView' | 'fountain' | 'lindens' | 'storgatan';
+export type TerraceTableId = 'terraceWest' | 'terraceMiddle' | 'terraceEast';
+export type TownPlaceId = 'cafeView' | 'fountain' | 'lindens' | 'storgatan' | 'quay' | TerraceTableId;
 
 export interface House {
 	/** Centre of the house's footprint. */
@@ -24,6 +26,8 @@ export interface House {
 	readonly roof: 'tile' | 'slate';
 	/** Plaster or painted boards. */
 	readonly cladding: 'plaster' | 'boards';
+	/** Windows on the end walls too, where they look out over open ground. */
+	readonly ends?: boolean;
 	/** Where the street door is, along the façade from its centre, or null for none. */
 	readonly door: number | null;
 }
@@ -59,7 +63,7 @@ const plain = (
 	wall,
 	trim: '#f1ece0',
 	roof: 'tile',
-	cladding: 'plaster',
+	cladding: 'boards',
 	door: 0,
 	...more,
 });
@@ -90,40 +94,96 @@ export const HOUSES: readonly House[] = [
 	CAFE_HOUSE,
 	// the north side of the square, east of the café
 	...row({ x: 0, z: -9, ry: SOUTH }, [
-		[0, 6, plain('#e3c27a', 3)],
-		[6, 12, plain('#a9b99a', 2, { door: -1.2 })],
+		[0, 6, plain('#8c2f22', 2)],
+		[6, 12, plain('#e3c27a', 2, { door: -1.2, cladding: 'plaster' })],
 	]),
 	// the south side, either side of Kyrkogatan (seen from the square: east to west)
 	...row({ x: 12, z: 9, ry: NORTH }, [
 		[0, 4.5, plain('#9db1c0', 2, { roof: 'slate' })],
-		[4.5, 9, plain('#d79a52', 3)],
+		[4.5, 9, plain('#d79a52', 2)],
 		[15, 19.5, plain('#f0ead9', 2, { door: 1 })],
-		[19.5, 24, plain('#9b3a2c', 2, { cladding: 'boards', trim: '#f4efe4' })],
+		[19.5, 24, plain('#9b3a2c', 2, { trim: '#f4efe4' })],
 	]),
 	// the square's west side, north and south of Skogsgatan
-	...row({ x: -12, z: -3.5, ry: EAST }, [[0, 5.5, plain('#d8a7a0', 2)]]),
+	...row({ x: -12, z: -3.5, ry: EAST }, [[0, 5.5, plain('#d6b77a', 2)]]),
 	...row({ x: -12, z: 9, ry: EAST }, [[0, 5.5, plain('#b9c4a4', 2, { roof: 'slate' })]]),
 	// the square's east side, north and south of Storgatan
-	...row({ x: 12, z: 3.5, ry: WEST }, [[0, 5.5, plain('#c46b4a', 2)]]),
-	...row({ x: 12, z: -9, ry: WEST }, [[0, 5.5, plain('#efd9a0', 3)]]),
+	...row({ x: 12, z: 3.5, ry: WEST }, [[0, 5.5, plain('#8c2f22', 2)]]),
+	...row({ x: 12, z: -9, ry: WEST }, [[0, 5.5, plain('#efd9a0', 2)]]),
 	// Skogsgatan, out towards the forest
-	...row({ x: -27, z: -3.5, ry: SOUTH }, [[0, 7, plain('#9b3a2c', 2, { cladding: 'boards' })]]),
-	...row({ x: -20, z: 3.5, ry: NORTH }, [[0, 7, plain('#e8dcc0', 2, { cladding: 'boards', roof: 'slate' })]]),
+	...row({ x: -27, z: -3.5, ry: SOUTH }, [[0, 7, plain('#9b3a2c', 2)]]),
+	...row({ x: -20, z: 3.5, ry: NORTH }, [[0, 7, plain('#e8dcc0', 2, { roof: 'slate' })]]),
 	// Storgatan, east
 	...row({ x: 20, z: -3.5, ry: SOUTH }, [
-		[0, 6, plain('#cfae6b', 3)],
+		[0, 6, plain('#cfae6b', 2)],
 		[6, 12, plain('#8fa7a0', 2)],
 	]),
 	...row({ x: 32, z: 3.5, ry: NORTH }, [
 		[0, 5, plain('#e7d2b8', 2)],
-		[5, 12, plain('#b25843', 3, { door: -1.5 })],
+		[5, 12, plain('#93372a', 2, { door: -1.5 })],
 	]),
-	...row({ x: 34, z: -5, ry: WEST }, [[0, 10, plain('#f2e6c4', 3, { roof: 'slate', door: 0 })]]),
+	...row({ x: 34, z: -5, ry: WEST }, [[0, 10, plain('#f2e6c4', 2, { roof: 'slate', cladding: 'plaster' })]]),
 	// Kyrkogatan, south
-	...row({ x: -3, z: 23, ry: EAST }, [[0, 6, plain('#c9b68d', 2)]]),
-	...row({ x: 3, z: 17, ry: WEST }, [[0, 6, plain('#a7bfb3', 2, { cladding: 'boards' })]]),
-	...row({ x: 6, z: 26, ry: NORTH }, [[0, 12, plain('#ede3cf', 3, { door: 0 })]]),
+	...row({ x: -3, z: 23, ry: EAST }, [[0, 6, plain('#c9b68d', 2, { ends: true })]]),
+	// the quay's north side, looking over the stream
+	...row({ x: -18, z: 23, ry: SOUTH }, [[0, 7, plain('#d6a75c', 2, { d: 6 })]]),
+	...row({ x: 3, z: 23, ry: SOUTH }, [
+		[0, 8, plain('#8c2f22', 2, { d: 6, door: 0.9 })],
+		[8, 15, plain('#e3cf9c', 2, { d: 6, roof: 'slate' })],
+	]),
+	// and across the water
+	...row({ x: 18, z: 36.5, ry: NORTH }, [
+		[0, 7, plain('#9b3a2c', 2, { d: 7 })],
+		[7, 14, plain('#e9dfc6', 2, { d: 7 })],
+		[14, 21, plain('#a7bfb3', 2, { d: 7 })],
+		[21, 28, plain('#93372a', 2, { d: 7 })],
+		[28, 36, plain('#d9b36a', 2, { d: 7, roof: 'slate' })],
+	]),
 ];
+
+/** The stream: its banks run east–west, and the water lies this far under the quays. */
+export const STREAM = { minZ: 27, maxZ: 33, surface: -1.05, bed: -1.9 } as const;
+/** The stone bridge at Kyrkogatan's end: level with the quays, so walking stays flat; an arch underneath. */
+export const BRIDGE = { x: 0, w: 4, parapet: 0.32, height: 0.85 } as const;
+/** The café terrace: a wooden deck on posts, out from the north quay over the water. */
+export const TERRACE = { minX: 3.6, maxX: 12.4, minZ: STREAM.minZ, maxZ: 30.05 } as const;
+
+export interface TerraceTable {
+	readonly id: TerraceTableId;
+	readonly x: number;
+	readonly z: number;
+	/** The first chair's direction from the table; the others stand evenly round it. */
+	readonly turn: number;
+	readonly chairs: number;
+}
+export const TERRACE_TABLES: readonly TerraceTable[] = [
+	{ id: 'terraceWest', x: 5.2, z: 28.75, turn: Math.PI / 2, chairs: 2 },
+	{ id: 'terraceMiddle', x: 7.95, z: 28.7, turn: 0.45, chairs: 4 },
+	{ id: 'terraceEast', x: 10.8, z: 28.75, turn: -0.35, chairs: 3 },
+];
+/** From a terrace table's middle to its chairs. */
+const CHAIR_OUT = 0.68;
+const CHAIR = { r: 0.24, seat: 0.46 } as const;
+
+/** Every chair on the terrace, turned to its table. */
+function terraceSeats(): Seat<TownPlaceId>[] {
+	return TERRACE_TABLES.flatMap((t) =>
+		Array.from({ length: t.chairs }, (_, i): Seat<TownPlaceId> => {
+			const a = t.turn + (i * 2 * Math.PI) / t.chairs;
+			return {
+				id: `${t.id}-${String(i + 1)}`,
+				place: t.id,
+				table: t.id,
+				kind: 'chair',
+				x: t.x + Math.sin(a) * CHAIR_OUT,
+				z: t.z + Math.cos(a) * CHAIR_OUT,
+				facing: a + Math.PI,
+				height: CHAIR.seat,
+			};
+		}),
+	);
+}
+export const TERRACE_SEATS: readonly Seat<TownPlaceId>[] = terraceSeats();
 
 /** The fountain in the middle of the square: a round stone basin. */
 export const FOUNTAIN = { x: 0, z: 0, r: 1.7 } as const;
@@ -132,7 +192,9 @@ export interface Bench extends Placed {
 	readonly place: TownPlaceId;
 }
 
-/** Benches: one across the square from the café; four round the fountain; two under the lindens; two on Storgatan. */
+/**
+ * Benches: one across the square from the café; four round the fountain; two under the lindens; two on
+ * Storgatan; two across the stream, looking at the terrace. */
 export const BENCHES: readonly Bench[] = [
 	{ x: CAFE_HOUSE.x + 1.6, z: 4.8, ry: Math.PI, place: 'cafeView' },
 	{ x: 0, z: -4.2, ry: 0, place: 'fountain' },
@@ -143,6 +205,8 @@ export const BENCHES: readonly Bench[] = [
 	{ x: 9.6, z: 6.8, ry: (-3 * Math.PI) / 4, place: 'lindens' },
 	{ x: 22, z: -2.7, ry: 0, place: 'storgatan' },
 	{ x: 28, z: 2.7, ry: Math.PI, place: 'storgatan' },
+	{ x: 6, z: 35.7, ry: Math.PI, place: 'quay' },
+	{ x: -8, z: 35.7, ry: Math.PI, place: 'quay' },
 ];
 export const BENCH = { width: 1.7, depth: 0.62, seat: 0.45 } as const;
 
@@ -166,6 +230,17 @@ export const TREES: readonly Tree[] = [
 	{ x: 25, z: -2.8, kind: 'birch', h: 8.2 },
 	{ x: -2.3, z: 14, kind: 'birch', h: 7 },
 	{ x: 2.3, z: 20, kind: 'birch', h: 7.6 },
+	// along the stream, where the quays end
+	{ x: -21, z: 24.6, kind: 'birch', h: 8.4 },
+	{ x: -23.5, z: 35.2, kind: 'birch', h: 9 },
+	{ x: -29, z: 25.4, kind: 'spruce', h: 12 },
+	{ x: -31, z: 36.5, kind: 'spruce', h: 13.5 },
+	{ x: 20.8, z: 25, kind: 'birch', h: 8.8 },
+	{ x: 22.5, z: 35, kind: 'birch', h: 7.8 },
+	{ x: 27.5, z: 25.2, kind: 'birch', h: 9.2 },
+	{ x: 30, z: 35.6, kind: 'spruce', h: 12.5 },
+	{ x: 36, z: 25, kind: 'spruce', h: 13 },
+	{ x: 38, z: 36, kind: 'spruce', h: 14 },
 	...forest(),
 ];
 
@@ -203,7 +278,12 @@ export const LAMPS: readonly { readonly x: number; readonly z: number }[] = [
 	{ x: 32, z: 2.9 },
 	{ x: -2.5, z: 12 },
 	{ x: 2.5, z: 18 },
-	{ x: -2.5, z: 24 },
+	{ x: -2.7, z: 25.9 },
+	{ x: 13.4, z: 25.9 },
+	{ x: -13, z: 25.9 },
+	{ x: 2.9, z: 34.1 },
+	{ x: 14, z: 34.1 },
+	{ x: -12, z: 34.1 },
 ];
 
 /** Where the guest steps out of the forest onto Skogsgatan, facing the square. */
@@ -225,23 +305,43 @@ export function atCafeDoor(p: { readonly x: number; readonly z: number }): boole
 
 // ------------------------------------------------------------------ derived: seats, footprints, the ground
 
-const FLOOR: Bounds = { minX: -34, maxX: 33, minZ: -9, maxZ: 25 };
+const FLOOR: Bounds = { minX: -34, maxX: 33, minZ: -9, maxZ: 36.5 };
 
 /** The blocks behind the houses, so nobody walks between or behind them. */
 const BLOCKS: readonly Footprint[] = [
 	box(-24, -21.75, 24, 36.5), // north of Skogsgatan and the square's west side
 	box(0, -25, 24, 32), // north of the square
 	box(24, -21.75, 24, 36.5), // north of Storgatan
-	box(-28, 25, 32, 43), // south of Skogsgatan
-	box(-7.5, 27.75, 9, 37.5), // west of Kyrkogatan
-	box(28, 25, 32, 43), // south of Storgatan
-	box(7.5, 27.75, 9, 37.5), // east of Kyrkogatan
-	box(0, 32.5, 24, 15), // south end of Kyrkogatan
+	span(-44, -12, 3.5, 23), // south of Skogsgatan
+	span(-12, -3, 9, 23), // west of Kyrkogatan
+	span(12, 44, 3.5, 23), // south of Storgatan
+	span(3, 12, 9, 23), // east of Kyrkogatan
+	span(-44, -18, 23, 50), // where the quays end, west
+	span(18, 44, 23, 50), // and east
 	box(43.5, 0, 21, 20), // east end of Storgatan
 ];
 
 function box(x: number, z: number, w: number, d: number, ry = 0): Footprint {
 	return { shape: 'box', x, z, w, d, ry };
+}
+
+/** The same from its edges. */
+function span(x0: number, x1: number, z0: number, z1: number): Footprint {
+	return box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0);
+}
+
+/** The water nobody walks on: all of the stream but the bridge between its parapets and the terrace. */
+function water(): Footprint[] {
+	const { minZ, maxZ } = STREAM;
+	const west = BRIDGE.x - BRIDGE.w / 2 + BRIDGE.parapet;
+	const east = BRIDGE.x + BRIDGE.w / 2 - BRIDGE.parapet;
+	const rail = 0.12;
+	return [
+		span(-44, west, minZ, maxZ),
+		span(east, TERRACE.minX + rail, minZ, maxZ),
+		span(TERRACE.minX, TERRACE.maxX, TERRACE.maxZ - rail, maxZ),
+		span(TERRACE.maxX - rail, 44, minZ, maxZ),
+	];
 }
 
 function benchSeats(): Seat<TownPlaceId>[] {
@@ -269,21 +369,31 @@ function benchSeats(): Seat<TownPlaceId>[] {
 }
 
 function footprints(): Footprint[] {
-	const f: Footprint[] = [...BLOCKS];
+	const f: Footprint[] = [...BLOCKS, ...water()];
 	for (const h of HOUSES) f.push(box(h.x, h.z, h.w, h.d, h.ry));
 	f.push({ shape: 'circle', x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r });
 	for (const b of BENCHES) f.push(box(b.x, b.z, BENCH.width, BENCH.depth, b.ry));
 	for (const t of TREES) f.push({ shape: 'circle', x: t.x, z: t.z, r: t.kind === 'spruce' ? 0.9 : 0.45 });
 	for (const l of LAMPS) f.push({ shape: 'circle', x: l.x, z: l.z, r: 0.14 });
+	for (const t of TERRACE_TABLES) f.push({ shape: 'circle', x: t.x, z: t.z, r: CAFE_TABLE_RADIUS });
+	for (const c of TERRACE_SEATS) f.push({ shape: 'circle', x: c.x, z: c.z, r: CHAIR.r, seat: c.id });
 	return f;
 }
 
-export const TOWN_SEATS: readonly Seat<TownPlaceId>[] = benchSeats();
-export const TOWN_PLACES: readonly TownPlaceId[] = ['cafeView', 'fountain', 'lindens', 'storgatan'];
+export const TOWN_SEATS: readonly Seat<TownPlaceId>[] = [...benchSeats(), ...TERRACE_SEATS];
+export const TOWN_PLACES: readonly TownPlaceId[] = [
+	'cafeView',
+	'fountain',
+	'lindens',
+	'storgatan',
+	...TERRACE_TABLES.map((t) => t.id),
+	'quay',
+];
 const TOWN_FOOTPRINTS = footprints();
 /** What stops the camera: houses and the blocks behind them, lamp posts and tree trunks (never between it and the guest). */
 const TALL: readonly Footprint[] = [
-	...TOWN_FOOTPRINTS.filter((f) => f.shape === 'box' && (f.w > 3 || f.d > 3)),
+	...BLOCKS,
+	...HOUSES.map((h) => box(h.x, h.z, h.w, h.d, h.ry)),
 	...LAMPS.map((l): Footprint => ({ shape: 'circle', x: l.x, z: l.z, r: 0.12 })),
 	...TREES.map((t): Footprint => ({ shape: 'circle', x: t.x, z: t.z, r: 0.25 })),
 ];

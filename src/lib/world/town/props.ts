@@ -1,7 +1,7 @@
 // Everything in the town that is not a house: cobbled streets and stone pavements, the forest floor, street lamps,
 // benches, the fountain and the trees (lindens, birches, the spruces of the forest), all from townplan.ts.
 import * as THREE from 'three';
-import { BENCH, BENCHES, FOUNTAIN, HOUSES, LAMPS, TREES, type Tree } from '../townplan';
+import { BENCH, BENCHES, FOUNTAIN, HOUSES, LAMPS, STREAM, TREES, type Tree } from '../townplan';
 import { type At, Kit, matrix, seeded, SHAPES } from './kit';
 
 /** Lamp-head height, for the lights. */
@@ -10,28 +10,50 @@ export const LAMP_Y = 3.55;
 const taper = new THREE.CylinderGeometry(0.6, 1, 1, 10);
 const cone = new THREE.ConeGeometry(1, 1, 9);
 
+/** The ground north and south of the stream (from z, to z). */
+const BANKS = [
+	[-50, STREAM.minZ],
+	[STREAM.maxZ, 50],
+] as const;
+
 export function buildGround(kit: Kit): void {
-	kit.put(
-		'cobble',
-		new THREE.PlaneGeometry(110, 100),
-		matrix({ p: [0, 0, 0], r: [-Math.PI / 2, 0, 0] }),
-		(x, _y, z) => {
-			const v = 0.62 + 0.04 * Math.sin(x * 0.7) * Math.cos(z * 0.5);
-			return new THREE.Color(v * 1.05, v, v * 0.92);
-		},
-		2.4,
-	);
+	// the streets either side of the stream, open where the water runs
+	for (const [z0, z1] of BANKS)
+		kit.put(
+			'cobble',
+			new THREE.PlaneGeometry(110, z1 - z0),
+			matrix({ p: [0, 0, (z0 + z1) / 2], r: [-Math.PI / 2, 0, 0] }),
+			(x, _y, z) => {
+				const v = 0.62 + 0.04 * Math.sin(x * 0.7) * Math.cos(z * 0.5);
+				return new THREE.Color(v * 1.05, v, v * 0.92);
+			},
+			2.4,
+		);
 	// the forest floor where Skogsgatan ends: moss and needles, fading in over a few metres
-	kit.put(
-		'grass',
-		new THREE.PlaneGeometry(60, 100, 30, 1),
-		matrix({ p: [-58, 0.01, 0], r: [-Math.PI / 2, 0, 0] }),
-		(x) => {
-			const k = Math.min(1, Math.max(0, (-28 - x) / 5));
-			return new THREE.Color('#7d7a6e').lerp(new THREE.Color('#56603f'), k);
-		},
-		3,
-	);
+	for (const [z0, z1] of BANKS)
+		kit.put(
+			'grass',
+			new THREE.PlaneGeometry(60, z1 - z0, 30, 1),
+			matrix({ p: [-58, 0.01, (z0 + z1) / 2], r: [-Math.PI / 2, 0, 0] }),
+			(x) => {
+				const k = Math.min(1, Math.max(0, (-28 - x) / 5));
+				return new THREE.Color('#7d7a6e').lerp(new THREE.Color('#56603f'), k);
+			},
+			3,
+		);
+	// grassy banks where the quays end
+	for (const s of [-1, 1])
+		for (const [z0, z1] of [
+			[23, STREAM.minZ - 0.4],
+			[STREAM.maxZ + 0.4, 50],
+		] as const)
+			kit.put(
+				'grass',
+				new THREE.PlaneGeometry(37, z1 - z0),
+				matrix({ p: [s * 36.7, 0.02, (z0 + z1) / 2], r: [-Math.PI / 2, 0, 0] }),
+				'#5a6442',
+				3,
+			);
 	// pavements of pale slabs along every house front, with a granite kerb
 	for (const h of HOUSES) {
 		const frame = matrix({ p: [h.x, 0, h.z], r: [0, h.ry, 0] });

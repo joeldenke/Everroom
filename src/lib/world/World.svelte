@@ -37,6 +37,10 @@
 		fountain: m.place_fountain,
 		lindens: m.place_lindens,
 		storgatan: m.place_storgatan,
+		quay: m.place_quay,
+		terraceWest: m.place_terraceWest,
+		terraceMiddle: m.place_terraceMiddle,
+		terraceEast: m.place_terraceEast,
 	};
 	// the words that differ between the town and the café
 	const TEXT = {

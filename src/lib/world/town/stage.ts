@@ -3,10 +3,11 @@
 // owns the camera's position, the canvas size, quality and when to render (on demand).
 import * as THREE from 'three';
 import type { CafeStage, LightPreset } from '../cafe/stage';
-import { LAMPS } from '../townplan';
+import { LAMPS, STREAM } from '../townplan';
 import { buildHouses } from './houses';
 import { disposeShapes, Kit } from './kit';
 import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
+import { buildStream, createWater, disposeStream } from './stream';
 import { boards, cobbles, leaves, plaster, slabs, tiles } from './textures';
 
 interface Look {
@@ -58,6 +59,8 @@ const SUN_DIR = new THREE.Vector3(-0.42, 0.72, 0.55).normalize();
 const SHADOW_SPAN = 24;
 /** Real lights at the lamps nearest the camera; the rest glow and pool light on the cobbles. */
 const NEAR_LAMPS = 4;
+/** The stream mirrors the town once the camera is this far south (z): on Kyrkogatan and the quays. */
+const MIRROR_FROM = 9;
 
 const SKY_VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -155,14 +158,18 @@ export function createTownStage(
 	buildLamps(kit);
 	buildBenches(kit);
 	buildFountain(kit);
+	buildStream(kit);
 	const built = kit.build(town, materials);
 	buildTrees(kit);
-	kit.build(town, materials);
+	const trees = kit.build(town, materials);
+	const water = createWater([...built.values(), ...trees.values()]);
+	town.add(water.mesh, water.mirror);
 	for (const m of [built.get('lit'), built.get('lamp'), built.get('glass'), built.get('water')])
 		if (m) m.castShadow = false;
-	const pickable = [...ground.values(), ...built.values()];
+	const pickable = [...ground.values(), ...built.values(), water.mesh];
 	disposeShapes();
 	disposeProps();
+	disposeStream();
 
 	// ---------------------------------------------------------------- sky, light, fog
 	const skyUniforms = {
@@ -227,7 +234,14 @@ export function createTownStage(
 		blending: THREE.AdditiveBlending,
 		depthWrite: false,
 		fog: false,
+		// none over the stream, where they would float above the water
+		clippingPlanes: [
+			new THREE.Plane(new THREE.Vector3(0, 0, -1), STREAM.minZ),
+			new THREE.Plane(new THREE.Vector3(0, 0, 1), -STREAM.maxZ),
+		],
+		clipIntersection: true,
 	});
+	renderer.localClippingEnabled = true;
 	const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9), poolMat, LAMPS.length);
 	LAMPS.forEach((l, i) => {
 		pools.setMatrixAt(i, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(l.x, 0.06, l.z));
@@ -331,6 +345,8 @@ export function createTownStage(
 			camera.updateMatrixWorld();
 			follow();
 			sky.position.copy(camera.position);
+			// from the square the water is out of sight, so its reflection costs nothing there
+			water.mirror.visible = camera.position.z > MIRROR_FROM;
 			renderer.render(scene, camera);
 			info.calls = renderer.info.render.calls;
 			info.triangles = renderer.info.render.triangles;
@@ -353,6 +369,7 @@ export function createTownStage(
 			});
 			for (const m of [...Object.values(materials), skyMat, poolMat]) m.dispose();
 			for (const t of Object.values(tex)) t.map.dispose();
+			water.dispose();
 			poolTex.dispose();
 			leafTex.dispose();
 			envRT?.dispose();

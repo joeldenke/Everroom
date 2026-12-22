@@ -238,7 +238,7 @@ function stoneWall(b: Batch): void {
 }
 
 /** A Norway spruce: a straight trunk and tiers of drooping branches whose tips turn up. */
-function spruce(b: Batch, x: number, z: number, h: number, detail = 1): void {
+export function spruce(b: Batch, x: number, z: number, h: number, detail = 1): void {
 	const y0 = groundY(x, z);
 	b.at(M(x, y0, z, 0, rnd() * 6, 0), () => {
 		put(b, K.bark, cyl(0.03, h * 0.016 + 0.05, h * 0.95, 8), M(0, h * 0.47, 0), { color: '#4a3a2c' });
@@ -273,7 +273,7 @@ function spruce(b: Batch, x: number, z: number, h: number, detail = 1): void {
 }
 
 /** A silver birch: a white trunk with a gentle lean and a hanging crown of small leaves. */
-function birch(b: Batch, x: number, z: number, h: number): void {
+export function birch(b: Batch, x: number, z: number, h: number): void {
 	const y0 = groundY(x, z);
 	const lean = rr(-0.08, 0.08);
 	b.at(M(x, y0, z, rr(-0.04, 0.04), rnd() * 6, lean), () => {

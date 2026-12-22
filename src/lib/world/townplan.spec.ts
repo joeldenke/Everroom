@@ -5,11 +5,15 @@ import { findPath, isWalkable, pathToSeat } from './nav';
 import {
 	atCafeDoor,
 	BENCHES,
+	BRIDGE,
 	CAFE_DOOR,
 	CAFE_HOUSE,
 	CAFE_STEPS,
 	HOUSES,
 	LAMPS,
+	STREAM,
+	TERRACE,
+	TERRACE_TABLES,
 	TOWN_ENTRANCE,
 	TOWN_GROUND,
 	TOWN_PLACES,
@@ -74,6 +78,37 @@ describe('the town', () => {
 		const door = { x: (CAFE_DOOR.minX + CAFE_DOOR.maxX) / 2, z: CAFE_DOOR.maxZ - 0.1 };
 		const there = run(walkTo(arrive(TOWN_GROUND), door), 60);
 		expect(atCafeDoor(there)).toBe(true);
+	});
+
+	it('lets the stream be crossed only on the bridge', () => {
+		const middle = (STREAM.minZ + STREAM.maxZ) / 2;
+		expect(isWalkable({ x: BRIDGE.x, z: middle }, TOWN_GROUND)).toBe(true);
+		for (let x = -17; x <= 17; x += 0.5) {
+			if (Math.abs(x - BRIDGE.x) < BRIDGE.w / 2) continue;
+			// the open water south of the terrace's edge
+			expect(isWalkable({ x, z: STREAM.maxZ - 1 }, TOWN_GROUND), `x ${String(x)}`).toBe(false);
+		}
+		const across = { x: 8, z: STREAM.maxZ + 1.2 };
+		const there = run(walkTo(arrive(TOWN_GROUND), across), 90);
+		expect(Math.hypot(there.x - across.x, there.z - across.z)).toBeLessThan(0.3);
+	});
+
+	it('puts the terrace over the water, each table with its own talk', () => {
+		expect(TERRACE.maxZ).toBeGreaterThan(STREAM.minZ + 2);
+		expect(TERRACE.maxZ).toBeLessThan(STREAM.maxZ - 1);
+		for (const t of TERRACE_TABLES) {
+			const chairs = TOWN_SEATS.filter((s) => s.table === t.id);
+			expect(chairs.length).toBeGreaterThanOrEqual(2);
+			expect(chairs.length).toBeLessThanOrEqual(6);
+			for (const c of chairs) {
+				expect(c.x > TERRACE.minX && c.x < TERRACE.maxX && c.z < TERRACE.maxZ, c.id).toBe(true);
+				// a guest sitting there looks at the table
+				const d = Math.hypot(t.x - c.x, t.z - c.z);
+				expect(c.x + Math.sin(c.facing) * d).toBeCloseTo(t.x, 5);
+				expect(c.z + Math.cos(c.facing) * d).toBeCloseTo(t.z, 5);
+			}
+		}
+		for (const s of TOWN_SEATS) if (s.kind === 'bench') expect(s.table).toBeNull();
 	});
 
 	it('brings a guest out of the café onto the square, clear of the door', () => {

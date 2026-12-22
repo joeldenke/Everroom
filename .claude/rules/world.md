@@ -10,13 +10,17 @@ paths:
   `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`, `preview.ts` and
   the glue `world.ts` draw.
 - Walking, paths, seats and the camera take a `Ground` (`ground.ts`); never reach for the café's `FOOTPRINTS` or
-  `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees and benches stand.
+  `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees, benches, the stream
+  and the terrace stand. The ground is flat: the guest always walks at y 0 (the bridge and the terrace too).
 - A guest's look is names from fixed lists (`look.ts`); anything read from storage or, later, the room goes through
   `parseLook`. A new stored shape gets a new `v` and a migration.
 - `layout.ts` is the one source of where furniture and seats stand; `cafe/scene.ts` places pieces from it and still
   draws the study's `rnd()` calls in the same order, so the seeded jitter elsewhere stays the same.
 - `world.ts` and `preview.ts` are imported only lazily (`Cafe.svelte`, `Picker.svelte`); `npm run build` fails if
   they, their imports and the animal worker pass 250 KB gzip (`scripts/world-size.mjs`, ADR 0007).
+- Pictures of the world (`clearing/`) are taken in `clearing/studio.ts`, the one source of their sky, materials,
+  exposure and bloom; a new picture is a `Still`, never its own renderer. Compare its brightness with
+  `static/clearing/` before showing it.
 - Every action in the canvas also exists in the 2D list of places (`World.svelte`), the doors included; e2e tests use
   the list, never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow).
 - The world is built only into the sandbox and previews (`src/lib/sandbox.ts`, ADR 0008): gate anything that leads
