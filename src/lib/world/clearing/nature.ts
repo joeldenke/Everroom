@@ -273,7 +273,7 @@ export function spruce(b: Batch, x: number, z: number, h: number, detail = 1): v
 }
 
 /** A silver birch: a white trunk with a gentle lean and a hanging crown of small leaves. */
-function birch(b: Batch, x: number, z: number, h: number): void {
+export function birch(b: Batch, x: number, z: number, h: number): void {
 	const y0 = groundY(x, z);
 	const lean = rr(-0.08, 0.08);
 	b.at(M(x, y0, z, rr(-0.04, 0.04), rnd() * 6, lean), () => {

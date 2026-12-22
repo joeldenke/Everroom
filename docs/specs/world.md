@@ -19,8 +19,13 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 ## The town (roadmap 7e)
 - A Swedish small town round a cobbled square (about 24 × 18 m) with a stone fountain, benches and four lindens.
   Three short streets leave it: Skogsgatan west to the forest's edge (where guests arrive), Storgatan east and
-  Kyrkogatan south, each closed by a house at its end. About 70 × 35 m to walk in at first; `townplan.ts` is where
-  everything stands.
+  Kyrkogatan south. The first two are closed by a house; Kyrkogatan comes out at the stream. About 70 × 45 m to walk
+  in; `townplan.ts` is where everything stands.
+- **The stream** (*ån*) runs east–west past Kyrkogatan's end, six metres wide between granite quays with iron rails
+  and wooden houses on both sides. An arched stone bridge, level with the quays, is the only way over. The café's
+  **terrace** stands on posts over the water: three tables (two, four and three chairs) with candles under strings of
+  lamps. A terrace table is a table like the café's, so its chairs join its talk (roadmap 10). Two benches across the
+  water look at it. The water mirrors the town once the guest is on Kyrkogatan or the quays.
 - An old wooden town: houses of two storeys in painted boards (falu red, ochre, pale yellow, sage, pale blue), a few
   plastered, tiled or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale slabs along every
   front. Street lamps of black iron, birches along the streets, the spruces of the forest. All of it built in code
@@ -33,7 +38,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, windows dark; in the
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
   cobbles (the four nearest are real lights).
-- **The 2D view** has the same actions: the benches by place, sit and stand, and *Go into the café*.
+- **The 2D view** has the same actions: the benches and terrace tables by place, sit and stand, and *Go into the café*.
 - **In pieces:** the town and the café are separate pages; each loads only its own drawing. The world's code counts
   both places, the picker and the animal worker together against the budget (`scripts/world-size.mjs`).
 

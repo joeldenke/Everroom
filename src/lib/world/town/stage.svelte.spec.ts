@@ -36,6 +36,16 @@ describe('createTownStage', () => {
 			expect(hit.z).toBeLessThan(-1);
 		}
 
+		// on the quay across the stream, looking at the terrace, the town mirrored in the water
+		stage.camera.position.set(12, 2.6, 35.6);
+		stage.camera.lookAt(4, 0.6, 27);
+		expect(stage.render(performance.now(), true)).toBe(true);
+		expect(stage.stats().triangles).toBeLessThan(600_000);
+		expect(stage.stats().calls).toBeLessThan(80);
+		// a tap on the water lands on its surface, for the guest to walk as near as it can
+		stage.camera.lookAt(9, -1.05, 31.4);
+		expect(stage.pick(0, 0)?.y).toBeCloseTo(-1.05, 1);
+
 		stage.setPreset('evening');
 		expect(stage.render(performance.now(), true)).toBe(true);
 		expect(stage.stats().calls).toBeLessThan(60);

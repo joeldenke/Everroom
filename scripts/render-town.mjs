@@ -1,8 +1,8 @@
-// Renders the town's square (src/lib/world/clearing/square.ts) once in headless Chromium, in the same studio as the
+// Renders the town's pictures (src/lib/world/clearing/square.ts and stream.ts) once in headless Chromium, in the same studio as the
 // café in the clearing, and saves the pictures (docs/art/, WebP) plus PNGs for review in .cache/town/ (ADR 0007).
 // Bundles only the drawing, not the site, so it needs no texts and no server.
 //
-//   node scripts/render-town.mjs [wide-1600 ...]     # only the named sizes; the small ones are drafts, in .cache/town/
+//   node scripts/render-town.mjs [wide-1600 stream-wide-960 ...]     # only the named; the small are drafts, in .cache/town/
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { build } from 'vite';
@@ -15,6 +15,7 @@ const SIZES = [
 	{ view: 'tall', w: 600, h: 800, draft: true },
 	{ view: 'tall', w: 900, h: 1200, png: true },
 ];
+const STILLS = ['square', 'stream'];
 const only = process.argv.slice(2);
 const OUT = '.cache/still-page';
 await build({
@@ -38,8 +39,8 @@ const ORIGIN = 'http://still.localhost';
 mkdirSync('.cache/town', { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
-	for (const { view, w, h, png, draft } of SIZES) {
-		const name = `${view}-${String(w)}`;
+	for (const { still, view, w, h, png, draft } of STILLS.flatMap((still) => SIZES.map((s) => ({ still, ...s })))) {
+		const name = `${still === 'square' ? '' : `${still}-`}${view}-${String(w)}`;
 		if (only.length > 0 ? !only.includes(name) : draft) continue;
 		const page = await browser.newPage({ viewport: { width: w, height: h } });
 		page.on('pageerror', (e) => {
@@ -57,7 +58,10 @@ try {
 					}),
 		);
 		const t0 = Date.now();
-		await page.goto(`${ORIGIN}/?view=${view}&w=${String(w)}&h=${String(h)}`);
+		// the page builds the whole scene before it counts as loaded, so only its start is waited for here
+		await page.goto(`${ORIGIN}/?still=${still}&view=${view}&w=${String(w)}&h=${String(h)}`, {
+			waitUntil: 'commit',
+		});
 		await page.waitForSelector('body[data-ready="1"]', { timeout: 400_000 });
 		/**
 		 * The canvas's bytes in a format, read inside the page.

@@ -111,6 +111,22 @@ export function buildHouses(kit: Kit, glassFaces: { dark: number; lit: number })
 					a,
 					frame.clone().multiply(matrix({ p: [(side * h.w) / 2, 0, 0], r: [0, (side * Math.PI) / 2, 0] })),
 				);
+			if (h.ends)
+				for (let k = 0; k < h.storeys; k++)
+					for (const x of [-0.3, 0, 0.3])
+						window(
+							kit,
+							gableAt,
+							x * h.d,
+							PLINTH + k * STOREY + 1.45,
+							0,
+							0.9,
+							1.35,
+							h.trim,
+							rnd() < 0.55,
+							glassFaces,
+							lit,
+						);
 			window(kit, gableAt, 0, H + rise * 0.35, 0, 0.6, 0.75, h.trim, rnd() < 0.4, glassFaces, lit);
 		}
 

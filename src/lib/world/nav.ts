@@ -47,8 +47,18 @@ function gridFor(ground: Ground): Grid {
 	const rows = Math.floor((floor.maxZ - floor.minZ) / cell) + 1;
 	const open = new Uint8Array(cols * rows);
 	const grid = { ground, cols, rows, open };
+	const bare: Ground = { ...ground, footprints: [] };
 	for (let r = 0; r < rows; r++)
-		for (let c = 0; c < cols; c++) open[r * cols + c] = isWalkable(centre(grid, c, r), ground) ? 1 : 0;
+		for (let c = 0; c < cols; c++) open[r * cols + c] = isWalkable(centre(grid, c, r), bare) ? 1 : 0;
+	// each footprint closes only cells near it, so a town of a hundred pieces costs little more than an empty one
+	for (const f of ground.footprints) {
+		const reach = (f.shape === 'circle' ? f.r : Math.hypot(f.w, f.d) / 2) + GUEST_RADIUS;
+		const from = (v: number, min: number): number => Math.max(0, Math.floor((v - reach - min) / cell));
+		const to = (v: number, min: number, n: number): number => Math.min(n - 1, Math.ceil((v + reach - min) / cell));
+		for (let r = from(f.z, floor.minZ); r <= to(f.z, floor.minZ, rows); r++)
+			for (let c = from(f.x, floor.minX); c <= to(f.x, floor.minX, cols); c++)
+				if (open[r * cols + c] && distanceOutside(f, centre(grid, c, r)) < GUEST_RADIUS) open[r * cols + c] = 0;
+	}
 	grids.set(ground, grid);
 	return grid;
 }
@@ -233,7 +243,8 @@ export function groundToSeat(ground: Ground, seat: Seat): Ground {
 		const footprints: readonly Footprint[] = ground.footprints.filter(
 			(f) => f.shape !== 'circle' || f.seat !== seat.id,
 		);
-		open = { ...ground, footprints };
+		// a bench has no chair to step into: the ground, and the grid already made for it, stay the same
+		open = footprints.length === ground.footprints.length ? ground : { ...ground, footprints };
 		bySeat.set(seat.id, open);
 	}
 	return open;

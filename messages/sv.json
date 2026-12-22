@@ -73,13 +73,13 @@
 	"cafe_change_short": "Byt djur",
 	"town_title": "Torget",
 	"town_page_title": "Torget – Everroom",
-	"town_description": "Gå runt i Everrooms lilla stad: ett kullerstenstorg, gatlyktor och lindar, och kaféet på norra sidan.",
+	"town_description": "Gå runt i Everrooms lilla stad: ett kullerstenstorg, gatlyktor och lindar, kaféet på norra sidan och en brygga med bord över ån.",
 	"town_intro": "Du har klivit ut ur skogen in i en liten stad. Kaféet ligger på torgets norra sida, där fönstret lyser.",
-	"town_hint": "Tryck där du vill gå, eller håll i spaken nere till vänster och dra åt det håll du vill. Tryck på en bänk för att sätta dig. Gå fram till kaféets dörr för att gå in. Med tangentbord: piltangenterna går, Tabb leder till bänkarna och dörren.",
+	"town_hint": "Tryck där du vill gå, eller håll i spaken nere till vänster och dra åt det håll du vill. Tryck på en bänk eller stol för att sätta dig. Gå fram till kaféets dörr för att gå in. Med tangentbord: piltangenterna går, Tabb leder till bänkarna och dörren.",
 	"town_view_label": "Staden i 3D, sedd snett ovanifrån bakom dig. Allt du kan göra här finns också i listan nedanför.",
 	"town_loading": "Tänder gatlyktorna …",
 	"town_no_3d": "Din webbläsare kan inte visa staden i 3D just nu. Allt finns här nedanför ändå.",
-	"town_places_heading": "Bänkar i stan",
+	"town_places_heading": "Bänkar och bord i stan",
 	"town_status_standing": "Du står i stan.",
 	"town_go_in": "Gå in på kaféet",
 	"cafe_go_out": "Gå ut på torget",
@@ -87,5 +87,9 @@
 	"place_fountain": "Bänkarna runt fontänen",
 	"place_lindens": "Bänkarna under lindarna",
 	"place_storgatan": "Bänkarna på Storgatan",
-	"place_cafeView": "Bänken mittemot kaféet"
+	"place_cafeView": "Bänken mittemot kaféet",
+	"place_terraceWest": "Bordet på bryggan, närmast bron",
+	"place_terraceMiddle": "Bordet mitt på bryggan",
+	"place_terraceEast": "Bordet på bryggan, längst bort",
+	"place_quay": "Bänkarna på andra sidan ån"
 }

@@ -41,6 +41,8 @@ export interface Still {
 	readonly seed: number;
 	readonly camera: THREE.PerspectiveCamera;
 	readonly moon: ViewSpec['moon'];
+	/** The middle of what is seen (x, z), where the sky's soft shadows fall; the origin unless given. */
+	readonly centre?: readonly [number, number];
 	/** Puts the houses, the ground and the lamps in the batch and the record. */
 	build(b: Batch, C: ClearingRecord): void;
 	/** Materials that differ from the clearing's, by slot. */
@@ -320,7 +322,10 @@ export async function renderStill(
 	dusk.position.copy(SUNSET).multiplyScalar(60);
 	const sky = new THREE.DirectionalLight(kelvin(12000), 1.6 * e);
 	sky.position.set(8, 60, 20);
+	const centre = new THREE.Vector3(still.centre?.[0] ?? 0, 0, still.centre?.[1] ?? 0);
 	for (const d of [dusk, sky]) {
+		d.position.add(centre);
+		d.target.position.copy(centre);
 		d.castShadow = true;
 		d.shadow.mapSize.set(2048, 2048);
 		const cam = d.shadow.camera;

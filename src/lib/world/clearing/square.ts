@@ -132,7 +132,7 @@ function dressing(b: Batch, h: House, rects: readonly Rect[]): void {
 }
 
 /** Leaves and small round blooms filling a box w × h × d round a point. */
-function bunch(
+export function bunch(
 	b: Batch,
 	[x, y, z]: readonly [number, number, number],
 	[w, h, d]: readonly [number, number, number],
@@ -251,7 +251,7 @@ function gableEnd(b: Batch, h: House): void {
 	});
 }
 
-function house(b: Batch, C: ClearingRecord, h: House, i: number): void {
+export function house(b: Batch, C: ClearingRecord, h: House, i: number): void {
 	const E = eaves(h);
 	const R = E + (h.d / 2) * Math.tan(PITCH);
 	const cafe = h === CAFE_HOUSE;
@@ -291,7 +291,7 @@ function house(b: Batch, C: ClearingRecord, h: House, i: number): void {
 		for (const s of [-1, 1])
 			b.at(M((s * h.w) / 2, 0, 0, 0, (s * Math.PI) / 2, 0), () => {
 				// only the corner houses show an end wall
-				facade(b, C, h, h.d, h.x < -12 ? windows(h.d, h.storeys, 0, null) : [], []);
+				facade(b, C, h, h.d, h.x < -12 || h.ends ? windows(h.d, h.storeys, 0, null) : [], []);
 				gableEnd(b, h);
 			});
 		b.at(M(0, 0, -h.d / 2, 0, Math.PI, 0), () => {
@@ -384,7 +384,7 @@ function cafeFront(b: Batch, C: ClearingRecord, h: House): void {
 }
 
 /** A striped awning in moss and linen, sloping out over a shop window, with a scalloped edge. */
-function awning(b: Batch, cx: number, w: number): void {
+export function awning(b: Batch, cx: number, w: number): void {
 	const n = Math.round(w / 0.3);
 	const step = w / n;
 	for (let i = 0; i < n; i++) {
@@ -481,7 +481,7 @@ function interior(b: Batch, C: ClearingRecord, h: House): void {
 }
 
 // ---------------------------------------------------------------- the square
-function streetLamp(b: Batch, C: ClearingRecord, x: number, z: number): void {
+export function streetLamp(b: Batch, C: ClearingRecord, x: number, z: number): void {
 	b.at(M(x, 0, z), () => {
 		put(
 			b,
@@ -516,7 +516,7 @@ function streetLamp(b: Batch, C: ClearingRecord, x: number, z: number): void {
 	});
 }
 
-function bench(b: Batch, { x, z, ry }: Bench): void {
+export function bench(b: Batch, { x, z, ry }: Bench): void {
 	b.at(M(x, 0, z, 0, ry, 0), () => {
 		const w = BENCH.width;
 		const plank = () => ({ color: new THREE.Color('#8a5a3b').offsetHSL(0, 0, rr(-0.03, 0.03)), axis: 0 as const });
@@ -708,7 +708,7 @@ function linden(b: Batch, x: number, z: number, h: number): void {
 }
 
 /** A rounded fieldstone half sunk in the ground. */
-function fieldstone(b: Batch, x: number, z: number, r: number, y = 0): void {
+export function fieldstone(b: Batch, x: number, z: number, r: number, y = 0): void {
 	const lump = rnd() * 9;
 	const g = softBox(
 		r * 2,
@@ -760,7 +760,12 @@ function streets(b: Batch): void {
 	const g = new THREE.PlaneGeometry(90, 70);
 	g.rotateX(-Math.PI / 2);
 	put(b, K.moss, g, null, { color: '#1d1915', ao: 1 });
-	for (const h of SEEN) {
+	verges(b, SEEN);
+}
+
+/** Fieldstones and weeds along the foot of each house. */
+export function verges(b: Batch, houses: readonly House[]): void {
+	for (const h of houses) {
 		const [c, s] = [Math.cos(h.ry), Math.sin(h.ry)];
 		const at = (u: number, o: number) =>
 			[h.x + c * u + s * (h.d / 2 + o), h.z - s * u + c * (h.d / 2 + o)] as const;
@@ -775,8 +780,9 @@ function streets(b: Batch): void {
 	}
 }
 
-const built = (x: number, z: number): boolean =>
-	SEEN.some((h) => {
+/** Whether (x, z) is under one of the houses or on its verge. */
+export const built = (houses: readonly House[], x: number, z: number): boolean =>
+	houses.some((h) => {
 		const [dx, dz] = [x - h.x, z - h.z];
 		const out = dx * Math.sin(h.ry) + dz * Math.cos(h.ry);
 		const along = dx * Math.cos(h.ry) - dz * Math.sin(h.ry);
@@ -785,21 +791,32 @@ const built = (x: number, z: number): boolean =>
 const bedded = (x: number, z: number): boolean =>
 	TREES.some((t) => t.kind === 'linden' && Math.hypot(x - t.x, z - t.z) < 1.12);
 
-/** Granite setts laid in arcs side by side, each its own stone; damp, so the lamps glint along them. */
-function setts(): THREE.InstancedMesh {
+/** A stretch of ground, by its edges. */
+export interface Patch {
+	readonly minX: number;
+	readonly maxX: number;
+	readonly minZ: number;
+	readonly maxZ: number;
+}
+
+/**
+ * Granite setts laid in arcs side by side, each its own stone; damp, so the lamps glint along them. `bare` says
+ * where none lie.
+ */
+export function setts(patch: Patch, bare: (x: number, z: number) => boolean): THREE.InstancedMesh {
 	const stone = softBox(0.112, 0.09, 0.1, 0.024, [4, 2, 4]);
 	const places: THREE.Matrix4[] = [];
 	const colours: THREE.Color[] = [];
 	const [step, course] = [0.119, 0.109];
 	/** Half an arc's width, and how far its middle bows out. */
 	const [half, bow] = [0.77, 0.25];
-	for (let z0 = -9; z0 < 8; z0 += course)
-		for (let x0 = -27; x0 < 11; x0 += step) {
+	for (let z0 = patch.minZ; z0 < patch.maxZ; z0 += course)
+		for (let x0 = patch.minX; x0 < patch.maxX; x0 += step) {
 			const u = ((((x0 / half + 1) % 2) + 2) % 2) - 1;
 			const slope = (-2 * bow * u) / half;
 			const x = x0 + rr(-0.006, 0.006);
 			const z = z0 + bow * (1 - u * u) + rr(-0.005, 0.005);
-			if (built(x, z) || bedded(x, z) || Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.16) continue;
+			if (bare(x, z)) continue;
 			const lean = Math.cos(Math.atan(slope));
 			places.push(
 				M(x, rr(-0.034, -0.02), z, rr(-0.05, 0.05), -Math.atan(slope), rr(-0.05, 0.05), 1 / lean, 1, lean),
@@ -828,7 +845,7 @@ function setts(): THREE.InstancedMesh {
 }
 
 /** A soft round glow over each lamp outdoors. */
-function halos(scene: THREE.Scene, lights: readonly LightRec[], warm: THREE.Color, e: number): void {
+export function halos(scene: THREE.Scene, lights: readonly LightRec[], warm: THREE.Color, e: number): void {
 	const map = softDot(128, 2.2);
 	for (const L of lights) {
 		if (L.pos.z < CAFE_HOUSE.z + CAFE_HOUSE.d / 2) continue;
@@ -850,7 +867,7 @@ function halos(scene: THREE.Scene, lights: readonly LightRec[], warm: THREE.Colo
 }
 
 /** A guest standing at (x, z), or sitting when `seat` gives the seat's height. */
-function guest(look: GuestLook, x: number, z: number, ry: number, seat?: number): THREE.Group {
+export function guest(look: GuestLook, x: number, z: number, ry: number, seat?: number): THREE.Group {
 	const figure = createGuestFigure(buildAnimal(look.animal), scarfColour(look.scarf));
 	figure.update({ walking: false, stride: 0, sitting: seat !== undefined, seatHeight: seat ?? 0, reduced: true });
 	figure.object.position.set(x, seat === undefined ? 0.02 : 0, z);
@@ -866,7 +883,7 @@ function build(b: Batch, C: ClearingRecord): void {
 	fountain(b);
 	terrace(b, C);
 	for (const l of LAMPS) if (Math.abs(l.x) < 12 && l.z < 9) streetLamp(b, C, l.x, l.z);
-	for (const s of BENCHES) if (Math.abs(s.x) < 12) bench(b, s);
+	for (const s of BENCHES) if (Math.abs(s.x) < 12 && s.z < 9) bench(b, s);
 	for (const t of TREES) if (t.kind === 'linden' && t.z < 0) linden(b, t.x, t.z, t.h * 0.85);
 	// the forest over the roofs
 	for (let i = 0; i < 95; i++) {
@@ -904,7 +921,15 @@ export function renderSquare(
 				}),
 			}),
 			people(scene, lights, warm, e) {
-				scene.add(setts());
+				scene.add(
+					setts(
+						{ minX: -27, maxX: 11, minZ: -9, maxZ: 8 },
+						(x, z) =>
+							built(SEEN, x, z) ||
+							bedded(x, z) ||
+							Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < FOUNTAIN.r + 0.16,
+					),
+				);
 				const doorX = CAFE_HOUSE.x + (CAFE_HOUSE.door ?? 0);
 				scene.add(buildFoxHost(new THREE.Vector3(doorX + 1.9, 0, -7.1), camera.position, 0.02));
 				// on the fountain's bench towards the café, at one end: the other half is free

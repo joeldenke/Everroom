@@ -42,10 +42,10 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
     façades, lamps, trees, benches to sit on, the café as a door in and out, day and evening, in pieces under the
     budget. Open questions for the owner are in ADR 0009.
 7f. **The wooden town, in the picture's realism** – the owner's direction (2026-12-22): an old Swedish wooden town like
-    Eksjö in style. *Started:* `townplan.ts` has low wooden houses, and the square is a picture in the clearing's style
-    (`npm run render:town`, `docs/art/town-*.webp`). Left: the owner's yes to the picture; the same roses, signs, setts
-    in arcs and café tables in the walkable town within its budget; a stream (*ån*) with a café terrace over the water,
-    awnings, a stone bridge and reflections, first in `townplan.ts`.
+    Eksjö in style; the owner has said yes to the look. *Done:* `townplan.ts` has low wooden houses, the stream with
+    its bridge and the café terrace over the water; pictures of the square and the stream (`npm run render:town`,
+    `docs/art/`). Left: the pictures' climbing roses, signs, flower boxes and setts in arcs in the walkable town,
+    within its budget.
 **Together, talking and playing (design pass 2026-12-16, awaiting the owner's answers):** `docs/specs/world.md`
 (*Together in a room*, *Talking*, *Games*, *Free-tier budget*), ADR 0010 (talk), 0011 (game framework), 0012
 (billiards and pinball physics). Accounts come before the room because hosts need one from the room's first day.
