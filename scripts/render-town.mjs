@@ -24,7 +24,12 @@ await build({
 	build: {
 		outDir: OUT,
 		emptyOutDir: true,
-		lib: { entry: 'src/lib/world/clearing/still-page.ts', formats: ['iife'], name: 'still', fileName: () => 'page.js' },
+		lib: {
+			entry: 'src/lib/world/clearing/still-page.ts',
+			formats: ['iife'],
+			name: 'still',
+			fileName: () => 'page.js',
+		},
 	},
 });
 const script = readFileSync(`${OUT}/page.js`, 'utf8');
