@@ -81,8 +81,10 @@ their limits); Everroom's rules win.
 - Svelte: `svelte-core-bestpractices`, `svelte-code-writer` (docs and autofixer; run the autofixer on every new or
   changed component).
 - UI critique and polish: `impeccable` (no scripts); interaction and motion polish: `emil-design-eng`.
-- Illustration (hand-written SVG, no image models): `illustration-halftone-line`, `illustration-grainy-gouache`,
-  `illustration-line-interior`, `illustration-vintage-emblem`, in `docs/brand.md`'s palette.
+- Pictures of Everroom are the world in 3D, realistic (`docs/brand.md`, *Look*; `npm run render:town`,
+  `render:clearing`); "rita" means that. Hand-written SVG only when the owner asks for it by name:
+  `illustration-halftone-line`, `illustration-grainy-gouache`, `illustration-line-interior`,
+  `illustration-vintage-emblem`, in `docs/brand.md`'s palette.
 - 3D characters in code (three.js shapes, no model files): `character-3d` (Everroom's own; the fox host is its
   example).
 - Physically based characters in code (SMPL-style rig, Filament materials, ARKit expressions, lip-sync):

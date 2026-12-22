@@ -21,8 +21,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   Three short streets leave it: Skogsgatan west to the forest's edge (where guests arrive), Storgatan east and
   Kyrkogatan south, each closed by a house at its end. About 70 × 35 m to walk in at first; `townplan.ts` is where
   everything stands.
-- Houses of two or three storeys in plaster or painted boards (ochre, falu red, pale yellow, sage, pale blue), tiled
-  or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale slabs along every
+- An old wooden town: houses of two storeys in painted boards (falu red, ochre, pale yellow, sage, pale blue), a few
+  plastered, tiled or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale slabs along every
   front. Street lamps of black iron, birches along the streets, the spruces of the forest. All of it built in code
   (`src/lib/world/town/`), no model or image files.
 - **The café is one of the doors.** Walking up to its door goes in (to `/cafe`); inside, walking back out through

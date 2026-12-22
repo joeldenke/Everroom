@@ -1,4 +1,4 @@
-// The town as plain data: a small Swedish town round a cobbled square, with the café on its north side. Houses,
+// The town as plain data: an old Swedish wooden town round a cobbled square, with the café on its north side. Houses,
 // lamps, trees, benches and the fountain stand where this file says; walking, sitting and the 2D view read it, and
 // the drawing in `town/` builds from the same numbers. No three.js here.
 // Axes (metres): x east, z south, y up. The square is x −12..12, z −9..9; streets leave it west (towards the forest),
@@ -59,7 +59,7 @@ const plain = (
 	wall,
 	trim: '#f1ece0',
 	roof: 'tile',
-	cladding: 'plaster',
+	cladding: 'boards',
 	door: 0,
 	...more,
 });
@@ -90,39 +90,39 @@ export const HOUSES: readonly House[] = [
 	CAFE_HOUSE,
 	// the north side of the square, east of the café
 	...row({ x: 0, z: -9, ry: SOUTH }, [
-		[0, 6, plain('#e3c27a', 3)],
-		[6, 12, plain('#a9b99a', 2, { door: -1.2 })],
+		[0, 6, plain('#8c2f22', 2)],
+		[6, 12, plain('#e3c27a', 2, { door: -1.2, cladding: 'plaster' })],
 	]),
 	// the south side, either side of Kyrkogatan (seen from the square: east to west)
 	...row({ x: 12, z: 9, ry: NORTH }, [
 		[0, 4.5, plain('#9db1c0', 2, { roof: 'slate' })],
-		[4.5, 9, plain('#d79a52', 3)],
+		[4.5, 9, plain('#d79a52', 2)],
 		[15, 19.5, plain('#f0ead9', 2, { door: 1 })],
-		[19.5, 24, plain('#9b3a2c', 2, { cladding: 'boards', trim: '#f4efe4' })],
+		[19.5, 24, plain('#9b3a2c', 2, { trim: '#f4efe4' })],
 	]),
 	// the square's west side, north and south of Skogsgatan
-	...row({ x: -12, z: -3.5, ry: EAST }, [[0, 5.5, plain('#d8a7a0', 2)]]),
+	...row({ x: -12, z: -3.5, ry: EAST }, [[0, 5.5, plain('#d6b77a', 2)]]),
 	...row({ x: -12, z: 9, ry: EAST }, [[0, 5.5, plain('#b9c4a4', 2, { roof: 'slate' })]]),
 	// the square's east side, north and south of Storgatan
-	...row({ x: 12, z: 3.5, ry: WEST }, [[0, 5.5, plain('#c46b4a', 2)]]),
-	...row({ x: 12, z: -9, ry: WEST }, [[0, 5.5, plain('#efd9a0', 3)]]),
+	...row({ x: 12, z: 3.5, ry: WEST }, [[0, 5.5, plain('#8c2f22', 2)]]),
+	...row({ x: 12, z: -9, ry: WEST }, [[0, 5.5, plain('#efd9a0', 2)]]),
 	// Skogsgatan, out towards the forest
-	...row({ x: -27, z: -3.5, ry: SOUTH }, [[0, 7, plain('#9b3a2c', 2, { cladding: 'boards' })]]),
-	...row({ x: -20, z: 3.5, ry: NORTH }, [[0, 7, plain('#e8dcc0', 2, { cladding: 'boards', roof: 'slate' })]]),
+	...row({ x: -27, z: -3.5, ry: SOUTH }, [[0, 7, plain('#9b3a2c', 2)]]),
+	...row({ x: -20, z: 3.5, ry: NORTH }, [[0, 7, plain('#e8dcc0', 2, { roof: 'slate' })]]),
 	// Storgatan, east
 	...row({ x: 20, z: -3.5, ry: SOUTH }, [
-		[0, 6, plain('#cfae6b', 3)],
+		[0, 6, plain('#cfae6b', 2)],
 		[6, 12, plain('#8fa7a0', 2)],
 	]),
 	...row({ x: 32, z: 3.5, ry: NORTH }, [
 		[0, 5, plain('#e7d2b8', 2)],
-		[5, 12, plain('#b25843', 3, { door: -1.5 })],
+		[5, 12, plain('#93372a', 2, { door: -1.5 })],
 	]),
-	...row({ x: 34, z: -5, ry: WEST }, [[0, 10, plain('#f2e6c4', 3, { roof: 'slate', door: 0 })]]),
+	...row({ x: 34, z: -5, ry: WEST }, [[0, 10, plain('#f2e6c4', 2, { roof: 'slate', cladding: 'plaster' })]]),
 	// Kyrkogatan, south
 	...row({ x: -3, z: 23, ry: EAST }, [[0, 6, plain('#c9b68d', 2)]]),
-	...row({ x: 3, z: 17, ry: WEST }, [[0, 6, plain('#a7bfb3', 2, { cladding: 'boards' })]]),
-	...row({ x: 6, z: 26, ry: NORTH }, [[0, 12, plain('#ede3cf', 3, { door: 0 })]]),
+	...row({ x: 3, z: 17, ry: WEST }, [[0, 6, plain('#a7bfb3', 2)]]),
+	...row({ x: 6, z: 26, ry: NORTH }, [[0, 12, plain('#ede3cf', 2)]]),
 ];
 
 /** The fountain in the middle of the square: a round stone basin. */

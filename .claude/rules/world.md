@@ -17,6 +17,9 @@ paths:
   draws the study's `rnd()` calls in the same order, so the seeded jitter elsewhere stays the same.
 - `world.ts` and `preview.ts` are imported only lazily (`Cafe.svelte`, `Picker.svelte`); `npm run build` fails if
   they, their imports and the animal worker pass 250 KB gzip (`scripts/world-size.mjs`, ADR 0007).
+- Pictures of the world (`clearing/`) are taken in `clearing/studio.ts`, the one source of their sky, materials,
+  exposure and bloom; a new picture is a `Still`, never its own renderer. Compare its brightness with
+  `static/clearing/` before showing it.
 - Every action in the canvas also exists in the 2D list of places (`World.svelte`), the doors included; e2e tests use
   the list, never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow).
 - The world is built only into the sandbox and previews (`src/lib/sandbox.ts`, ADR 0008): gate anything that leads

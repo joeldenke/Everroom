@@ -12,6 +12,7 @@
 		"build": "vite build && node scripts/world-size.mjs",
 		"preview": "vite preview",
 		"render:clearing": "node scripts/render-clearing.mjs",
+		"render:town": "node scripts/render-town.mjs",
 		"prepare": "svelte-kit sync && npm run paraglide || echo ''",
 		"lint": "svelte-kit sync && npm run paraglide && prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"format": "prettier --write .",
