@@ -47,7 +47,7 @@ describe('figures', () => {
 	it('stay under the triangle and draw-call budget', () => {
 		for (const animal of ANIMALS) {
 			const { triangles, draws } = stats(guestAs(animal));
-			// one guest, close up; others in a room will want a coarser mesh (roadmap 9)
+			// one guest, close up; others in a room will want a coarser mesh (roadmap 8)
 			expect(triangles, animal).toBeLessThan(45_000);
 			expect(draws, animal).toBeLessThanOrEqual(11);
 		}

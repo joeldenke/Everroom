@@ -46,36 +46,42 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
     its bridge and the café terrace over the water; pictures of the square and the stream (`npm run render:town`,
     `docs/art/`). Left: the pictures' climbing roses, signs, flower boxes and setts in arcs in the walkable town,
     within its budget.
-**Together, talking and playing (design pass 2026-12-16, awaiting the owner's answers):** `docs/specs/world.md`
-(*Together in a room*, *Talking*, *Games*, *Free-tier budget*), ADR 0010 (talk), 0011 (game framework), 0012
-(billiards and pinball physics). Accounts come before the room because hosts need one from the room's first day.
-The smallest way for two people to sit at a table, talk and play is items 8 to 11, four PRs. If playing needs no
-account, the game table could come before table talk.
+**Together, talking and playing (decided by the owner 2026-12-22):** `docs/specs/world.md` (*Together in a room*, *Coffee*,
+*The host's dialogue*, *Talking*, *Games*, *Free-tier budget*), ADR 0010 (talk), 0011 (game framework), 0012 (billiards
+and pinball physics, still proposed). The room comes before accounts, in the sandbox only (ADR 0008), so that two
+phones can try it early: until accounts and table talk are there, guests have gestures and kind phrases, never free
+text. The world does not open to everyone before item 13.
 
-8. **Accounts** – a name and a sign-in, 18 and over, its own ADR (how to sign in on the free tier, what is kept);
-   hosts named by the owner on their accounts; the privacy text says what is stored. No meeting yet.
-9. **Together in a room** – the rooms Worker and its deploy step (ADR 0005), the café and the square as rooms;
-   presence as intentions, others drawn with a coarser mesh; gestures; block, report, hosts (mute, move out,
-   suspend); the 2D view; reconnecting; the calm *resting* message when the free tier is used up.
-10. **Table talk** – text at a table (ADR 0010): the talk strip, bubbles over animals, the phone keyboard, kind
-    phrases, the word list, pace limits, report from a line, the three-reports mute and the owner's daily summary.
+The world's code is at 242 of 250 KB: from item 8 on, what a place does not need at first loads when it is used.
+
+8. **Together in a room** – the rooms Worker and its deploy step (ADR 0005), the café and the town as rooms; presence
+   as intentions, others drawn with a coarser mesh; gestures and kind phrases; block and report from the first
+   version, with reports read by the owner only; the 2D view; reconnecting; the calm *resting* message when the free
+   tier is used up.
+9. **Coffee** – order at the counter, carry the cup to a seat, sip, raise it to someone.
+10. **The host's dialogue** – the fox host greets, answers a few fixed choices, takes the coffee order and points out
+    a free table. Written lines from `messages/`, no AI.
 11. **The game table** – the shared game framework in the room (ADR 0011): game box, players and watchers, turns,
     leaving, held chairs, *One more?*, the 2D game layer, and the first game, Spanish skitgubbe for two to five.
-12. **Patience at the table** – one open hand, others watching and pointing at a card as a tip.
-13. **The race game** – the first board game, of the Ludo family, two to four, with dice from the room; board and
+12. **Accounts** – a name and a passkey, 18 and over (declared), its own ADR (what is kept, what happens when the key is
+    lost); hosts named by the owner on their accounts (mute, move out, suspend); the privacy text says what is stored.
+13. **Table talk** – free text at a table (ADR 0010): the talk strip, bubbles over animals, the phone keyboard, the word
+    list, pace limits, report from a line, the three-reports mute and the owner's daily summary.
+14. **Patience at the table** – one open hand, others watching and pointing at a card as a tip.
+15. **The race game** – the first board game, of the Ludo family, two to four, with dice from the room; board and
     pieces in 3D on the table.
-14. **The apron** – a guest can be the café's barista.
-15. **Dam** – checkers for two (variant chosen in the item).
-16. **Vändtia** – the second card game.
-17. **Finns i sjön** – the third card game.
-18. **The billiard table** – a game room in the café, eight-ball family for two, aiming on a phone, the shot decided
+16. **The apron** – a guest can be the café's barista.
+17. **Dam** – checkers for two (variant chosen in the item).
+18. **Vändtia** – the second card game.
+19. **Finns i sjön** – the third card game.
+20. **The billiard table** – a game room in the café, eight-ball family for two, aiming on a phone, the shot decided
     in the room and replayed everywhere (ADR 0012).
-19. **The cabin** – a small house in the forest for at most six.
-20. **Pinball** – one machine in the café by a high table, a queue, physics on the player's phone with the room
+21. **The cabin** – a small house in the forest for at most six.
+22. **Pinball** – one machine in the café by a high table, a queue, physics on the player's phone with the room
     checking the score, today's best with no name (ADR 0012).
-21. **Chess** – for two, no clock, no computer opponent.
-22. **Backgammon** – for two, no doubling cube.
-23. **The workbench** – guests make small things together in code at a workbench table, live in the room. Starts
+23. **Chess** – for two, no clock, no computer opponent.
+24. **Backgammon** – for two, no doubling cube.
+25. **The workbench** – guests make small things together in code at a workbench table, live in the room. Starts
     with `/grill-with-docs` and its own ADR. Direction so far: code touches only that table's objects, through a small
     Everroom API (no network, page or other guests' data); it runs in a sandbox (e.g. QuickJS in WebAssembly) in the
     room's Durable Object with CPU, memory and step limits that fit the free tier; what a script says or shows counts
