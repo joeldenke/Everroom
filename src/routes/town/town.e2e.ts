@@ -67,6 +67,12 @@ test('without WebGL the town is still there as a list, door included', async ({ 
 		.getByRole('button', { name: 'Plats 2' })
 		.click();
 	await expect(page.getByRole('status')).toHaveText('Du sitter: Bänkarna på Storgatan, plats 2.');
+	// the terrace over the stream has tables, each its own list of chairs
+	await page
+		.getByRole('list', { name: 'Bordet mitt på bryggan', exact: true })
+		.getByRole('button', { name: 'Plats 4' })
+		.click();
+	await expect(page.getByRole('status')).toHaveText('Du sitter: Bordet mitt på bryggan, plats 4.');
 	await page.getByRole('button', { name: 'Gå in på kaféet' }).click();
 	await expect(page).toHaveURL(/\/cafe\/?$/);
 });
