@@ -10,6 +10,7 @@ import { buildAnimal } from '../animals/model';
 import { createGuestFigure } from '../figures';
 import { scarfColour, type GuestLook } from '../look';
 import { BENCH, BENCHES, CAFE_HOUSE, FOUNTAIN, HOUSES, LAMPS, TREES, type Bench, type House } from '../townplan';
+import { isRed } from '../fronts';
 import { buildFoxHost, softDot } from './fox';
 import { battens, door, gableRoof, trimRect, wall, wallLantern, windowAt, type Rect } from './house';
 import { spruce } from './nature';
@@ -34,8 +35,6 @@ const WHITE = { color: '#ffffff' };
 
 /** The houses the picture can see: the square's north side, its west corner and the start of Skogsgatan. */
 const SEEN = HOUSES.filter((h) => h.z < 0 && h.x < 13);
-/** Falu red, the colour that gets white pilasters, roses and a sign. */
-const isRed = (h: House): boolean => new THREE.Color(h.wall).getHSL({ h: 0, s: 0, l: 0 }).h < 0.05;
 const ROSE = '#c2486a';
 
 const eaves = (h: House): number => PLINTH + h.storeys * STOREY + 0.25;

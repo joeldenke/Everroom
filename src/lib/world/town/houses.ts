@@ -1,8 +1,10 @@
 // The town's houses from townplan.ts: plinth, plastered or boarded walls, a cornice, a tiled or slate gable roof
 // with a chimney, and on the street front windows with white frames, cross bars and sills, and a door with its step.
-// Some windows are lit in the evening. The café's house has shop windows, an awning, a lamp, a sign and the orchid.
+// Some windows are lit in the evening; roses, flower boxes and the sign come from dressing.ts. The café's house has shop windows, an awning, a lamp, a sign and the orchid.
 import * as THREE from 'three';
+import { frontWindows, roseOf } from '../fronts';
 import { CAFE_HOUSE, HOUSES, type House } from '../townplan';
+import { climbingRose, cupSign, flowerBox } from './dressing';
 import { type At, Kit, matrix, seeded, SHAPES } from './kit';
 
 const STOREY = 2.9;
@@ -37,6 +39,8 @@ let hue = seeded(61);
 
 export function buildHouses(kit: Kit, glassFaces: { dark: number; lit: number }): void {
 	const rnd = seeded(97);
+	/** The flowers' own dice, so they never change which windows are lit. */
+	const grow = seeded(131);
 	hue = seeded(61);
 	const lit = new THREE.Color();
 	for (const h of HOUSES) {
@@ -92,18 +96,17 @@ export function buildHouses(kit: Kit, glassFaces: { dark: number; lit: number })
 			3,
 		);
 
-		// windows on the street front, storey by storey; the door takes the ground-floor window nearest it
+		// windows on the street front, flower boxes under most upper ones, a rose by a red house's door
 		const front = h.d / 2;
-		const n = Math.max(1, Math.floor((h.w - 0.8) / 1.7));
 		const cafe = h === CAFE_HOUSE;
-		for (let k = cafe ? 1 : 0; k < h.storeys; k++) {
-			const y = PLINTH + k * STOREY + 1.45;
-			for (let i = 0; i < n; i++) {
-				const x = -h.w / 2 + ((i + 0.5) * h.w) / n;
-				if (k === 0 && h.door !== null && Math.abs(x - h.door) < 0.95) continue;
-				window(kit, at, x, y, front, 0.9, 1.35, h.trim, rnd() < 0.55, glassFaces, lit);
-			}
+		const facade = (a: At): THREE.Matrix4 => matrix(a, at({ p: [0, 0, front] }));
+		for (const { x, storey } of frontWindows(h)) {
+			const y = PLINTH + storey * STOREY + 1.45;
+			window(kit, at, x, y, front, 0.9, 1.35, h.trim, rnd() < 0.55, glassFaces, lit);
+			if (storey > 0 && !cafe && grow() < 0.75) flowerBox(kit, facade, x, y - 0.8, 1.0, h.wall, grow);
 		}
+		const rose = roseOf(h);
+		if (rose) climbingRose(kit, facade, rose, 3.1, grow);
 		// one small window high in each gable
 		for (const side of [-1, 1]) {
 			const gableAt = (a: At): THREE.Matrix4 =>
@@ -236,20 +239,5 @@ function cafeFront(
 	// the lamp over the door
 	kit.put('iron', SHAPES.box, at({ p: [doorX, 3.15, front + 0.2], s: [0.05, 0.05, 0.4] }), '#1d1c1a');
 	kit.put('lamp', SHAPES.box, at({ p: [doorX, 2.98, front + 0.38], s: [0.2, 0.28, 0.2] }), '#ffd28a');
-	// the sign: an iron arm and a round board with a white cup on it
-	const sx = doorX + 1.05;
-	kit.put('iron', SHAPES.box, at({ p: [sx + 0.0, 3.55, front + 0.45], s: [0.04, 0.04, 0.9] }), '#1d1c1a');
-	kit.put(
-		'door',
-		SHAPES.cylinder,
-		at({ p: [sx, 3.2, front + 0.72], r: [0, 0, Math.PI / 2], s: [0.66, 0.06, 0.66] }),
-		'#4f6b45',
-	);
-	kit.put(
-		'trim',
-		SHAPES.cylinder,
-		at({ p: [sx, 3.17, front + 0.72], r: [0, 0, Math.PI / 2], s: [0.2, 0.09, 0.24] }),
-		h.trim,
-	);
-	kit.put('trim', SHAPES.box, at({ p: [sx, 3.05, front + 0.72], r: [0, 0, 0], s: [0.1, 0.03, 0.34] }), h.trim);
+	cupSign(kit, (a) => matrix(a, at({ p: [0, 0, front] })), doorX + 1.2, 3.85, '#4f6b45');
 }

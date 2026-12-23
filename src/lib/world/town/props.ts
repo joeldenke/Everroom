@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BENCH, BENCHES, FOUNTAIN, HOUSES, LAMPS, STREAM, TREES, type Tree } from '../townplan';
 import { type At, Kit, matrix, seeded, SHAPES } from './kit';
+import { SETTS } from './textures';
 
 /** Lamp-head height, for the lights. */
 export const LAMP_Y = 3.55;
@@ -27,7 +28,7 @@ export function buildGround(kit: Kit): void {
 				const v = 0.62 + 0.04 * Math.sin(x * 0.7) * Math.cos(z * 0.5);
 				return new THREE.Color(v * 1.05, v, v * 0.92);
 			},
-			2.4,
+			SETTS,
 		);
 	// the forest floor where Skogsgatan ends: moss and needles, fading in over a few metres
 	for (const [z0, z1] of BANKS)
