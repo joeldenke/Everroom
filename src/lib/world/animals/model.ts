@@ -28,17 +28,21 @@ export interface AnimalModel {
 const AO_STEP = 0.02;
 const AO_SAMPLES = 5;
 
-export function buildAnimal(animal: Animal): AnimalModel {
+/** How much larger the mesh cells are for the other guests in a room: about a sixth of the triangles. */
+const COARSE = 2.4;
+
+export function buildAnimal(animal: Animal, coarse = false): AnimalModel {
 	const spec = SPECIES[animal]();
 	const whole = wholeField(spec);
 	const parts = spec.parts.map((part): PartMesh => {
 		const [cx, cy, cz, r] = part.shape.bs;
-		const pad = part.cell * 3;
+		const cell = part.cell * (coarse ? COARSE : 1);
+		const pad = cell * 3;
 		const mesh = surfaceNets(
 			(x, y, z) => part.shape.d(x, y, z),
 			[cx - r - pad, Math.max(cy - r - pad, -pad), cz - r - pad],
 			[cx + r + pad, cy + r + pad, cz + r + pad],
-			part.cell,
+			cell,
 		);
 		const { positions: P, normals: N } = mesh;
 		const colors = new Float32Array(P.length);

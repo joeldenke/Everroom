@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { stayAlone } from '../alone.js';
 
 // these guests have chosen before (picker.e2e.ts covers the first visit)
 test.beforeEach(async ({ page }) => {
+	await stayAlone(page);
 	// the world is drawn by software WebGL here: loading and walking take most of the default 30 s
 	test.slow();
 	await page.addInitScript(() => {

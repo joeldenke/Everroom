@@ -48,3 +48,9 @@ above does not apply to such a render (it runs once, offline), only its file siz
 The owner rejected a flat drawn picture of the town: every picture of Everroom, also on the website, is the world in
 realistic 3D. The studio of the clearing's picture (sky, materials, exposure, bloom) is shared
 (`src/lib/world/clearing/studio.ts`), so new pictures match it. `docs/brand.md` (*Look*) holds the rule.
+
+## Addition 2026-12-23: the budget counts one place at a time (the owner, roadmap item 8)
+The 250 KB is what a guest loads to step into one place: the shared code, the character picker, the animal worker and
+that place's own drawing. The town and the café are each measured (they used to be added together). What loads later,
+when it is used (the room, the other guests, a game), has 30 KB per part. `scripts/world-size.mjs` checks both and
+finds new lazy parts by itself.

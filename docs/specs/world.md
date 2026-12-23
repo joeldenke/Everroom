@@ -71,15 +71,15 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   drag turns it. *Step inside* keeps the choice. Inside, *Change animal* (lower right, by the right thumb) opens the
   same picker in a dialog; *Done* dresses the guest where it stands, *Cancel* or Escape leaves it as it was. Native
   radio buttons, so keyboard and screen readers get the real thing; the preview is described in words.
-- **What is kept:** only `{ v: 1, animal, scarf }` under `everroom.look` in the browser's local storage, said in the
-  picker. Names from fixed lists, never colours or free text, so the same record can later live on the account
+- **What is kept:** `{ v: 1, animal, scarf }` under `everroom.look` in the browser's local storage, said in the
+  picker. For the rooms also a random number (`everroom.key`) and the blocked guests (`everroom.blocked`). Names from fixed lists, never colours or free text, so the same record can later live on the account
   (roadmap 12) and be sent to others in a room (roadmap 8), where every client reads it through one check
   (`parseLook`) and draws the scarf in its own palette. Where storage is closed (private mode) the guest still
   chooses and is told it will not be remembered.
 - **How the animals are made:** soft bodies from signed distance shapes meshed with surface nets
   (`src/lib/world/animals/`, skill `pbr-character-lab`), painted fur with baked occlusion, sheen, glossy eyes. They
   are meshed in the guest's browser, in a worker, once per visit (about 0.3–0.5 s each on a laptop); about 40,000
-  triangles for one's own guest, close up. Others in a room will need a coarser mesh (roadmap 8).
+  triangles for one's own guest, close up, and about 7,000 for the others in a room.
 - A guest's name shows only to those at the same table; elsewhere others see the animal.
 - Anyone can walk in, look around and make gestures without an account. Talking needs an account: a name and a
   passkey, 18 and over (its own ADR when talk is built).
@@ -106,9 +106,17 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   *intentions*, not a stream of positions: where a guest was tapped to walk, a chair to sit on, and, while the stick
   is held, its direction when it changes (at most four times a second). Every client walks the others there with the
   same pure walking code, so a room stays smooth without a message per frame.
-- Others are drawn with a coarser mesh than one's own guest. Their look arrives through `parseLook`, as for one's own.
+- Others are drawn with a coarser mesh than one's own guest (about a sixth of the triangles). Their look arrives
+  through `parseLook`, as for one's own.
+- **Meeting:** a guest gets the first copy of the room with a place free, so two guests at the same time meet. The café
+  holds twelve and the square twenty-four, in at most eight copies each.
+- **Chairs:** the room gives a chair to whoever asks first; the other is told it is taken and stays standing.
+- **Who is who:** without names, a guest is its look in words (*A hare in a fjord blue scarf*). The page lists the
+  guests here and where they sit. Tapping a guest, in 3D or in the list, opens *Block* and *Report*.
+- **Another tab:** the same guest in a second tab takes over; the first tab says so and offers to come back.
 - A guest who loses the connection fades out after a few seconds; coming back within two minutes puts them back where
-  they were (in their chair, with their hand of cards).
+  they were (in their chair, with their hand of cards). A phone that goes silent counts as lost within about two
+  minutes, and the place is kept from then.
 - When a room or the whole free tier is full for the day, the world says so calmly (*The café is resting; the
   website is open*), and the 2D view and the website still work.
 
@@ -134,8 +142,9 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **A line** is at most 200 characters, plain text, no links (a line with a web address is not sent), no images. One
   line a second, at most five in ten seconds. The same line twice in a row is not sent.
 - **Kind phrases:** *Hi*, *Your turn*, *Well played*, *One more?*, *Thanks for the game*, *I have to go, bye*. A fixed
-  list in `messages/`, sent as keys and shown in each guest's own language, with or without an account.
-- **Gestures**, for anyone, anywhere in a room: wave, nod, raise a cup, clap, and *thinking* (a paw to the chin,
+  list in `messages/`, sent as keys and shown in each guest's own language, with or without an account. The counter
+  and the window sofa are not tables. Gestures and phrases share talk's pace: one a second, five in ten seconds.
+- **Gestures**, for anyone, anywhere in a room: wave, nod, raise a cup (from roadmap 9), clap, and *thinking* (a paw to the chin,
   handy during a game). No laughing gesture (it can mock). Pointing exists only inside a game (patience, billiards),
   where it points at something.
 - **In 3D:** a line appears in a paper speech bubble over its writer's animal, for the guests at that table only. It
@@ -219,7 +228,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   but it does not make pinball playable with a screen reader.
 
 ## Safety from day one
-- **Block**: hides the other guest completely, both ways; they are not told. At a table, see *Games*.
+- **Block**: hides the other guest completely, both ways; they are not told. At a table, see *Games*. The blocker's
+  browser remembers it, lists whom it has blocked and can undo it. It holds until either guest clears the browser.
 - **Report**: from a guest's animal or a line of talk; the latest lines that the reporter saw go with it. Stored 90
   days, read only by hosts.
 - **Hosts**: named by the owner at first, on their accounts; can mute a guest, move a guest out of a room and
@@ -227,6 +237,9 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - Plainly abusive words are filtered by a word list (no AI), one list per language in the repo, matched on whole
   words after folding case, accents and digits used as letters. Names pass the same list.
 - Until accounts exist (roadmap 12) there are no hosts: the room has no free text, and the owner alone reads reports.
+  Such a report has a reason from a fixed list, the time, the room, both guests' looks and marks (the start of their
+  fingerprints) and the reported guest's latest signs. Reporting also blocks. The owner reads reports at `/reports`
+  in the sandbox, with the password in the secret `EVERROOM_DESK_PASSWORD` (ADR 0005).
 - With no host in, a guest reported by three different accounts is muted for a day until a host reviews it. The
   owner gets a calm daily summary, no push.
 
@@ -256,6 +269,7 @@ written.
   `setInterval` runs in a room object; deadlines use its storage alarm (ADR 0011).
 
 ## Phone budget
-- The world's code at most about 250 KB compressed; 60 fps on a mid-range phone (ADR 0007), quality stepping down by
+- The world's code at most about 250 KB compressed for stepping into one place, and 30 KB for each part that loads
+  later (ADR 0007); 60 fps on a mid-range phone (ADR 0007), quality stepping down by
   itself; Auto, Low, Medium and High. Sound off until the guest turns it on. Each game's view loads only when its
   game starts, and its size counts against the budget.

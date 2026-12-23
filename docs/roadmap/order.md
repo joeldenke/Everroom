@@ -52,12 +52,13 @@ and pinball physics, still proposed). The room comes before accounts, in the san
 phones can try it early: until accounts and table talk are there, guests have gestures and kind phrases, never free
 text. The world does not open to everyone before item 13.
 
-The world's code is at 244 of 250 KB: from item 8 on, what a place does not need at first loads when it is used.
+The size budget counts one place at a time (café about 240 of 250 KB, town about 225); what loads later has 30 KB per
+part (ADR 0007).
 
-8. **Together in a room** – the rooms Worker and its deploy step (ADR 0005), the café and the town as rooms; presence
-   as intentions, others drawn with a coarser mesh; gestures and kind phrases; block and report from the first
-   version, with reports read by the owner only; the 2D view; reconnecting; the calm *resting* message when the free
-   tier is used up.
+8. ~~**Together in a room**~~ – done: the café and the town as rooms in the site's own Worker (ADR 0005, addition;
+   `src/rooms/`, `src/lib/rooms/`), presence as intentions, others with a coarser mesh, gestures and kind phrases,
+   block and report with the owner's page `/reports`, the 2D view, reconnecting, the calm *resting* message. The owner
+   sets the secret `EVERROOM_DESK_PASSWORD` on the sandbox to open `/reports`.
 9. **Coffee** – order at the counter, carry the cup to a seat, sip, raise it to someone.
 10. **The host's dialogue** – the fox host greets, answers a few fixed choices, takes the coffee order and points out
     a free table. Written lines from `messages/`, no AI.

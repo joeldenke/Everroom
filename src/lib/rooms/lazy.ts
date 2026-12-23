@@ -1,0 +1,8 @@
+// Everything about being together, in one piece the page loads when the guest steps in (World.svelte).
+export { atTable, Company } from './company.svelte.js';
+export { default as GuestMenu } from './GuestMenu.svelte';
+export { isPhrase } from './protocol.js';
+export { default as SignIcon } from './SignIcon.svelte';
+export { default as Signs } from './Signs.svelte';
+export { default as Together } from './Together.svelte';
+export { signName } from './words.js';

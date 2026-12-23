@@ -1,0 +1,23 @@
+---
+paths:
+  - "src/rooms/**"
+  - "src/lib/rooms/**"
+  - "src/routes/reports/**"
+  - "cloudflare.config.ts"
+  - "scripts/rooms-worker.mjs"
+---
+# Rooms (guests together, ADR 0005)
+
+- `src/lib/rooms/` is shared and pure (`protocol`, `room`, `desk`, `connection`, `identity`), test first. `src/rooms/`
+  is only Cloudflare's side, with its own `tsconfig.json` (Workers' globals clash with the browser's).
+- Everything from the other side goes through `parseGuestSays` / `parseRoomSays`. No message carries free text. A
+  changed message shape gets a new `PROTOCOL`.
+- A guest's fingerprint (`tag`) leaves the room only in `blocked`, to the guest who blocked. Never put it, or the key,
+  in another message or a URL.
+- Hiding goes both ways and every message to others goes through `#seenBy`; never loop over all members to send.
+- A room object forgets its memory when it sleeps: what must survive is in the connection's attachment (16 KB at most)
+  or under `held:` for two minutes. No `setTimeout` or `setInterval` there, only the alarm (free tier).
+- Reach the objects with `ctx.exports`, never a named binding: a binding would point a preview at the live rooms.
+- `/rooms/*` is served in front of the site by `scripts/rooms-worker.mjs`; `vite dev` has no rooms, `vite preview` has.
+- Cloudflare does not check the origin of a WebSocket: `worker.ts` does.
+- A secret is never declared in `cloudflare.config.ts` (`EVERROOM_E2E_DESK_PASSWORD` is the e2e checks' own).

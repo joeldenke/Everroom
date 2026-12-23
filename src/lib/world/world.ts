@@ -1,11 +1,13 @@
 // The walkable world, one place at a time (the town, the café): joins a place's drawing (town/stage.ts or
 // cafe/stage.ts, each loaded only when the guest is there) and the figures to the pure logic (guest, camera, tap,
 // quality, daylight). Loaded lazily by the page, which owns the canvas; dispose() frees everything.
+import * as THREE from 'three';
+import { isGesture, type Gesture, type Move, type Sign } from '../rooms/protocol.js';
 import type { CafeStage } from './cafe/stage.js';
 import { follow, framing, type CameraPose } from './camera.js';
 import { lightAt } from './daylight.js';
 import { loadAnimal } from './animals/load.js';
-import { createFoxHost, createGuestFigure, type GuestFigure } from './figures.js';
+import { createFoxHost, createGuestFigure, GESTURE_S, overHead, type GuestFigure } from './figures.js';
 import { scarfColour, type GuestLook } from './look.js';
 import {
 	arrive,
@@ -21,10 +23,12 @@ import {
 } from './guest.js';
 import { stickToWorld, type StickInput } from './stick.js';
 import { CAFE_GROUND, type Ground } from './ground.js';
-import { atCafeExit, FOX_HOST, type Placed } from './layout.js';
+import { atCafeExit, FOX_HOST, type Placed, type Seat } from './layout.js';
 import { atCafeDoor, CAFE_STEPS, TOWN_GROUND } from './townplan.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
+import type { Others, OthersSay } from './others.js';
 import { readTap } from './tap.js';
+import { createReins, meet, spotOf } from './walker.js';
 
 /** What the page around the canvas needs to know: where the guest sits, if anywhere. */
 export interface GuestView {
@@ -46,6 +50,18 @@ export interface World {
 	setQuality(mode: QualityMode): void;
 	/** Dresses the guest as another animal or in another scarf, where it stands. */
 	setLook(look: GuestLook): void;
+	/** What the guest is doing now, as the room is told. */
+	where(): Move;
+	/** Puts the guest where the room kept its place. */
+	place(move: Move): void;
+	/** The seat it was heading for is taken: it stops, or gets up again. */
+	refuse(): void;
+	/** Shows the other guests in the room; `say` everything about them from then on. */
+	meet(): Promise<(say: OthersSay) => void>;
+	/** The guest's own gesture. */
+	sign(sign: Sign): void;
+	/** Keeps an element over a guest's head (0 is one's own), until the returned function is called. */
+	follow(id: number, element: HTMLElement): () => void;
 	/** Stops drawing while something covers the café (the picker's dialog), so one 3D view runs at a time. */
 	setPaused(paused: boolean): void;
 	dispose(): void;
@@ -61,6 +77,12 @@ export interface WorldOptions {
 	/** The guest's animal and scarf. */
 	readonly look: GuestLook;
 	readonly onGuest: (view: GuestView) => void;
+	/** The guest set off somewhere: the room is told. */
+	readonly onMove?: (move: Move) => void;
+	/** Whether a tapped seat may be taken; the page says why when not. */
+	readonly mayTake?: (seatId: string) => boolean;
+	/** Another guest was tapped. */
+	readonly onOther?: (id: number) => void;
 }
 
 /** A press that moves less than this many CSS pixels is a tap, not a drag. */
@@ -140,6 +162,28 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	applyQuality();
 
 	let lastView = '';
+	const reins = createReins();
+	const where = (): Move => {
+		const from = spotOf(guest);
+		const { seat } = guest;
+		if (seat && guest.mode !== 'standingUp') return { do: 'sit', from, seat: seat.id };
+		const to = guest.mode === 'walking' ? guest.path.at(-1) : undefined;
+		return to ? { do: 'go', from, to: [to.x, to.z] } : { do: 'be', from };
+	};
+	/** Does something and tells the room, from where the guest was when it set off. */
+	const set = (next: Guest, move: Move): void => {
+		guest = next;
+		options.onMove?.(move);
+		report();
+	};
+	const takeSeat = (seat: Seat): void => {
+		set(sitDown(guest, seat), { do: 'sit', from: spotOf(guest), seat: seat.id });
+	};
+	let others: Others | null = null;
+	let gesture: { name: Gesture; t: number } | null = null;
+	const followers = new Map<HTMLElement, number>();
+	const over = new THREE.Vector3();
+	const ray = new THREE.Raycaster();
 	const report = (): void => {
 		const view: GuestView = { mode: guest.mode, seat: guest.seat?.id ?? null };
 		const key = `${view.mode}|${view.seat ?? ''}`;
@@ -169,10 +213,24 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		const rect = canvas.getBoundingClientRect();
 		const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
 		const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-		const errand = readTap(stage.pick(ndcX, ndcY), ground.seats);
+		const point = stage.pick(ndcX, ndcY);
+		if (others) {
+			ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), stage.camera);
+			const other = others.at(ray);
+			const behind = point ? stage.camera.position.distanceTo(over.set(point.x, point.y, point.z)) : Infinity;
+			if (other && other.distance < behind + 0.3) {
+				options.onOther?.(other.id);
+				return;
+			}
+		}
+		const errand = readTap(point, ground.seats);
 		if (!errand) return;
-		guest = errand.to === 'seat' ? sitDown(guest, errand.seat) : walkTo(guest, errand.point);
-		report();
+		if (errand.to === 'seat') {
+			if (options.mayTake?.(errand.seat.id) ?? true) takeSeat(errand.seat);
+		} else {
+			const { x, z } = errand.point;
+			set(walkTo(guest, errand.point), { do: 'go', from: spotOf(guest), to: [x, z] });
+		}
 	};
 	const held = new Set<string>();
 	const typing = (t: EventTarget | null): boolean =>
@@ -215,8 +273,13 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			keys.turn += ARROWS[k].turn;
 		}
 		const before = guest;
-		const driven = stick ? drive(guest, stickToWorld(stick, stickYaw), dt) : guest;
+		const pull = stick ? stickToWorld(stick, stickYaw) : null;
+		const driven = pull ? drive(guest, pull, dt) : guest;
 		guest = step(steer(driven, keys, dt), dt, reduced);
+		const stride = keys.ahead * 0.8;
+		const heading = { x: Math.sin(guest.facing) * stride, z: Math.cos(guest.facing) * stride };
+		const steered = reins(guest, pull ?? (held.size > 0 ? heading : null), now);
+		if (steered) options.onMove?.(steered);
 		const guestMoved = guest !== before;
 		if (guestMoved) report();
 		// walking into the door is going through it, once
@@ -236,7 +299,12 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			const g = guestFigure.object;
 			g.position.set(guest.x, 0, guest.z);
 			g.rotation.y = guest.facing;
+			if (gesture) {
+				gesture.t += dt / GESTURE_S;
+				if (gesture.t >= 1) gesture = null;
+			}
 			guestFigure.update({
+				gesture,
 				walking: guest.mode === 'walking' || (guestMoved && guest.mode === 'standing'),
 				stride: (guest.walked / STRIDE) % 1,
 				sitting: seatedness(guest) > 0.5,
@@ -248,10 +316,23 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (!reduced) foxPhase = (foxPhase + dt * 0.05) % 1;
 		fox?.update({ walking: false, stride: foxPhase, sitting: false, seatHeight: 0, reduced });
 
-		const moving = guestMoved || cameraMoved;
+		const othersMoved = others?.frame(now) ?? false;
+		const moving = guestMoved || cameraMoved || othersMoved || gesture !== null;
 		stage.camera.position.set(pose.x, pose.y, pose.z);
 		stage.camera.lookAt(pose.tx, pose.ty, pose.tz);
 		if (moving) stage.invalidate();
+		for (const [element, id] of followers) {
+			const seen = id === 0 ? guestFigure && overHead(guestFigure, over) : others?.over(id, over);
+			if (seen) over.project(stage.camera);
+			const visible = seen === true && over.z < 1 && Math.abs(over.x) < 1.1 && Math.abs(over.y) < 1.1;
+			element.style.visibility = visible ? 'visible' : 'hidden';
+			if (!visible) continue;
+			// kept inside the picture: a bubble is never cut off at the edge
+			const half = element.offsetWidth / 2 + 4;
+			const x = Math.min(canvas.clientWidth - half, Math.max(half, ((over.x + 1) / 2) * canvas.clientWidth));
+			const y = Math.max(element.offsetHeight + 4, ((1 - over.y) / 2) * canvas.clientHeight);
+			element.style.translate = `calc(${x.toFixed(1)}px - 50%) calc(${y.toFixed(1)}px - 100%)`;
+		}
 		if (stage.render(now)) {
 			// judge the pixel ratio only on frames drawn back to back while something moves
 			if (moving && lastDrawn && now - lastDrawn < 200) {
@@ -280,16 +361,44 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	return {
 		sit(seatId) {
 			const seat = ground.seats.find((s) => s.id === seatId);
-			if (seat) guest = sitDown(guest, seat);
-			report();
+			if (seat) takeSeat(seat);
 		},
 		setStick(next) {
 			if (next && !stick) stickYaw = pose.yaw;
 			stick = next;
 		},
 		stand() {
-			guest = standUp(guest);
+			set(standUp(guest), { do: 'be', from: spotOf(guest) });
+		},
+		where,
+		place(move) {
+			// someone who was steering when the line broke stands where it was last heard of
+			const kept: Move = move.do === 'steer' ? { do: 'be', from: move.from } : move;
+			guest = meet(ground, kept, 120_000, reduced).guest;
+			pose = framing(guest);
 			report();
+		},
+		refuse() {
+			if (guest.mode === 'walking') guest = { ...guest, mode: 'standing', path: [], seat: null };
+			set(standUp(guest), { do: 'be', from: spotOf(guest) });
+		},
+		async meet() {
+			const drawing = await import('./others.js');
+			const met = drawing.createOthers(stage.scene, ground, reduced);
+			if (disposed) met.dispose();
+			else others = met;
+			return (say) => {
+				met.hear(say);
+				stage.invalidate();
+			};
+		},
+		sign(sign) {
+			if (isGesture(sign)) gesture = { name: sign, t: 0 };
+		},
+		follow(id, element) {
+			followers.set(element, id);
+			element.style.visibility = 'hidden';
+			return () => followers.delete(element);
 		},
 		setQuality(mode) {
 			quality = choose(quality, mode);
@@ -312,6 +421,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			removeEventListener('keydown', onKeyDown);
 			removeEventListener('keyup', onKeyUp);
 			removeEventListener('blur', onBlur);
+			others?.dispose();
 			guestFigure?.dispose();
 			fox?.dispose();
 			stage.dispose();

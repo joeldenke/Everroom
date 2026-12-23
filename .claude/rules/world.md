@@ -8,7 +8,7 @@ paths:
 
 - Logic (`layout`, `townplan`, `fronts`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`,
   `look`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`,
-  `preview.ts` and the glue `world.ts` draw.
+  `others.ts`, `preview.ts` and the glue `world.ts` draw.
 - Walking, paths, seats and the camera take a `Ground` (`ground.ts`); never reach for the café's `FOOTPRINTS` or
   `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees, benches, the stream
   and the terrace stand, `fronts.ts` of each front's windows and roses (the pictures share `isRed`). The
@@ -18,11 +18,13 @@ paths:
 - `layout.ts` is the one source of where furniture and seats stand; `cafe/scene.ts` places pieces from it and still
   draws the study's `rnd()` calls in the same order, so the seeded jitter elsewhere stays the same.
 - `world.ts` and `preview.ts` are imported only lazily (`Cafe.svelte`, `Picker.svelte`); `npm run build` fails if
-  they, their imports and the animal worker pass 250 KB gzip (`scripts/world-size.mjs`, ADR 0007).
+  they, the animal worker and one place pass 250 KB gzip, or a part that loads later 30 KB (`scripts/world-size.mjs`,
+  ADR 0007). The other guests (`others.ts`) load only once the room has answered.
 - Pictures of the world (`clearing/`) are taken in `clearing/studio.ts`, the one source of their sky, materials,
   exposure and bloom; a new picture is a `Still`, never its own renderer. Compare its brightness with
   `static/clearing/` before showing it.
 - Every action in the canvas also exists in the 2D list of places (`World.svelte`), the doors included; e2e tests use
-  the list, never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow).
+  the list, never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow). Tests of the world call `stayAlone`: every
+  test running at once shares the rooms; guests meet only in `together.e2e.ts`.
 - The world is built only into the sandbox and previews (`src/lib/sandbox.ts`, ADR 0008): gate anything that leads
   into it with `__EVERROOM_WORLD__`; the e2e checks build with `EVERROOM_WORLD=1`.

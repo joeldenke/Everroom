@@ -1,6 +1,7 @@
 # 0005 – Each room is a Durable Object
 
-Date: 2026-12-15. Status: accepted (the owner, in `/grill-with-docs` for roadmap item 6). Built when guests first
+Date: 2026-12-15. Status: accepted (the owner, in `/grill-with-docs` for roadmap item 6);
+changed by the addition of 2026-12-23 below (one Worker, not two). Built when guests first
 share a room; roadmap item 7 is a café walked in alone.
 
 ## Context
@@ -29,3 +30,27 @@ the site's Worker.
 - Two Workers to deploy; the rooms Worker gets its own deploy step when it is first built.
 - Accounts (needed to talk, 18 and over) get their own ADR when talk is built.
 - If the adapter learns to export Durable Objects, the rooms may move into the site's Worker; the protocol stays.
+
+## Addition 2026-12-23: the rooms live in the site's own Worker (the owner, roadmap item 8)
+**Why.** A Worker Preview can only reach another Worker's *deployed* version, never its preview. With a second Worker
+the sandbox and every PR would have shared one live set of rooms. A Durable Object class in the site's own Worker,
+reached through `ctx.exports`, gets its own namespace in each preview, without any setting.
+
+**How.** The adapter still cannot export the classes. `cloudflare.config.ts` declares them, and
+`scripts/rooms-worker.mjs` puts `src/rooms/worker.ts` in front of the site's entry after `vite build`. Both do so only
+in builds with the world (ADR 0008), so everroom.se has no rooms. There is no second deploy step. The build fails if
+the adapter stops writing `bundle/index.js`.
+
+**A guest without an account.** The browser keeps a random number, so a block still holds the next day. The room keeps
+only its fingerprint (SHA-256, 128 bits), and never sends it to anyone but a guest who has just blocked that guest.
+Others know a guest by a number that means something only in that room, for that visit.
+
+**What is stored.**
+- A guest's state lives in its connection. When the connection breaks, the state (its place, its fingerprint, whom it
+  has blocked, its last ten signs) is stored for at most two minutes, so the chair can be kept. That is the one
+  exception to *nothing about movement is stored*.
+- A report has no talk to carry yet. It keeps the reason, the time, the room, both guests' looks and fingerprints and
+  the reported guest's last ten signs, for 90 days, in one object (`DeskObject`).
+
+**Reading reports.** The owner reads them at `/reports` in the sandbox, with a password kept as the Cloudflare secret
+`EVERROOM_DESK_PASSWORD`. Without the secret the page stays closed. Twenty wrong tries in an hour close it for the hour.

@@ -1,5 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { stayAlone } from '../alone.js';
+
+test.beforeEach(({ page }) => stayAlone(page));
 
 // the world is drawn by software WebGL here: loading it takes most of the default 30 s
 test.beforeEach(() => {
@@ -14,7 +17,7 @@ test('the first time, the guest chooses an animal and a scarf before stepping in
 	await page.goto('/cafe');
 	await expect(page.getByRole('heading', { name: 'Vem är du i dag?' })).toBeVisible();
 	await expect(page.getByRole('radio', { name: 'Grävling' })).toBeChecked();
-	await expect(page.getByText('Ditt val sparas bara i den här webbläsaren')).toBeVisible();
+	await expect(page.getByText('Ditt val sparas i den här webbläsaren')).toBeVisible();
 	// the preview names what it shows
 	await expect(page.getByRole('img', { name: /Grävling med halsduk, färg: mossgrön/ })).toBeVisible();
 

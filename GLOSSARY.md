@@ -46,6 +46,10 @@ still open.
 - **Free chair** – an empty chair at a table: the invitation to sit down.
 - **Gesture** – a small wordless sign every guest can make, with or without an account: wave, nod, raise a cup, clap,
   thinking.
+- **Sign** – a gesture or a kind phrase, in code: what a guest can send without free text.
+- **Copy** – one of several identical rooms opened when a room is full; guests in different copies do not meet.
+- **Company** – in code, the other guests in the room as one guest's page knows them.
+- **Desk** – where reports are kept for 90 days until the owner reads them (`/reports`).
 - **Talk** – lines of text between the guests at one table, seen only by them. Needs an account. Text only, and never
   outside a table.
 - **Kind phrase** – one of a few fixed short lines (*Hi*, *Your turn*, *Well played*) that any guest at a table can
