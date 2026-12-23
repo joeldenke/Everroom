@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { worldIsOn } from './src/lib/sandbox';
+import { worldIsOn } from './src/lib/sandbox.ts';
 
 export default defineConfig({
 	// The world (/cafe, Step inside) is built only into the sandbox and branch previews (ADR 0008).

@@ -5,6 +5,7 @@ import { buildAnimal, type AnimalModel } from './model';
 export interface AnimalRequest {
 	readonly id: number;
 	readonly animal: Animal;
+	readonly coarse: boolean;
 }
 export interface AnimalReply {
 	readonly id: number;
@@ -12,7 +13,7 @@ export interface AnimalReply {
 }
 
 addEventListener('message', (e: MessageEvent<AnimalRequest>) => {
-	const model = buildAnimal(e.data.animal);
+	const model = buildAnimal(e.data.animal, e.data.coarse);
 	const transfer = model.parts.flatMap((p) => [
 		p.positions.buffer,
 		p.normals.buffer,

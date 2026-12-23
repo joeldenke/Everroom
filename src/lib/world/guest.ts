@@ -67,7 +67,7 @@ export function seatedness(guest: Guest): number {
 	return 0;
 }
 
-const isSeated = (g: Guest): boolean => g.mode === 'sitting' || g.mode === 'sittingDown';
+export const isSeated = (g: Guest): boolean => g.mode === 'sitting' || g.mode === 'sittingDown';
 
 function getUp(guest: Guest, then: Errand | null): Guest {
 	const t = guest.mode === 'sittingDown' ? 1 - guest.t : 0;

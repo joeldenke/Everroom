@@ -1,0 +1,15 @@
+{
+	// The rooms run in Cloudflare's runtime, whose globals clash with the browser's, so they are checked on their own.
+	"compilerOptions": {
+		"target": "esnext",
+		"lib": ["esnext"],
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"types": ["@cloudflare/workers-types"],
+		"strict": true,
+		"noEmit": true,
+		"verbatimModuleSyntax": true,
+		"skipLibCheck": true
+	},
+	"include": ["."]
+}

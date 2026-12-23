@@ -50,7 +50,7 @@ export function lookRecord(look: GuestLook): { v: number; animal: Animal; scarf:
 }
 
 /** The guest's saved look, or null when there is none (or storage is closed to us). */
-export function readLook(storage: Pick<Storage, 'getItem'> | null): GuestLook | null {
+export function readLook(storage: { getItem(key: string): string | null } | null): GuestLook | null {
 	try {
 		const raw = storage?.getItem(LOOK_KEY);
 		return raw ? parseLook(JSON.parse(raw)) : null;
@@ -60,7 +60,7 @@ export function readLook(storage: Pick<Storage, 'getItem'> | null): GuestLook | 
 }
 
 /** Keeps the look in this browser; false when it could not (private mode, storage off). */
-export function saveLook(storage: Pick<Storage, 'setItem'> | null, look: GuestLook): boolean {
+export function saveLook(storage: { setItem(key: string, value: string): void } | null, look: GuestLook): boolean {
 	if (!storage) return false;
 	try {
 		storage.setItem(LOOK_KEY, JSON.stringify(lookRecord(look)));

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFox } from '../fox/scene';
+import type { Gesture } from '../rooms/protocol';
 import type { AnimalModel } from './animals/model';
 import type { PartName } from './animals/species';
 
@@ -14,6 +15,8 @@ export interface FigurePose {
 	sitting: boolean;
 	seatHeight: number;
 	reduced: boolean;
+	/** A gesture under way: which one, and 0..1 through it. */
+	gesture?: { readonly name: Gesture; readonly t: number } | null;
 }
 
 export interface Figure {
@@ -105,6 +108,8 @@ const disposeAll = (root: THREE.Object3D) => {
  */
 export interface GuestFigure extends Figure {
 	setScarf(colour: string): void;
+	/** 0..1: other guests fade in when they come and out when they leave. */
+	setOpacity(opacity: number): void;
 }
 
 export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigure {
@@ -164,9 +169,35 @@ export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigur
 
 	const legs = [pivots.get('legLeft'), pivots.get('legRight')];
 	const tail = pivots.get('tail');
+	// gestures, on top of standing or sitting: the figures have no loose arms, so the whole animal makes them
+	const gesture = (name: Gesture, k: number): void => {
+		const swell = Math.sin(k * Math.PI);
+		const beat = Math.sin(k * TAU * 3);
+		if (name === 'nod') head.rotation.x += 0.3 * Math.abs(Math.sin(k * TAU)) * swell;
+		else if (name === 'wave') {
+			body.rotation.z += 0.12 * beat * swell;
+			head.rotation.z = 0.16 * beat * swell;
+			tail?.rotation.set(0, 0.7 * beat * swell, 0);
+		} else if (name === 'clap') {
+			body.position.y += 0.05 * Math.abs(beat) * swell;
+			head.rotation.x -= 0.12 * swell;
+		} else head.rotation.set(0.12 * swell, 0.25 * swell, 0.22 * swell);
+	};
 	let t = 0;
 	return {
 		object,
+		setOpacity(opacity) {
+			object.visible = opacity > 0;
+			object.traverse((o) => {
+				if (!(o instanceof THREE.Mesh)) return;
+				const { material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+				if (material.transparent !== opacity < 1) {
+					material.transparent = opacity < 1;
+					material.needsUpdate = true;
+				}
+				material.opacity = opacity;
+			});
+		},
 		setScarf(colour) {
 			wool.set(colour);
 			scarfMat.color.copy(wool);
@@ -175,6 +206,10 @@ export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigur
 		update(pose) {
 			const [left, right] = legs;
 			t = pose.reduced ? 0 : t + 1 / 60;
+			head.rotation.z = 0;
+			const gestures = (): void => {
+				if (pose.gesture && !pose.reduced) gesture(pose.gesture.name, pose.gesture.t);
+			};
 			if (pose.sitting) {
 				body.position.set(0, pose.seatHeight - seatDrop, 0);
 				body.rotation.set(0, 0, 0);
@@ -183,6 +218,7 @@ export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigur
 				// the tail curls round to the side, clear of the chair's back
 				tail?.rotation.set(0.5, 1.1, 0);
 				head.rotation.set(0.06, pose.reduced ? 0 : Math.sin(t * 0.4) * 0.12, 0);
+				gestures();
 				return;
 			}
 			const moving = pose.walking && !pose.reduced;
@@ -199,11 +235,24 @@ export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigur
 				moving ? 0 : Math.sin(t * 0.45) * 0.16 * idle,
 				0,
 			);
+			gestures();
 		},
 		dispose() {
 			disposeAll(object);
 		},
 	};
+}
+
+/** Seconds a gesture takes. */
+export const GESTURE_S = 1.6;
+
+/** A point just above a guest's head, for its bubble. */
+export function overHead(figure: GuestFigure, out: THREE.Vector3): boolean {
+	const head = figure.object.getObjectByName('guest-head');
+	if (!head) return false;
+	head.getWorldPosition(out);
+	out.y += 0.5;
+	return true;
 }
 
 function lowest(positions: Float32Array): number {

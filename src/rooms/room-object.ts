@@ -1,0 +1,187 @@
+// One copy of a room as a Durable Object (ADR 0005): keeps the connections and lets the pure rules in
+// lib/rooms/room.ts decide. It may sleep between messages (WebSocket hibernation), so what it knows about a guest
+// lives in that guest's connection, and only a lost guest's place is stored, for at most two minutes.
+import { DurableObject } from 'cloudflare:workers';
+import { CLOSED, isRoomPlace, parseGuestSays, PING, PONG, write, type RoomPlace } from '../lib/rooms/protocol';
+import { Room, type Member, type Post } from '../lib/rooms/room';
+import { DESK, fingerprint, ownExports, type Env } from './env';
+
+/** A connection silent this long (the browser pings every 25 s) is lost: a phone in a pocket never says goodbye. */
+const SILENT_MS = 70_000;
+const SWEEP_MS = 60_000;
+/** Messages a connection may send in ten seconds; the stick sends at most four a second. */
+const BURST = 80;
+const BURST_MS = 10_000;
+
+interface Attached {
+	readonly place: RoomPlace;
+	readonly copy: number;
+	readonly since: number;
+	readonly member: Member | null;
+}
+
+const attached = (ws: WebSocket): Attached | null => ws.deserializeAttachment() as Attached | null;
+
+export class RoomObject extends DurableObject<Env> {
+	#room: Room | null = null;
+	/** Only while awake: a room that sleeps is not being flooded. */
+	readonly #pace = new WeakMap<WebSocket, { from: number; count: number }>();
+
+	constructor(ctx: DurableObjectState, env: Env) {
+		super(ctx, env);
+		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
+		void ctx.blockConcurrencyWhile(async () => {
+			const members: Member[] = [];
+			let where: Attached | null = null;
+			for (const ws of ctx.getWebSockets()) {
+				const a = attached(ws);
+				if (!a || ws.readyState !== WebSocket.OPEN) continue;
+				where = a;
+				if (a.member) members.push(a.member);
+			}
+			const held = await ctx.storage.list<Attached>({ prefix: 'held:' });
+			for (const a of held.values()) {
+				where ??= a;
+				if (a.member) members.push(a.member);
+			}
+			if (where) this.#room = new Room(where.place, where.copy, members);
+		});
+	}
+
+	/** Opens a connection, or answers 409 when the room is full (the Worker then tries the next copy). */
+	async fetch(request: Request): Promise<Response> {
+		const url = new URL(request.url);
+		const place = url.searchParams.get('place');
+		const copy = Number(url.searchParams.get('copy'));
+		if (!isRoomPlace(place)) return new Response(null, { status: 404 });
+		this.#room ??= new Room(place, copy);
+		// those who have connected but not yet said hello count too
+		const arriving = this.#sockets().filter((ws) => !attached(ws)?.member).length;
+		if (!this.#room.fits(url.searchParams.has('back'), arriving)) return new Response(null, { status: 409 });
+		const { 0: client, 1: server } = new WebSocketPair();
+		this.ctx.acceptWebSocket(server);
+		const a: Attached = { place, copy, since: Date.now(), member: null };
+		server.serializeAttachment(a);
+		await this.#wakeIn(SWEEP_MS);
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+		const room = this.#room;
+		const a = attached(ws);
+		if (!room || !a) return;
+		const now = Date.now();
+		const say = typeof message === 'string' ? parseGuestSays(message, room.place) : null;
+		if (!say || this.#tooMany(ws, now)) {
+			ws.close(CLOSED.refused);
+			await this.#gone(ws, false);
+			return;
+		}
+		if (!a.member) {
+			if (say.t !== 'hello') return;
+			const tag = await fingerprint(say.key);
+			// two hellos on one connection, or a connection that closed while the fingerprint was made
+			if (attached(ws)?.member || ws.readyState !== WebSocket.OPEN) return;
+			await this.#letGo(room, now);
+			const { id, replaced, posts } = room.join(say, tag, now);
+			if (replaced !== null) {
+				const old = this.#socketOf(replaced);
+				old?.serializeAttachment(null);
+				old?.close(CLOSED.elsewhere);
+			}
+			this.#attach(ws, a, room.get(id) ?? null);
+			this.#send(posts);
+			await this.ctx.storage.delete(`held:${tag}`);
+			return;
+		}
+		const { posts, report } = room.hear(a.member.id, say, now);
+		this.#attach(ws, a, room.get(a.member.id) ?? null);
+		this.#send(posts);
+		if (report) {
+			const ok = await ownExports(this.ctx)
+				.DeskObject.getByName(DESK)
+				.keep(report)
+				.catch(() => false);
+			this.#send([{ to: a.member.id, say: { t: 'reported', ok } }]);
+		}
+	}
+
+	async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+		await this.#gone(ws, code !== CLOSED.left);
+	}
+
+	async webSocketError(ws: WebSocket): Promise<void> {
+		await this.#gone(ws, true);
+	}
+
+	/** Once a minute while someone is here: lets go of silent connections and places kept long enough. */
+	async alarm(): Promise<void> {
+		const now = Date.now();
+		for (const ws of this.#sockets()) {
+			const heard = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+			const a = attached(ws);
+			const last = Math.max(heard, a?.since ?? 0);
+			if (now - last < (a?.member ? SILENT_MS : SWEEP_MS / 2)) continue;
+			ws.close(CLOSED.refused);
+			await this.#gone(ws, true);
+		}
+		if (!this.#room) return;
+		await this.#letGo(this.#room, now);
+		const { here, held } = this.#room.count();
+		if (here + held > 0 || this.#sockets().length > 0) await this.#wakeIn(SWEEP_MS);
+	}
+
+	/** Lets go of places kept long enough, also when the alarm is late. */
+	async #letGo(room: Room, now: number): Promise<void> {
+		const { tags, posts } = room.expire(now);
+		this.#send(posts);
+		if (tags.length > 0) await this.ctx.storage.delete(tags.map((t) => `held:${t}`));
+	}
+
+	async #gone(ws: WebSocket, lost: boolean): Promise<void> {
+		const a = attached(ws);
+		// a guest leaves once, however many ways its connection ends
+		ws.serializeAttachment(null);
+		if (!a?.member || !this.#room) return;
+		this.#send(this.#room.leave(a.member.id, lost, Date.now()));
+		const member = this.#room.get(a.member.id);
+		if (!member) return;
+		const held: Attached = { ...a, member };
+		await this.ctx.storage.put(`held:${member.tag}`, held);
+		await this.#wakeIn(SWEEP_MS);
+	}
+
+	#sockets(): WebSocket[] {
+		return this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN && attached(ws) !== null);
+	}
+
+	#socketOf(id: number): WebSocket | undefined {
+		return this.#sockets().find((ws) => attached(ws)?.member?.id === id);
+	}
+
+	#attach(ws: WebSocket, a: Attached, member: Member | null): void {
+		const next: Attached = { ...a, member };
+		ws.serializeAttachment(next);
+	}
+
+	#send(posts: readonly Post[]): void {
+		if (posts.length === 0) return;
+		const sockets = new Map(this.#sockets().map((ws) => [attached(ws)?.member?.id, ws]));
+		for (const { to, say } of posts) sockets.get(to)?.send(write(say));
+	}
+
+	#tooMany(ws: WebSocket, now: number): boolean {
+		const p = this.#pace.get(ws);
+		if (!p || now - p.from > BURST_MS) {
+			this.#pace.set(ws, { from: now, count: 1 });
+			return false;
+		}
+		p.count++;
+		return p.count > BURST;
+	}
+
+	/** An alarm costs a stored row, so one that is already set is left alone. */
+	async #wakeIn(ms: number): Promise<void> {
+		if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + ms);
+	}
+}

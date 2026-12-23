@@ -35,5 +35,5 @@ and free tiers only still hold.
 
 ## Consequences
 - `docs/specs/world.md` describes the town, and `GLOSSARY.md` has *Town*, *Square* and *Bench*.
-- The world's size budget counts every place: the town, the café, the picker and the animal worker.
+- The world's size budget counts one place at a time (ADR 0007, addition 2026-12-23).
 - Later places (cabins, more cafés) are new grounds and stages, plus a door between them.

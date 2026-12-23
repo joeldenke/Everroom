@@ -1,0 +1,69 @@
+import { expect, it } from 'vitest';
+import { SEATS } from '../world/layout.js';
+import { TOWN_SEATS } from '../world/townplan.js';
+import { parseGuestSays, parseRoomSays, tableOf, write, type GuestSays, type RoomSays } from './protocol.js';
+
+const key = 'ab'.repeat(16);
+const look = { animal: 'hare', scarf: 'fjord' } as const;
+
+it('reads back what a guest writes', () => {
+	const says: GuestSays[] = [
+		{ t: 'hello', key, look, blocks: [key], move: { do: 'be', from: [0, 1, 2] } },
+		{ t: 'move', move: { do: 'go', from: [0, 0, 0], to: [1, 2] } },
+		{ t: 'move', move: { do: 'sit', from: [0, 0, 0], seat: SEATS[0].id } },
+		{ t: 'move', move: { do: 'steer', from: [0, 0, 0], dir: [0.6, -0.8] } },
+		{ t: 'look', look },
+		{ t: 'sign', sign: 'wave' },
+		{ t: 'sign', sign: 'hi' },
+		{ t: 'block', id: 7 },
+		{ t: 'unblock', tag: key },
+		{ t: 'report', id: 7, reason: 'signs' },
+	];
+	for (const say of says) expect(parseGuestSays(write(say), 'cafe')).toEqual(say);
+});
+
+it('reads back what a room writes', () => {
+	const guest = { id: 3, look, move: { do: 'be', from: [0, 0, 0] }, ago: 12 } as const;
+	const says: RoomSays[] = [
+		{ t: 'room', you: 1, copy: 2, move: null, guests: [guest], closed: ['x'] },
+		{ t: 'came', guest },
+		{ t: 'gone', id: 3, lost: true },
+		{ t: 'move', id: 3, move: guest.move },
+		{ t: 'look', id: 3, look },
+		{ t: 'sign', id: 3, sign: 'dots' },
+		{ t: 'closed', seats: [] },
+		{ t: 'taken', seat: 'x' },
+		{ t: 'up' },
+		{ t: 'blocked', id: 3, tag: key },
+		{ t: 'reported', ok: true },
+	];
+	for (const say of says) expect(parseRoomSays(write(say), 'cafe')).toEqual(say);
+});
+
+it('refuses what is not from the fixed lists, out of the room or too long', () => {
+	const bad = [
+		'',
+		'[]',
+		'null',
+		'{"t":"sign","sign":"you are ugly"}',
+		'{"t":"sign","sign":"dots"}',
+		'{"t":"report","id":1,"reason":"free text"}',
+		'{"t":"move","move":{"do":"go","from":[0,0,0],"to":[999,0]}}',
+		'{"t":"move","move":{"do":"go","from":[0,0,null],"to":[0,0]}}',
+		'{"t":"move","move":{"do":"sit","from":[0,0,0],"seat":"throne"}}',
+		'{"t":"move","move":{"do":"steer","from":[0,0,0],"dir":[5,0]}}',
+		'{"t":"look","look":{"v":1,"animal":"dragon","scarf":"moss"}}',
+		`{"t":"hello","v":2,"key":"${key}","look":{"v":1,"animal":"fox","scarf":"moss"},"blocks":[]}`,
+		JSON.stringify({ t: 'sign', sign: 'wave', pad: 'x'.repeat(20_000) }),
+	];
+	for (const text of bad) expect(parseGuestSays(text, 'cafe'), text.slice(0, 80)).toBeNull();
+});
+
+it('knows which seats share a table', () => {
+	const seat = (place: string) => [...SEATS, ...TOWN_SEATS].find((s) => s.place === place)?.id ?? null;
+	expect(tableOf('cafe', seat('doorTable'))).toBe('doorTable');
+	expect(tableOf('town', seat('terraceEast'))).toBe('terraceEast');
+	expect(tableOf('cafe', seat('armchairs'))).toBeNull();
+	expect(tableOf('town', seat('fountain'))).toBeNull();
+	expect(tableOf('cafe', null)).toBeNull();
+});

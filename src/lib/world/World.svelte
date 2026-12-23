@@ -3,12 +3,14 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
+	import { ENTRANCE, PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
 	import Picker from './Picker.svelte';
+	import type { Company } from '../rooms/company.svelte.js';
+	import type { Move, Reason, Sign } from '../rooms/protocol.js';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
-	import { TOWN_PLACES, TOWN_SEATS, type TownPlaceId } from './townplan.js';
+	import { CAFE_STEPS, TOWN_GROUND, TOWN_PLACES, TOWN_SEATS, type TownPlaceId } from './townplan.js';
 	import type { GuestView, World, WorldPlace } from './world.js';
 
 	interface Props {
@@ -125,6 +127,7 @@
 		kept = saveLook(storage(), next);
 		look = next;
 		world?.setLook(next);
+		company?.setLook(next);
 		phase = 'in';
 		closeChange();
 	}
@@ -157,16 +160,132 @@
 		if (view.mode === 'sittingDown' && seat) return m.cafe_status_to_seat({ place: seat.place });
 		return text.standing();
 	});
+	// ------------------------------------------------------------------ together: the others in the room (roadmap 8)
+	let rooms: typeof import('../rooms/lazy.js') | undefined = $state.raw();
+	let company: Company | undefined = $state.raw();
+	/** Whether the guest has done anything here yet; until then the room may give it back its place. */
+	let acted = false;
+	/** A place the room gave back before the 3D view was ready. */
+	let kept3d: Move | null = null;
+	let signsOpen = $state(false);
+	/** The guest whose menu (block, report) is open. */
+	let chosenGuest: number | null = $state(null);
+	let guestDialog: HTMLDialogElement | undefined = $state();
+	const chosenLook = $derived(company?.others.find((o) => o.id === chosenGuest)?.look);
+
+	/** A part that did not load leaves the guest walking alone, as before. */
+	const nothing = (): void => undefined;
+
+	function told(move: Move): void {
+		acted = true;
+		company?.move(move);
+	}
+
+	/** Where the guest is without the 3D view: at the way in, or on the seat it chose from the list. */
+	function whereInList(): Move {
+		const at = fromCafe ? CAFE_STEPS : place === 'cafe' ? ENTRANCE : TOWN_GROUND.entrance;
+		const from = [at.x, at.z, at.ry] as const;
+		return view.seat ? { do: 'sit', from, seat: view.seat } : { do: 'be', from };
+	}
+
+	$effect(() => {
+		if (phase !== 'in') return;
+		let gone = false;
+		let joined: Company | undefined;
+		void import('../rooms/lazy.js').then((loaded) => {
+			if (gone) return;
+			rooms = loaded;
+			joined = new loaded.Company({
+				place,
+				look: look ?? STAND_IN,
+				storage: storage(),
+				where: () => (acted || fromCafe ? (world?.where() ?? whereInList()) : null),
+				onPlace: (move) => {
+					acted = true;
+					if (world) world.place(move);
+					else {
+						kept3d = move;
+						view =
+							move.do === 'sit' ? { mode: 'sitting', seat: move.seat } : { mode: 'standing', seat: null };
+					}
+				},
+				onTaken: () => {
+					if (world) world.refuse();
+					else view = { mode: 'standing', seat: null };
+				},
+				onUp: stand,
+			});
+			company = joined;
+		}, nothing);
+		return () => {
+			gone = true;
+			joined?.leave();
+			company = undefined;
+		};
+	});
+
+	// the others are drawn once both the room and the 3D view are there
+	$effect(() => {
+		const w = world;
+		const c = company;
+		if (w && c)
+			void w.meet().then((hear) => {
+				if (company === c && world === w) c.draw(hear);
+			}, nothing);
+	});
+
+	function mayTake(seat: string): boolean {
+		if (company?.isFree(seat) ?? true) return true;
+		if (company) company.news = m.room_taken();
+		return false;
+	}
+
+	function sign(s: Sign): void {
+		if (company?.sign(s)) world?.sign(s);
+	}
+
+	function openGuest(id: number): void {
+		chosenGuest = id;
+		queueMicrotask(() => guestDialog?.showModal());
+	}
+
+	function closeGuest(): void {
+		guestDialog?.close();
+		chosenGuest = null;
+	}
+
+	function blockGuest(): void {
+		if (chosenGuest !== null) company?.block(chosenGuest);
+		closeGuest();
+	}
+
+	function reportGuest(reason: Reason): void {
+		if (chosenGuest !== null) company?.report(chosenGuest, reason);
+		closeGuest();
+	}
+
+	const follow =
+		(id: number): Attachment<HTMLElement> =>
+		(element) =>
+			world?.follow(id, element);
+
 	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
 
 	function sit(id: string): void {
+		if (!mayTake(id)) return;
 		if (world) world.sit(id);
-		else view = { mode: 'sitting', seat: id };
+		else {
+			view = { mode: 'sitting', seat: id };
+			told(whereInList());
+		}
 	}
 
 	function stand(): void {
 		if (world) world.stand();
-		else view = { mode: 'standing', seat: null };
+		else {
+			view = { mode: 'standing', seat: null };
+			told(whereInList());
+		}
 	}
 
 	// the thumb stick: a drag from its centre walks the guest that way for as long as it is held
@@ -210,7 +329,7 @@
 		let chosen: string | null = null;
 		import('./world.js')
 			.then(({ mountWorld }) => {
-				chosen = view.mode === 'sitting' ? view.seat : null;
+				chosen = view.mode === 'sitting' && !kept3d ? view.seat : null;
 				return mountWorld(canvas, {
 					place,
 					fromCafe,
@@ -220,6 +339,9 @@
 					onGuest: (v) => {
 						view = v;
 					},
+					onMove: told,
+					mayTake,
+					onOther: openGuest,
 				});
 			})
 			.then((w) => {
@@ -230,7 +352,8 @@
 				mounted = w;
 				world = w;
 				stage = 'shown';
-				if (chosen) w.sit(chosen);
+				if (kept3d) w.place(kept3d);
+				else if (chosen) w.sit(chosen);
 			})
 			.catch(() => {
 				stage = 'failed';
@@ -278,6 +401,43 @@
 					<span>{m.cafe_change_short()}</span>
 				</button>
 			{/if}
+			{#if stage === 'shown' && rooms && company}
+				<!-- Drawn over the heads for the eye; the live region below the picture says the same. -->
+				<div class="bubbles" aria-hidden="true">
+					{#each company.bubbles as bubble (bubble.key)}
+						<div class="bubble" {@attach follow(bubble.id)}>
+							{#if bubble.sign !== 'dots' && rooms.isPhrase(bubble.sign)}
+								{rooms.signName(bubble.sign)}
+							{:else}
+								<rooms.SignIcon sign={bubble.sign} />
+							{/if}
+						</div>
+					{/each}
+				</div>
+				{#if company.line === 'in' || company.line === 'back'}
+					<button
+						type="button"
+						class="change signs-toggle"
+						aria-expanded={signsOpen}
+						aria-label={signsOpen ? m.sign_close() : m.sign_open()}
+						onclick={() => {
+							signsOpen = !signsOpen;
+						}}
+					>
+						<rooms.SignIcon sign="wave" />
+						<span>{m.sign_heading()}</span>
+					</button>
+					{#if signsOpen}
+						<div class="signs">
+							<rooms.Signs
+								table={rooms.atTable(place, seated ? view.seat : null)}
+								paused={company.paused}
+								onsign={sign}
+							/>
+						</div>
+					{/if}
+				{/if}
+			{/if}
 			{#if stage === 'loading'}
 				<p class="loading">{text.loading()}</p>
 			{/if}
@@ -290,6 +450,12 @@
 	<dialog bind:this={dialog} aria-labelledby="picker-heading" onclose={closeChange}>
 		{#if changing && look}
 			<Picker {look} confirm={m.picker_done()} {kept} onchoose={choose} oncancel={closeChange} />
+		{/if}
+	</dialog>
+
+	<dialog bind:this={guestDialog} aria-labelledby="guest-menu" onclose={closeGuest}>
+		{#if rooms && chosenLook}
+			<rooms.GuestMenu look={chosenLook} onblock={blockGuest} onreport={reportGuest} onclose={closeGuest} />
 		{/if}
 	</dialog>
 
@@ -315,22 +481,35 @@
 
 			<p><button type="button" class="door" onclick={ondoor}>{text.door()}</button></p>
 
+			{#if rooms && company}
+				<rooms.Together
+					{company}
+					{place}
+					seat={seated ? view.seat : null}
+					seatName={(id: string) => seatOf(id)?.place ?? ''}
+					onsign={sign}
+					onguest={openGuest}
+				/>
+			{/if}
+
 			<section aria-labelledby="places">
 				<h2 id="places">{text.places()}</h2>
 				{#each places as place (place.id)}
 					<h3 id="place-{place.id}">{placeName[place.id]()}</h3>
 					<ul class="seats" aria-labelledby="place-{place.id}">
 						{#each place.seats as seat (seat.id)}
+							{@const free = company?.isFree(seat.id) ?? true}
 							<li>
 								<button
 									type="button"
+									aria-disabled={!free}
 									aria-pressed={view.seat === seat.id && seated}
 									onclick={() => {
 										if (view.seat === seat.id && seated) stand();
 										else sit(seat.id);
 									}}
 								>
-									{m.cafe_seat({ number: String(seat.number) })}
+									{(free ? m.cafe_seat : m.room_seat_taken)({ number: String(seat.number) })}
 								</button>
 							</li>
 						{/each}
@@ -418,6 +597,50 @@
 		border-color: rgb(239 231 216 / 0.45);
 		border-radius: 999px;
 		background: rgb(15 24 19 / 0.7);
+	}
+
+	.signs-toggle {
+		inset-block-end: calc(1.25rem + 48px + 0.6rem);
+	}
+
+	.signs {
+		position: absolute;
+		inset: 0.75rem 0.75rem auto;
+		padding: 0.6rem;
+		border-radius: 1rem;
+		background: rgb(15 24 19 / 0.85);
+	}
+
+	.bubbles {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+
+	.bubble {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+		max-inline-size: 12rem;
+		padding: 0.3rem 0.7rem;
+		border-radius: 1rem;
+		background: var(--linen);
+		color: var(--night);
+		line-height: 1.3;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.bubble {
+			animation: rise 0.2s ease-out;
+		}
+	}
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(0.4rem);
+		}
 	}
 
 	.change svg {
@@ -531,6 +754,11 @@
 		color: var(--linen);
 		font: inherit;
 		cursor: pointer;
+	}
+
+	button[aria-disabled='true'] {
+		border-style: dashed;
+		color: var(--linen-soft);
 	}
 
 	button[aria-pressed='true'],

@@ -1,0 +1,65 @@
+// The Worker's front door in builds with the world: /rooms/… goes to the rooms, everything else to the site.
+import { CLOSED, COPIES, isRoomPlace, toJson, type RoomPlace } from '../lib/rooms/protocol';
+import { DESK, ownExports, type Env } from './env';
+import site from './site.js';
+
+export { DeskObject } from './desk-object';
+export { RoomObject } from './room-object';
+
+/** A browser cannot read why a WebSocket was refused, so it is opened and closed with the reason. */
+function turnAway(code: number): Response {
+	const { 0: client, 1: server } = new WebSocketPair();
+	server.accept();
+	server.close(code);
+	return new Response(null, { status: 101, webSocket: client });
+}
+
+async function enter(request: Request, url: URL, place: RoomPlace, ctx: ExecutionContext): Promise<Response> {
+	// only our own pages open rooms
+	if (request.headers.get('origin') !== url.origin) return new Response(null, { status: 403 });
+	const back = Number(url.searchParams.get('copy'));
+	const isBack = Number.isInteger(back) && back >= 1 && back <= COPIES;
+	const copies = Array.from({ length: COPIES }, (_, i) => i + 1);
+	// first the copy the guest was just in, then the fullest-first order that makes guests meet
+	const order = isBack ? [back, ...copies.filter((c) => c !== back)] : copies;
+	try {
+		for (const copy of order) {
+			const to = new URL(url);
+			to.search = '';
+			to.searchParams.set('place', place);
+			to.searchParams.set('copy', String(copy));
+			if (isBack && copy === back) to.searchParams.set('back', '1');
+			const room = ownExports(ctx).RoomObject.getByName(`${place}-${String(copy)}`);
+			const answer = await room.fetch(to.href, { headers: { upgrade: 'websocket' } });
+			if (answer.status !== 409) return answer;
+		}
+		return turnAway(CLOSED.full);
+	} catch {
+		// Cloudflare refuses the call when the free tier's daily share is used up
+		return turnAway(CLOSED.resting);
+	}
+}
+
+async function desk(request: Request, ctx: ExecutionContext): Promise<Response> {
+	if (Number(request.headers.get('content-length') ?? Infinity) > 1000) return new Response(null, { status: 413 });
+	const password = await request.text();
+	return new Response(toJson(await ownExports(ctx).DeskObject.getByName(DESK).read(password)), {
+		headers: {
+			'content-type': 'application/json',
+			'cache-control': 'no-store',
+			'x-content-type-options': 'nosniff',
+		},
+	});
+}
+
+export default {
+	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+		const url = new URL(request.url);
+		if (!url.pathname.startsWith('/rooms/'))
+			return site.fetch(request as Parameters<typeof site.fetch>[0], env, ctx);
+		const at = url.pathname.slice('/rooms/'.length);
+		if (at === 'desk' && request.method === 'POST') return desk(request, ctx);
+		if (isRoomPlace(at) && request.headers.get('upgrade') === 'websocket') return enter(request, url, at, ctx);
+		return new Response(null, { status: 404 });
+	},
+};

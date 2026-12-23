@@ -1,0 +1,166 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+// Two guests in two browsers meet in a real room (the built Worker in workerd). They use the list instead of the 3D
+// view: it holds everything the view does, and software WebGL is slow. One test at a time: they share the café.
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(60_000);
+test.use({ actionTimeout: 10_000 });
+
+async function comeIn(browser: Browser, animal: string, scarf: string, path = '/cafe'): Promise<Page> {
+	const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+	const page = await context.newPage();
+	await page.addInitScript(
+		(look) => {
+			localStorage.setItem('everroom.look', JSON.stringify({ v: 1, ...look }));
+			const original: unknown = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value;
+			Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+				value(this: HTMLCanvasElement, id: string, ...rest: unknown[]): unknown {
+					if (id.startsWith('webgl') || typeof original !== 'function') return null;
+					return Reflect.apply(original, this, [id, ...rest]) as unknown;
+				},
+			});
+		},
+		{ animal, scarf },
+	);
+	await page.goto(path);
+	await expect(page.getByRole('heading', { name: 'Tillsammans här' })).toBeVisible({ timeout: 20_000 });
+	return page;
+}
+const seat = (page: Page, table: string, name: string) =>
+	page.getByRole('list', { name: table, exact: true }).getByRole('button', { name, exact: true });
+const guests = (page: Page) => page.getByRole('list', { name: 'Gäster här' });
+const news = (page: Page) => page.getByRole('log');
+
+const HARE = 'En hare med fjordblå halsduk';
+const FOX = 'En räv med lampgul halsduk';
+const TABLE = 'Fönsterbordet i mitten, vid orkidén';
+
+test('two guests meet, sit at the same table, wave and say hi', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'fjord');
+	const fox = await comeIn(browser, 'fox', 'lamplight');
+	await expect(news(hare)).toHaveText(`${FOX} kom in.`);
+	await expect(guests(fox)).toContainText(HARE);
+	// no phrases away from a table
+	await expect(hare.getByRole('button', { name: 'Hej!' })).toBeHidden();
+
+	await seat(hare, TABLE, 'Plats 1').click();
+	await expect(guests(fox)).toContainText(`sitter: ${TABLE}`);
+	await seat(fox, TABLE, 'Plats 1, upptagen').press('Enter');
+	await expect(news(fox)).toHaveText('Den platsen är upptagen.');
+	await seat(fox, TABLE, 'Plats 2').click();
+	await expect(fox.getByRole('status')).toHaveText(`Du sitter: ${TABLE}, plats 2.`);
+
+	await hare.getByRole('button', { name: 'Vinka' }).click();
+	await expect(news(fox)).toHaveText(`${HARE} vinkar.`);
+	await fox.getByRole('button', { name: 'Hej!' }).click();
+	await expect(news(hare)).toHaveText(`${FOX}: Hej!`);
+
+	// the chair is kept over a reload
+	await hare.reload();
+	await expect(hare.getByRole('status')).toHaveText(`Du sitter: ${TABLE}, plats 1.`, { timeout: 20_000 });
+	await hare.getByRole('button', { name: 'Res dig' }).click();
+	await expect(seat(fox, TABLE, 'Plats 1')).toBeVisible();
+	await hare.context().close();
+	await fox.context().close();
+});
+
+test('a block hides both, holds the next time and can be undone', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'orchid');
+	const fox = await comeIn(browser, 'fox', 'wood');
+	const hareName = 'En hare med orkidérosa halsduk';
+	const foxName = 'En räv med träbrun halsduk';
+	await guests(hare).getByRole('button', { name: foxName }).click();
+	await hare.getByRole('button', { name: 'Blockera', exact: true }).click();
+	await expect(hare.getByRole('button', { name: `Sluta blockera ${foxName}` })).toBeVisible();
+	await expect(hare.getByRole('button', { name: `${foxName}: blockera eller rapportera` })).toBeHidden();
+	await expect(fox.getByRole('button', { name: `${hareName}: blockera eller rapportera` })).toBeHidden();
+
+	await hare.reload();
+	await expect(hare.getByRole('button', { name: `Sluta blockera ${foxName}` })).toBeVisible({ timeout: 20_000 });
+	await expect(hare.getByRole('button', { name: 'Vinka' })).toBeVisible();
+	await expect(hare.getByRole('button', { name: `${foxName}: blockera eller rapportera` })).toBeHidden();
+	await hare.getByRole('button', { name: `Sluta blockera ${foxName}` }).click();
+	await expect(guests(hare)).toContainText(foxName);
+	await expect(guests(fox)).toContainText(hareName);
+	await hare.context().close();
+	await fox.context().close();
+});
+
+test('a report reaches the owner, behind a password, and blocks the guest', async ({ browser }) => {
+	const badger = await comeIn(browser, 'badger', 'linen');
+	const fox = await comeIn(browser, 'fox', 'orchid');
+	await expect(guests(badger)).toContainText('En räv med orkidérosa halsduk');
+	await fox.getByRole('button', { name: 'Applådera' }).click();
+	await expect(news(badger)).toContainText('applåderar');
+	await guests(badger).getByRole('button', { name: 'En räv med orkidérosa halsduk' }).click();
+	const axe = await new AxeBuilder({ page: badger })
+		.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+		.analyze();
+	expect(axe.violations).toEqual([]);
+	await badger.getByRole('radio', { name: 'Stör eller är i vägen' }).check();
+	await badger.getByRole('button', { name: 'Skicka rapporten' }).click();
+	await expect(news(badger)).toHaveText('Tack. Rapporten är mottagen.');
+	await expect(badger.getByRole('button', { name: /Sluta blockera/ })).toBeVisible();
+
+	await badger.goto('/reports');
+	await badger.getByLabel('Lösenord').fill('gissning');
+	await badger.getByRole('button', { name: 'Visa rapporter' }).click();
+	await expect(badger.getByRole('status')).toHaveText('Fel lösenord.');
+	await badger.getByLabel('Lösenord').fill('e2e-desk');
+	await badger.getByRole('button', { name: 'Visa rapporter' }).click();
+	const report = badger.getByRole('listitem').filter({ hasText: 'En räv med orkidérosa halsduk' }).first();
+	await expect(report).toContainText('Stör eller är i vägen');
+	await expect(report).toContainText('Applådera');
+	const desk = await new AxeBuilder({ page: badger })
+		.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+		.analyze();
+	expect(desk.violations).toEqual([]);
+	await badger.context().close();
+	await fox.context().close();
+});
+
+test('a lost connection is said plainly, and the guest comes back by itself', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'moss');
+	await expect(hare.getByRole('button', { name: 'Vinka' })).toBeVisible();
+	let down = true;
+	await hare.routeWebSocket(/\/rooms\//, (ws) => {
+		if (down) void ws.close({ code: 4002 });
+		else ws.connectToServer();
+	});
+	await hare.reload();
+	await expect(hare.getByText('Rummen vilar i dag.')).toBeVisible({ timeout: 20_000 });
+	// the café still works alone
+	await seat(hare, 'Fåtöljerna', 'Plats 1').click();
+	await expect(hare.getByRole('status')).toHaveText('Du sitter: Fåtöljerna, plats 1.');
+	down = false;
+	await hare.getByRole('button', { name: 'Försök igen' }).click();
+	await expect(hare.getByRole('button', { name: 'Vinka' })).toBeVisible();
+	await expect(hare.getByRole('status')).toHaveText('Du sitter: Fåtöljerna, plats 1.');
+	await hare.context().close();
+});
+
+test('two guests see each other in the 3D café', async ({ browser }) => {
+	test.slow();
+	const fox = await comeIn(browser, 'fox', 'fjord');
+	const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+	const page = await context.newPage();
+	const errors: string[] = [];
+	page.on('console', (msg) => {
+		if (msg.type() === 'error') errors.push(msg.text());
+	});
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.addInitScript(() => {
+		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'badger', scarf: 'moss' }));
+	});
+	await page.goto('/cafe');
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 40_000 });
+	await expect(guests(page)).toContainText('En räv med fjordblå halsduk');
+	await page.getByRole('button', { name: 'Gester' }).first().click();
+	await page.getByRole('button', { name: 'Vinka' }).first().click();
+	await expect(news(fox)).toContainText('vinkar');
+	await expect(page.locator('.bubble')).toHaveCount(1);
+	expect(errors).toEqual([]);
+	await context.close();
+	await fox.context().close();
+});
