@@ -6,12 +6,13 @@ paths:
 ---
 # World (the town and the café)
 
-- Logic (`layout`, `townplan`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`, `look`,
-  `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`, `preview.ts` and
-  the glue `world.ts` draw.
+- Logic (`layout`, `townplan`, `fronts`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`,
+  `look`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`,
+  `preview.ts` and the glue `world.ts` draw.
 - Walking, paths, seats and the camera take a `Ground` (`ground.ts`); never reach for the café's `FOOTPRINTS` or
   `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees, benches, the stream
-  and the terrace stand. The ground is flat: the guest always walks at y 0 (the bridge and the terrace too).
+  and the terrace stand, `fronts.ts` of each front's windows and roses (the pictures share `isRed`). The
+  ground is flat: the guest always walks at y 0 (the bridge and the terrace too).
 - A guest's look is names from fixed lists (`look.ts`); anything read from storage or, later, the room goes through
   `parseLook`. A new stored shape gets a new `v` and a migration.
 - `layout.ts` is the one source of where furniture and seats stand; `cafe/scene.ts` places pieces from it and still

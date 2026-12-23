@@ -1,4 +1,4 @@
-// The town's surfaces, painted on canvases at load (no image files): cobbles, slabs, boards, plaster and roof
+// The town's surfaces, painted on canvases at load (no image files): setts, slabs, boards, plaster and roof
 // tiles. Each is grey, multiplied by the vertex colour, and doubles as its own bump map. One repeat is `size`
 // metres, matching the world-space UVs from kit.ts.
 import * as THREE from 'three';
@@ -12,10 +12,10 @@ export interface Surface {
 
 const N = 512;
 
-function canvas(): { ctx: CanvasRenderingContext2D; el: HTMLCanvasElement } {
+function canvas(n = N): { ctx: CanvasRenderingContext2D; el: HTMLCanvasElement } {
 	const el = document.createElement('canvas');
-	el.width = N;
-	el.height = N;
+	el.width = n;
+	el.height = n;
 	const ctx = el.getContext('2d');
 	if (!ctx) throw new Error('no 2D canvas');
 	return { ctx, el };
@@ -36,47 +36,59 @@ const grey = (v: number): string => {
 };
 
 /** Fine speckle over the whole canvas, for grit. */
-function speckle(ctx: CanvasRenderingContext2D, rnd: () => number, amount: number, alpha: number): void {
+function speckle(ctx: CanvasRenderingContext2D, rnd: () => number, amount: number, alpha: number, n = N): void {
 	for (let i = 0; i < amount; i++) {
 		ctx.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${String(alpha)})` : `rgba(255,255,255,${String(alpha)})`;
-		ctx.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 2, 1 + rnd() * 2);
+		ctx.fillRect(rnd() * n, rnd() * n, 1 + rnd() * 2, 1 + rnd() * 2);
 	}
 }
 
-/** Granite setts in offset rows, worn round, with dark joints. 2.4 m per repeat. */
-export function cobbles(): Surface {
-	const { ctx, el } = canvas();
+/** Metres per repeat of the setts: two arcs side by side, 28 courses deep. */
+export const SETTS = 3.08;
+
+/** Granite setts laid in arcs side by side, as in the pictures (clearing/square.ts, setts), with dark joints. */
+export function setts(): Surface {
+	const n = 1024;
+	const { ctx, el } = canvas(n);
 	const rnd = seeded(11);
-	ctx.fillStyle = grey(0.22);
-	ctx.fillRect(0, 0, N, N);
-	const rows = 20;
-	const h = N / rows;
-	for (let r = 0; r < rows; r++) {
-		let x = r % 2 ? -h * 0.5 : 0;
-		while (x < N) {
-			const w = h * (0.85 + rnd() * 0.5);
-			const v = 0.52 + rnd() * 0.28;
-			for (const dx of [0, N, -N]) {
-				const g = ctx.createRadialGradient(
-					x + dx + w / 2,
-					r * h + h / 2,
-					1,
-					x + dx + w / 2,
-					r * h + h / 2,
-					w * 0.7,
-				);
-				g.addColorStop(0, grey(v + 0.08));
-				g.addColorStop(1, grey(v - 0.12));
-				ctx.fillStyle = g;
-				ctx.beginPath();
-				ctx.roundRect(x + dx + 1.5, r * h + 1.5, w - 3, h - 3, h * 0.35);
-				ctx.fill();
-			}
-			x += w;
+	const px = n / SETTS;
+	ctx.fillStyle = grey(0.2);
+	ctx.fillRect(0, 0, n, n);
+	const [courses, stones] = [28, 26];
+	const [course, step] = [n / courses, n / stones];
+	/** Half an arc's width, and how far its middle bows out. */
+	const [half, bow] = [SETTS / 4, 0.25];
+	for (let r = 0; r < courses; r++)
+		for (let i = 0; i < stones; i++) {
+			const x = (i + 0.5) * step;
+			const u = ((x / px / half + 1) % 2) - 1;
+			const y = (r + 0.5) * course - bow * px * (1 - u * u);
+			const turn = Math.atan((2 * bow * u) / half);
+			const w = (step / Math.cos(turn)) * (0.9 + rnd() * 0.05);
+			const h = course * Math.cos(turn) * (0.88 + rnd() * 0.06);
+			// grey granite, some stones a little red or brown
+			const kind = rnd();
+			const hue = kind < 0.2 ? '12, 12%' : kind < 0.5 ? '35, 8%' : '210, 5%';
+			const light = 54 + rnd() * 26;
+			// each stone again where it crosses the edge, so the repeat has no seam
+			for (const dx of [-n, 0, n])
+				for (const dy of [0, n]) {
+					if (x + dx < -step || x + dx > n + step || y + dy < -course || y + dy > n + course) continue;
+					ctx.save();
+					ctx.translate(x + dx, y + dy);
+					ctx.rotate(turn);
+					const g = ctx.createRadialGradient(0, 0, 1, 0, 0, w * 0.7);
+					g.addColorStop(0, `hsl(${hue}, ${String(light + 6)}%)`);
+					g.addColorStop(1, `hsl(${hue}, ${String(light - 14)}%)`);
+					ctx.fillStyle = g;
+					ctx.beginPath();
+					ctx.roundRect(-w / 2, -h / 2, w, h, h * 0.24);
+					ctx.fill();
+					ctx.restore();
+				}
 		}
-	}
-	speckle(ctx, rnd, 9000, 0.12);
-	return { map: texture(el), size: 2.4 };
+	speckle(ctx, rnd, 24000, 0.1, n);
+	return { map: texture(el), size: SETTS };
 }
 
 /** Pale stone slabs for the pavements, 0.6 m square. 2.4 m per repeat. */
@@ -165,40 +177,81 @@ export function tiles(): Surface {
 	return { map: texture(el), size: 2 };
 }
 
-/** A cluster of leaves on a clear ground, for the cards of a tree's crown: grey, tinted per card. */
-export function leaves(): THREE.CanvasTexture {
+/** One pointed leaf with its vein. */
+function leaf(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, turn: number, fill: string): void {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.rotate(turn);
+	ctx.fillStyle = fill;
+	ctx.beginPath();
+	ctx.moveTo(0, -len / 2);
+	ctx.quadraticCurveTo(len * 0.45, 0, 0, len / 2);
+	ctx.quadraticCurveTo(-len * 0.45, 0, 0, -len / 2);
+	ctx.fill();
+	ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+	ctx.lineWidth = 1;
+	ctx.beginPath();
+	ctx.moveTo(0, -len / 2);
+	ctx.lineTo(0, len / 2);
+	ctx.stroke();
+	ctx.restore();
+}
+
+/** A round cluster of `count` leaves on a clear ground, for a card. */
+function cluster(count: number, rnd: () => number, fill: () => string) {
 	const n = 256;
-	const el = document.createElement('canvas');
-	el.width = n;
-	el.height = n;
-	const ctx = el.getContext('2d');
-	if (!ctx) throw new Error('no 2D canvas');
-	const rnd = seeded(53);
-	for (let i = 0; i < 150; i++) {
+	const { ctx, el } = canvas(n);
+	/** A random point within `reach` (a share of the card) of its middle. */
+	const spot = (reach: number): readonly [number, number] => {
 		const a = rnd() * Math.PI * 2;
-		const d = Math.sqrt(rnd()) * n * 0.4;
-		const x = n / 2 + Math.cos(a) * d;
-		const y = n / 2 + Math.sin(a) * d;
-		const len = 14 + rnd() * 12;
-		ctx.save();
-		ctx.translate(x, y);
-		ctx.rotate(rnd() * Math.PI * 2);
-		ctx.fillStyle = grey(0.55 + rnd() * 0.45);
+		const d = Math.sqrt(rnd()) * n * reach;
+		return [n / 2 + Math.cos(a) * d, n / 2 + Math.sin(a) * d];
+	};
+	for (let i = 0; i < count; i++) leaf(ctx, ...spot(0.4), 14 + rnd() * 12, rnd() * Math.PI * 2, fill());
+	const finish = (): THREE.CanvasTexture => {
+		const t = new THREE.CanvasTexture(el);
+		t.colorSpace = THREE.SRGBColorSpace;
+		t.anisotropy = 4;
+		return t;
+	};
+	return { ctx, spot, finish };
+}
+
+/** Leaves for the cards of a tree's crown: grey, tinted per card. */
+export function leaves(): THREE.CanvasTexture {
+	const rnd = seeded(53);
+	return cluster(150, rnd, () => grey(0.55 + rnd() * 0.45)).finish();
+}
+
+/** Rose leaves with pink and cream blooms, in their own colours: the climbing roses and the flower boxes. */
+export function roses(): THREE.CanvasTexture {
+	const rnd = seeded(67);
+	const { ctx, spot, finish } = cluster(
+		130,
+		rnd,
+		() => `hsl(${String(92 + rnd() * 22)}, 34%, ${String(22 + rnd() * 18)}%)`,
+	);
+	for (let i = 0; i < 9; i++) {
+		const [x, y] = spot(0.34);
+		const r = 13 + rnd() * 7;
+		const hue = rnd() < 0.7 ? '343, 52%' : '34, 50%';
+		const light = hue.startsWith('343') ? 52 : 84;
+		// petals in two rings, darker towards the heart
+		for (const [ring, petals] of [
+			[1, 7],
+			[0.55, 5],
+		] as const)
+			for (let k = 0; k < petals; k++) {
+				const a = (k / petals) * Math.PI * 2 + ring;
+				ctx.fillStyle = `hsl(${hue}, ${String(light - 12 * (1 - ring) + rnd() * 8 - 4)}%)`;
+				ctx.beginPath();
+				ctx.arc(x + Math.cos(a) * r * ring * 0.6, y + Math.sin(a) * r * ring * 0.6, r * 0.45, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		ctx.fillStyle = `hsl(${hue}, ${String(light - 22)}%)`;
 		ctx.beginPath();
-		ctx.moveTo(0, -len / 2);
-		ctx.quadraticCurveTo(len * 0.45, 0, 0, len / 2);
-		ctx.quadraticCurveTo(-len * 0.45, 0, 0, -len / 2);
+		ctx.arc(x, y, r * 0.2, 0, Math.PI * 2);
 		ctx.fill();
-		ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-		ctx.lineWidth = 1;
-		ctx.beginPath();
-		ctx.moveTo(0, -len / 2);
-		ctx.lineTo(0, len / 2);
-		ctx.stroke();
-		ctx.restore();
 	}
-	const t = new THREE.CanvasTexture(el);
-	t.colorSpace = THREE.SRGBColorSpace;
-	t.anisotropy = 4;
-	return t;
+	return finish();
 }

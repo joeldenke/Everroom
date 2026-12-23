@@ -27,8 +27,11 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   lamps. A terrace table is a table like the café's, so its chairs join its talk (roadmap 13). Two benches across the
   water look at it. The water mirrors the town once the guest is on Kyrkogatan or the quays.
 - An old wooden town: houses of two storeys in painted boards (falu red, ochre, pale yellow, sage, pale blue), a few
-  plastered, tiled or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale slabs along every
-  front. Street lamps of black iron, birches along the streets, the spruces of the forest. All of it built in code
+  plastered, tiled or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale
+  slabs along every front, and grey granite setts laid in arcs. A climbing rose on a white trellis arches over the
+  door of every falu red house, most upper windows have a flower box, and the café has a wrought-iron sign with a
+  brass cup and no words. Street lamps of black iron, birches along the streets, the spruces of the forest. All of
+  it built in code
   (`src/lib/world/town/`), no model or image files.
 - **The café is one of the doors.** Walking up to its door goes in (to `/cafe`); inside, walking back out through
   the door, or *Step out onto the square*, comes out on its steps. The other houses are closed for now.

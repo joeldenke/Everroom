@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BRIDGE, HOUSES, STREAM, TERRACE, TERRACE_SEATS, TERRACE_TABLES } from '../townplan';
 import { type At, Kit, matrix, SHAPES, type Vec3 } from './kit';
+import { SETTS } from './textures';
 
 const IRON = '#1d1c1a';
 /** How far the stream runs to either side: past what the fog lets a guest see. */
@@ -85,7 +86,7 @@ function bridge(kit: Kit): void {
 	kit.put('stone', arch, matrix({ p: [BRIDGE.x + half, 0, middle] }), '#8b867d', 2);
 	arch.dispose();
 	const paving = new THREE.PlaneGeometry(BRIDGE.w, maxZ - minZ);
-	kit.put('cobble', paving, matrix({ p: [BRIDGE.x, 0.01, middle], r: [-Math.PI / 2, 0, 0] }), '#a39d92', 2.4);
+	kit.put('cobble', paving, matrix({ p: [BRIDGE.x, 0.01, middle], r: [-Math.PI / 2, 0, 0] }), '#a39d92', SETTS);
 	paving.dispose();
 	for (const s of [-1, 1]) {
 		const xs = [BRIDGE.x + s * half, BRIDGE.x + s * (half - BRIDGE.parapet)].sort((p, q) => p - q);

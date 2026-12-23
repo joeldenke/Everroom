@@ -8,7 +8,7 @@ import { buildHouses } from './houses';
 import { disposeShapes, Kit } from './kit';
 import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
 import { buildStream, createWater, disposeStream } from './stream';
-import { boards, cobbles, leaves, plaster, slabs, tiles } from './textures';
+import { boards, leaves, plaster, roses, setts, slabs, tiles } from './textures';
 
 interface Look {
 	readonly top: string;
@@ -102,8 +102,9 @@ export function createTownStage(
 	const camera = new THREE.PerspectiveCamera(55, width / Math.max(height, 1), 0.1, 220);
 
 	// ---------------------------------------------------------------- surfaces and materials
-	const tex = { cobbles: cobbles(), slabs: slabs(), boards: boards(), plaster: plaster(), tiles: tiles() };
+	const tex = { setts: setts(), slabs: slabs(), boards: boards(), plaster: plaster(), tiles: tiles() };
 	const leafTex = leaves();
+	const roseTex = roses();
 	const surface = (s: { map: THREE.Texture }, bump: number, rough: number): THREE.MeshStandardMaterial =>
 		new THREE.MeshStandardMaterial({
 			vertexColors: true,
@@ -132,7 +133,7 @@ export function createTownStage(
 		lamp: lampMat,
 		wood: surface(tex.boards, 0.6, 0.7),
 		water: new THREE.MeshStandardMaterial({ color: 0x24363b, roughness: 0.04, metalness: 0.1 }),
-		cobble: surface(tex.cobbles, 3, 0.86),
+		cobble: surface(tex.setts, 3, 0.86),
 		slab: surface(tex.slabs, 1.2, 0.8),
 		grass: surface(tex.plaster, 1, 1),
 		bark: plain(0.95),
@@ -140,6 +141,13 @@ export function createTownStage(
 		foliage: new THREE.MeshStandardMaterial({
 			vertexColors: true,
 			map: leafTex,
+			alphaTest: 0.5,
+			side: THREE.DoubleSide,
+			roughness: 0.8,
+		}),
+		rose: new THREE.MeshStandardMaterial({
+			vertexColors: true,
+			map: roseTex,
 			alphaTest: 0.5,
 			side: THREE.DoubleSide,
 			roughness: 0.8,
@@ -372,6 +380,7 @@ export function createTownStage(
 			water.dispose();
 			poolTex.dispose();
 			leafTex.dispose();
+			roseTex.dispose();
 			envRT?.dispose();
 			pmrem.dispose();
 			sun.shadow.dispose();

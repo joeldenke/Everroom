@@ -41,18 +41,18 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
 7e. **Walk outdoors in a town** – a first small town round a square (ADR 0009, `docs/specs/world.md`): streets,
     façades, lamps, trees, benches to sit on, the café as a door in and out, day and evening, in pieces under the
     budget. Open questions for the owner are in ADR 0009.
-7f. **The wooden town, in the picture's realism** – the owner's direction (2026-12-22): an old Swedish wooden town like
-    Eksjö in style; the owner has said yes to the look. *Done:* `townplan.ts` has low wooden houses, the stream with
-    its bridge and the café terrace over the water; pictures of the square and the stream (`npm run render:town`,
-    `docs/art/`). Left: the pictures' climbing roses, signs, flower boxes and setts in arcs in the walkable town,
-    within its budget.
+7f. ~~**The wooden town, in the picture's realism**~~ – done: an old Swedish wooden town like Eksjö in style (the
+    owner's direction, 2026-12-22): low wooden houses, the stream with its bridge and the café terrace, pictures of
+    the square and the stream (`npm run render:town`, `docs/art/`), and in the walkable town the pictures' climbing
+    roses, flower boxes, café sign and setts in arcs.
+
 **Together, talking and playing (decided by the owner 2026-12-22):** `docs/specs/world.md` (*Together in a room*, *Coffee*,
 *The host's dialogue*, *Talking*, *Games*, *Free-tier budget*), ADR 0010 (talk), 0011 (game framework), 0012 (billiards
 and pinball physics, still proposed). The room comes before accounts, in the sandbox only (ADR 0008), so that two
 phones can try it early: until accounts and table talk are there, guests have gestures and kind phrases, never free
 text. The world does not open to everyone before item 13.
 
-The world's code is at 242 of 250 KB: from item 8 on, what a place does not need at first loads when it is used.
+The world's code is at 244 of 250 KB: from item 8 on, what a place does not need at first loads when it is used.
 
 8. **Together in a room** – the rooms Worker and its deploy step (ADR 0005), the café and the town as rooms; presence
    as intentions, others drawn with a coarser mesh; gestures and kind phrases; block and report from the first
