@@ -109,21 +109,47 @@ export function slabs(): Surface {
 	return { map: texture(el), size: 2.4 };
 }
 
-/** Upright painted boards with shadowed grooves, 0.16 m wide. 2.56 m per repeat. */
+/** Upright painted boards, 0.16 m wide: grain under the paint, a knot here and there, rounded edges. 2.56 m per repeat. */
 export function boards(): Surface {
-	const { ctx, el } = canvas();
+	const n = 1024;
+	const { ctx, el } = canvas(n);
 	const rnd = seeded(5);
-	const n = 16;
-	const w = N / n;
-	for (let i = 0; i < n; i++) {
-		ctx.fillStyle = grey(0.9 + rnd() * 0.06);
-		ctx.fillRect(i * w, 0, w, N);
-		ctx.fillStyle = grey(0.55);
-		ctx.fillRect(i * w, 0, 2, N);
-		ctx.fillStyle = grey(0.97);
-		ctx.fillRect(i * w + 2, 0, 2, N);
+	const count = 16;
+	const w = n / count;
+	for (let i = 0; i < count; i++) {
+		const x = i * w;
+		const tone = 0.82 + rnd() * 0.13;
+		const edge = ctx.createLinearGradient(x, 0, x + w, 0);
+		edge.addColorStop(0, grey(0.34));
+		edge.addColorStop(0.06, grey(tone * 0.86));
+		edge.addColorStop(0.14, grey(tone + 0.05));
+		edge.addColorStop(0.88, grey(tone));
+		edge.addColorStop(1, grey(tone * 0.72));
+		ctx.fillStyle = edge;
+		ctx.fillRect(x, 0, w, n);
+		// grain: long thin lines that wander a little and meet themselves at the repeat
+		for (let k = 0; k < 14; k++) {
+			const gx = x + 6 + rnd() * (w - 12);
+			const sway = (rnd() - 0.5) * 5;
+			ctx.strokeStyle = `rgba(${rnd() < 0.65 ? '0,0,0' : '255,255,255'},${String(0.05 + rnd() * 0.12)})`;
+			ctx.lineWidth = 0.6 + rnd() * 1.4;
+			ctx.beginPath();
+			ctx.moveTo(gx, 0);
+			ctx.bezierCurveTo(gx + sway, n * 0.33, gx - sway, n * 0.66, gx, n);
+			ctx.stroke();
+		}
+		if (rnd() < 0.6) {
+			const [kx, ky] = [x + w * (0.3 + rnd() * 0.4), 40 + rnd() * (n - 80)];
+			for (let k = 3; k > 0; k--) {
+				ctx.strokeStyle = `rgba(0,0,0,${String(0.1 + (3 - k) * 0.07)})`;
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				ctx.ellipse(kx, ky, k * 2.6, k * 5, 0, 0, Math.PI * 2);
+				ctx.stroke();
+			}
+		}
 	}
-	speckle(ctx, rnd, 2500, 0.05);
+	speckle(ctx, rnd, 6000, 0.05, n);
 	return { map: texture(el), size: 2.56 };
 }
 
@@ -141,7 +167,7 @@ export function plaster(): Surface {
 		const v = rnd() < 0.5 ? 0.86 : 1;
 		g.addColorStop(
 			0,
-			`rgba(${String(Math.round(v * 255))},${String(Math.round(v * 255))},${String(Math.round(v * 255))},0.35)`,
+			`rgba(${String(Math.round(v * 255))},${String(Math.round(v * 255))},${String(Math.round(v * 255))},0.13)`,
 		);
 		g.addColorStop(1, 'rgba(0,0,0,0)');
 		ctx.fillStyle = g;

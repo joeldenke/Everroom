@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import type { CafeStage, LightPreset } from '../cafe/stage';
 import { CAFE_STEPS, LAMPS, STREAM } from '../townplan';
+import { DOOR_LAMP, DOOR_LAMPS } from '../fronts';
 import { buildHouses } from './houses';
-import { disposeShapes, Kit } from './kit';
+import { disposeShapes, Kit, matrix } from './kit';
 import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
 import { buildSquare, createGlow } from './square';
 import { buildStream, createWater, disposeStream } from './stream';
@@ -20,8 +21,8 @@ interface Look {
 	readonly sun: readonly [string, number];
 	readonly fog: readonly [number, number];
 	readonly env: number;
-	/** Brightness of lit windows and lamp heads. */
-	readonly windows: number;
+	/** The light through lit windows (by day it cools them to dim rooms), and the brightness of lamp heads. */
+	readonly windows: readonly [number, number, number];
 	readonly lamps: number;
 	readonly lampLights: number;
 }
@@ -36,7 +37,7 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		sun: ['#fff0d8', 3.1],
 		fog: [45, 150],
 		env: 0.9,
-		windows: 0.35,
+		windows: [0.3, 0.4, 0.62],
 		lamps: 0.45,
 		lampLights: 0,
 	},
@@ -49,7 +50,7 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		sun: ['#a9bbff', 0.5],
 		fog: [22, 95],
 		env: 0.3,
-		windows: 1.9,
+		windows: [1.9, 1.9, 1.9],
 		lamps: 3.2,
 		lampLights: 22,
 	},
@@ -133,7 +134,7 @@ export function createTownStage(
 		}),
 		sign: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }),
 		plaster: surface(tex.plaster, 0.6, 0.92),
-		boards: surface(tex.boards, 1.2, 0.78),
+		boards: surface(tex.boards, 2.2, 0.72),
 		stone: surface(tex.plaster, 1.4, 0.88),
 		trim: plain(0.6),
 		tile: surface(tex.tiles, 2.5, 0.72),
@@ -173,10 +174,9 @@ export function createTownStage(
 	town.name = 'town';
 	scene.add(town);
 	const kit = new Kit();
-	const windows = { dark: 0, lit: 0 };
 	buildGround(kit);
 	const ground = kit.build(town, materials, { cast: false, receive: true });
-	buildHouses(kit, windows);
+	buildHouses(kit);
 	buildLamps(kit);
 	buildBenches(kit);
 	buildFountain(kit);
@@ -272,9 +272,19 @@ export function createTownStage(
 		clipIntersection: true,
 	});
 	renderer.localClippingEnabled = true;
-	const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9), poolMat, POOLS.length);
+	const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9), poolMat, POOLS.length + DOOR_LAMPS.length);
 	POOLS.forEach((l, i) => {
 		pools.setMatrixAt(i, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(l.x, 0.06, l.z));
+	});
+	for (let i = 0; i < POOLS.length; i++) pools.setColorAt(i, new THREE.Color(1, 1, 1));
+	// and, fainter, on the wall behind every door's lantern
+	DOOR_LAMPS.forEach((l, i) => {
+		const wall = matrix(
+			{ p: [0, 0, 0.12 - DOOR_LAMP.z], s: [0.36, 0.36, 1] },
+			matrix({ p: [l.x, l.y, l.z], r: [0, l.ry, 0] }),
+		);
+		pools.setMatrixAt(POOLS.length + i, wall);
+		pools.setColorAt(POOLS.length + i, new THREE.Color(0.3, 0.3, 0.3));
 	});
 	pools.name = 'lamp-pools';
 	scene.add(pools);
@@ -305,7 +315,7 @@ export function createTownStage(
 		sun.color.set(L.sun[0]);
 		sun.intensity = L.sun[1];
 		sun.castShadow = id === 'day';
-		litMat.color.setScalar(L.windows);
+		litMat.color.setRGB(...L.windows);
 		lampMat.color.setScalar(L.lamps);
 		pools.visible = id === 'evening';
 		glow.object.visible = id === 'evening';

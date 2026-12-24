@@ -1,6 +1,7 @@
 // What makes the square feel lived in: strings of small lamps between the lamp posts, tubs of flowers, water falling
 // in the fountain, lanterns by the café's door, and the soft glow round every light in the evening.
 import * as THREE from 'three';
+import { DOOR_LAMPS } from '../fronts';
 import { CAFE_STEPS, FOUNTAIN, LAMPS, PLANTERS } from '../townplan';
 import { type At, type Kit, matrix, seeded, SHAPES, type Vec3 } from './kit';
 import { LAMP_Y } from './props';
@@ -100,7 +101,7 @@ function rim(): Vec3[] {
 	});
 }
 
-/** The glow in the air round every light: soft discs added to the picture, two draws for the whole town. */
+/** The glow in the air round every light: soft discs added to the picture, three draws for the whole town. */
 export function createGlow(texture: THREE.Texture): { object: THREE.Group; dispose: () => void } {
 	const object = new THREE.Group();
 	object.name = 'glow';
@@ -121,6 +122,11 @@ export function createGlow(texture: THREE.Texture): { object: THREE.Group; dispo
 		made.push(g, m);
 	};
 	discs([...LAMPS.map((l): Vec3 => [l.x, LAMP_Y, l.z]), [CAFE_STEPS.x, 3, FACADE + 0.5]], 3, 0.75);
+	discs(
+		DOOR_LAMPS.map((l): Vec3 => [l.x, l.y, l.z]),
+		1.5,
+		0.45,
+	);
 	discs([...bulbs().flat(), ...rim(), ...LANTERNS], 0.75, 0.6);
 	return {
 		object,
