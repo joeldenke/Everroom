@@ -8,6 +8,9 @@ import { type At, type Kit, SHAPES, type Vec3 } from './kit';
 type Place = (a: At) => THREE.Matrix4;
 
 const IRON = '#1d1c1a';
+/** The lit sign's own light, the same by day and in the evening. */
+const GLOW = new THREE.Color('#ffd591').multiplyScalar(1.15);
+const SIGN_DARK = '#1b2a19';
 const BRASS = '#c79a4b';
 const LATTICE = '#e6dfd0';
 const IDENTITY = new THREE.Matrix4();
@@ -116,4 +119,27 @@ export function cupSign(kit: Kit, at: Place, x: number, y: number, paint: string
 	kit.put('door', SHAPES.cylinder, at({ p: [x, y - 0.37, 0.65], s: [0.075, 0.14, 0.2] }), BRASS);
 	kit.put('door', SHAPES.box, at({ p: [x, y - 0.36, 0.78], s: [0.07, 0.07, 0.07] }), BRASS);
 	kit.put('door', SHAPES.box, at({ p: [x, y - 0.47, 0.65], s: [0.075, 0.018, 0.34] }), BRASS);
+}
+
+/** The lit sign flat on the wall over the café's door, seen across the square: a dark cup on a glowing board, no words. */
+export function litSign(kit: Kit, at: Place, x: number, y: number): void {
+	kit.put('door', SHAPES.box, at({ p: [x, y, 0.06], s: [2.1, 0.84, 0.06] }), SIGN_DARK);
+	kit.put('sign', SHAPES.box, at({ p: [x, y, 0.08], s: [2.0, 0.74, 0.08] }), GLOW);
+	const face = 0.14;
+	// the cup narrows towards its foot, over a saucer, with a handle and two wisps of steam
+	for (const [dy, w, h] of [
+		[0.08, 0.5, 0.1],
+		[-0.01, 0.46, 0.1],
+		[-0.1, 0.36, 0.1],
+		[-0.24, 0.72, 0.05],
+	] as const)
+		kit.put('door', SHAPES.box, at({ p: [x, y + dy, face], s: [w, h, 0.03] }), SIGN_DARK);
+	for (const [dx, dy, w, h] of [
+		[0.31, 0.07, 0.14, 0.04],
+		[0.36, 0.01, 0.04, 0.15],
+		[0.29, -0.06, 0.16, 0.04],
+		[-0.09, 0.24, 0.04, 0.13],
+		[0.09, 0.24, 0.04, 0.13],
+	] as const)
+		kit.put('door', SHAPES.box, at({ p: [x + dx, y + dy, face], s: [w, h, 0.03] }), SIGN_DARK);
 }

@@ -10,7 +10,18 @@
 	import type { Move, Reason, Sign } from '../rooms/protocol.js';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
-	import { CAFE_STEPS, TOWN_GROUND, TOWN_PLACES, TOWN_SEATS, type TownPlaceId } from './townplan.js';
+	import LandmarkIcon from './LandmarkIcon.svelte';
+	import { landmarkName } from './landmarks.js';
+	import {
+		CAFE_DOORWAY,
+		CAFE_STEPS,
+		LANDMARKS,
+		TOWN_GROUND,
+		TOWN_PLACES,
+		TOWN_SEATS,
+		type Landmark,
+		type TownPlaceId,
+	} from './townplan.js';
 	import type { GuestView, World, WorldPlace } from './world.js';
 
 	interface Props {
@@ -86,6 +97,8 @@
 
 	let view: GuestView = $state({ mode: 'standing', seat: null });
 	let world: World | undefined = $state();
+	/** At the café's door already: no need to show the way there. */
+	let nearCafe = $state(false);
 	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
 	let quality: QualityMode = $state('auto');
 
@@ -269,6 +282,32 @@
 		(element) =>
 			world?.follow(id, element);
 
+	// ------------------------------------------------------------------ finding the way: signs over the roofs, the map
+	const signposts = LANDMARKS.flatMap((l) => (l.sign === null ? [] : [{ ...l, y: l.sign }]));
+	const pin =
+		(at: { x: number; y: number; z: number }): Attachment<HTMLElement> =>
+		(element) =>
+			world?.pin(at, element);
+	let TownMap: typeof import('./TownMap.svelte').default | undefined = $state.raw();
+	let mapOpen = $state(false);
+	let mapDialog: HTMLDialogElement | undefined = $state();
+
+	async function openMap(): Promise<void> {
+		TownMap = (await import('./TownMap.svelte')).default;
+		mapOpen = true;
+		queueMicrotask(() => mapDialog?.showModal());
+	}
+
+	function closeMap(): void {
+		mapDialog?.close();
+		mapOpen = false;
+	}
+
+	function goTo(landmark: Landmark): void {
+		closeMap();
+		world?.go(landmark);
+	}
+
 	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
 
 	function sit(id: string): void {
@@ -339,6 +378,9 @@
 					onGuest: (v) => {
 						view = v;
 					},
+					onNearCafe: (near) => {
+						nearCafe = near;
+					},
 					onMove: told,
 					mayTake,
 					onOther: openGuest,
@@ -401,6 +443,42 @@
 					<span>{m.cafe_change_short()}</span>
 				</button>
 			{/if}
+			{#if stage === 'shown' && place === 'town' && !signsOpen}
+				<!-- For the eye and the thumb; the map's list has the same places for the keyboard and screen readers. -->
+				<div class="bubbles" aria-hidden="true">
+					{#each signposts as l (l.id)}
+						<button
+							type="button"
+							tabindex="-1"
+							class="pin"
+							class:pin-cafe={l.id === 'cafe'}
+							onclick={() => {
+								goTo(l);
+							}}
+							{@attach pin(l)}
+						>
+							<LandmarkIcon id={l.id} />
+							{landmarkName(l.id)}
+						</button>
+					{/each}
+				</div>
+				<button type="button" class="change map-toggle" onclick={() => void openMap().catch(nothing)}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<path d="M3 5.5 9 3l6 2.5 6-2.5v15.5L15 21l-6-2.5L3 21Zm6 .1v10.8l6 2.5V8.1Z" />
+					</svg>
+					<span>{m.map_heading()}</span>
+				</button>
+			{/if}
+			{#if stage === 'shown' && place === 'town' && !nearCafe && !signsOpen}
+				<button type="button" class="change to-cafe" onclick={() => world?.go(CAFE_DOORWAY)}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<path
+							d="M4 8h13v1.5h1.2a3.3 3.3 0 0 1 0 6.6h-1.6A5.5 5.5 0 0 1 12 19H9a5 5 0 0 1-5-5Zm13 3.3v2.9h1.2a1.45 1.45 0 0 0 0-2.9ZM7.5 2.5h1.6v3.6H7.5Zm4.2 0h1.6v3.6h-1.6Z"
+						/>
+					</svg>
+					<span>{m.town_to_cafe()}</span>
+				</button>
+			{/if}
 			{#if stage === 'shown' && rooms && company}
 				<!-- Drawn over the heads for the eye; the live region below the picture says the same. -->
 				<div class="bubbles" aria-hidden="true">
@@ -450,6 +528,12 @@
 	<dialog bind:this={dialog} aria-labelledby="picker-heading" onclose={closeChange}>
 		{#if changing && look}
 			<Picker {look} confirm={m.picker_done()} {kept} onchoose={choose} oncancel={closeChange} />
+		{/if}
+	</dialog>
+
+	<dialog bind:this={mapDialog} aria-labelledby="map-heading" onclose={closeMap}>
+		{#if mapOpen && TownMap}
+			<TownMap where={() => world?.where().from ?? whereInList().from} ongo={goTo} onclose={closeMap} />
 		{/if}
 	</dialog>
 
@@ -603,6 +687,55 @@
 		inset-block-end: calc(1.25rem + 48px + 0.6rem);
 	}
 
+	.map-toggle {
+		inset-block: 0.75rem auto;
+		inset-inline: auto 0.75rem;
+	}
+
+	/* a sign over the roofs, its tip where the place is */
+	.pin {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+		display: inline-flex;
+		gap: 0.35rem;
+		align-items: center;
+		padding: 0.25rem 0.75rem;
+		border: 0;
+		border-radius: 999px;
+		background: var(--linen);
+		color: var(--night-deep);
+		font-weight: 600;
+		white-space: nowrap;
+		pointer-events: auto;
+	}
+
+	.pin::after {
+		position: absolute;
+		inset-block-start: calc(100% - 1px);
+		inset-inline-start: calc(50% - 0.5rem);
+		border: 0.5rem solid transparent;
+		border-block-start-color: var(--linen);
+		border-block-end-width: 0;
+		content: '';
+	}
+
+	.pin-cafe {
+		background: var(--orchid);
+	}
+
+	.pin-cafe::after {
+		border-block-start-color: var(--orchid);
+	}
+
+	.to-cafe {
+		inset-block-end: calc(1.25rem + 2 * (48px + 0.6rem));
+		border-color: var(--orchid);
+		background: var(--orchid);
+		color: var(--night-deep);
+		font-weight: 600;
+	}
+
 	.signs {
 		position: absolute;
 		inset: 0.75rem 0.75rem auto;
@@ -647,6 +780,10 @@
 		inline-size: 1.4rem;
 		block-size: 1.4rem;
 		fill: var(--linen);
+	}
+
+	.to-cafe svg {
+		fill: currentColor;
 	}
 
 	dialog {

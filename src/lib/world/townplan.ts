@@ -286,8 +286,11 @@ export const LAMPS: readonly { readonly x: number; readonly z: number }[] = [
 	{ x: -12, z: 34.1 },
 ];
 
-/** Where the guest steps out of the forest onto Skogsgatan, facing the square. */
-export const TOWN_ENTRANCE: Placed = { x: -29.5, z: 0, ry: Math.PI / 2 };
+/**
+ * Where a guest arrives: the square's south edge, at the mouth of Kyrkogatan, turned so that the café's lit door and
+ * the fountain are both in a phone's first view (townplan.spec.ts).
+ */
+export const TOWN_ENTRANCE: Placed = { x: 1, z: 9.2, ry: Math.PI + 0.17 };
 /** Just outside the café's door, facing the square: where a guest stands after stepping out. */
 export const CAFE_STEPS: Placed = { x: CAFE_HOUSE.x + 1.6, z: CAFE_HOUSE.z + CAFE_HOUSE.d / 2 + 0.8, ry: 0 };
 /** Walking into this box (from the street side) is walking in through the café's door. */
@@ -298,10 +301,47 @@ export const CAFE_DOOR = {
 	maxZ: CAFE_HOUSE.z + CAFE_HOUSE.d / 2 + 0.42,
 } as const;
 
+/** The spot to walk to in order to go in. */
+export const CAFE_DOORWAY = { x: (CAFE_DOOR.minX + CAFE_DOOR.maxX) / 2, z: CAFE_DOOR.maxZ - 0.1 } as const;
+
+/** Whether the café's door is so near that nobody needs showing the way. */
+export function nearCafeDoor(p: { readonly x: number; readonly z: number }): boolean {
+	return Math.hypot(p.x - CAFE_DOORWAY.x, p.z - CAFE_DOORWAY.z) < 2.5;
+}
+
 /** Whether a guest standing at (x, z) is at the café's door. */
 export function atCafeDoor(p: { readonly x: number; readonly z: number }): boolean {
 	return p.x >= CAFE_DOOR.minX && p.x <= CAFE_DOOR.maxX && p.z >= CAFE_DOOR.minZ && p.z <= CAFE_DOOR.maxZ;
 }
+
+/** Tubs of flowers: either side of the café's door and under its windows, and round the fountain. */
+export const PLANTERS: readonly { readonly x: number; readonly z: number; readonly r: number }[] = [
+	{ x: CAFE_STEPS.x - 1.55, z: -8.62, r: 0.28 },
+	{ x: CAFE_STEPS.x + 1.55, z: -8.62, r: 0.28 },
+	{ x: -11.4, z: -8.6, r: 0.28 },
+	{ x: -2.1, z: -2.1, r: 0.34 },
+	{ x: 2.1, z: -2.1, r: 0.34 },
+	{ x: -2.1, z: 2.1, r: 0.34 },
+	{ x: 2.1, z: 2.1, r: 0.34 },
+];
+
+export type LandmarkId = 'cafe' | 'fountain' | 'terrace' | 'quay' | 'forest';
+/** A place worth finding: on the map, and most with a sign floating over the roofs. */
+export interface Landmark {
+	readonly id: LandmarkId;
+	/** Where a guest who chose it walks. */
+	readonly x: number;
+	readonly z: number;
+	/** The sign's height in metres, above the roofs round it; null for none, where the place is seen anyway. */
+	readonly sign: number | null;
+}
+export const LANDMARKS: readonly Landmark[] = [
+	{ id: 'cafe', ...CAFE_DOORWAY, sign: 9.5 },
+	{ id: 'fountain', x: 0, z: 2.7, sign: null },
+	{ id: 'terrace', x: 6.6, z: 27.7, sign: 7 },
+	{ id: 'quay', x: 0, z: 34.7, sign: null },
+	{ id: 'forest', x: -29.5, z: 0, sign: 9 },
+];
 
 // ------------------------------------------------------------------ derived: seats, footprints, the ground
 
@@ -374,6 +414,7 @@ function footprints(): Footprint[] {
 	f.push({ shape: 'circle', x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r });
 	for (const b of BENCHES) f.push(box(b.x, b.z, BENCH.width, BENCH.depth, b.ry));
 	for (const t of TREES) f.push({ shape: 'circle', x: t.x, z: t.z, r: t.kind === 'spruce' ? 0.9 : 0.45 });
+	for (const p of PLANTERS) f.push({ shape: 'circle', x: p.x, z: p.z, r: p.r });
 	for (const l of LAMPS) f.push({ shape: 'circle', x: l.x, z: l.z, r: 0.14 });
 	for (const t of TERRACE_TABLES) f.push({ shape: 'circle', x: t.x, z: t.z, r: CAFE_TABLE_RADIUS });
 	for (const c of TERRACE_SEATS) f.push({ shape: 'circle', x: c.x, z: c.z, r: CHAIR.r, seat: c.id });
@@ -436,5 +477,6 @@ export const TOWN_GROUND: Ground = {
 	cell: 0.25,
 	seats: TOWN_SEATS,
 	entrance: TOWN_ENTRANCE,
+	pace: { speed: 2.6, stride: 1.15 },
 	view: TOWN_VIEW,
 };

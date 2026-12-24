@@ -9,16 +9,17 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - While the world is being built it is only in the sandbox (ADR 0008), not on everroom.se.
 - The website is the front door. Its one accent is *Step inside*; only then does the world load. Without WebGL, on a
   slow phone or by choice, the guest gets the 2D view instead.
-- The guest steps out of the forest into a small town (ADR 0009): along Skogsgatan to a cobbled square, where the
-  café stands on the north side, the lamp lit and the orchid in the window. *Step inside* on the home page leads
+- The guest arrives at the south edge of the cobbled square of a small town (ADR 0009), turned so that the café's lit
+  sign and door and the fountain are both in the first view, also on a phone. *Step inside* on the home page leads
   there, to `/town`.
+- *To the café*, a button in the picture, walks the guest to the café's door and in; it is hidden near the door.
 - Inside, the fox host stands by the counter: a few written lines (from `messages/`, no AI, no chat) to welcome and
   point at a free chair. Real hosts are guests.
 - Day and night follow the guest's own clock: day from 07:00 until 18:00, the lamp-lit evening the rest of the time.
 
 ## The town (roadmap 7e)
 - A Swedish small town round a cobbled square (about 24 × 18 m) with a stone fountain, benches and four lindens.
-  Three short streets leave it: Skogsgatan west to the forest's edge (where guests arrive), Storgatan east and
+  Three short streets leave it: Skogsgatan west to the forest's edge, Storgatan east and
   Kyrkogatan south. The first two are closed by a house; Kyrkogatan comes out at the stream. About 70 × 45 m to walk
   in; `townplan.ts` is where everything stands.
 - **The stream** (*ån*) runs east–west past Kyrkogatan's end, six metres wide between granite quays with iron rails
@@ -30,17 +31,24 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   plastered, tiled or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale
   slabs along every front, and grey granite setts laid in arcs. A climbing rose on a white trellis arches over the
   door of every falu red house, most upper windows have a flower box, and the café has a wrought-iron sign with a
-  brass cup and no words. Street lamps of black iron, birches along the streets, the spruces of the forest. All of
+  brass cup and no words, and a lit sign with a cup over its door. Street lamps of black iron, birches along the streets, the spruces of the forest. All of
   it built in code
   (`src/lib/world/town/`), no model or image files.
 - **The café is one of the doors.** Walking up to its door goes in (to `/cafe`); inside, walking back out through
   the door, or *Step out onto the square*, comes out on its steps. The other houses are closed for now.
+- **Finding the way:** signs with a name float over the roofs of the café, the terrace and the forest, seen from afar
+  and past houses; one hides when the guest is near. *Map* in the picture's corner opens a paper map of the town, drawn
+  from `townplan.ts` (roofs, streets with their names, trees, the stream), with the guest as an arrow. Tapping a sign, or a place on the map or in its list, walks there.
+- **On the square:** strings of small lamps along its west and east sides, tubs of flowers, water falling in the
+  fountain, lanterns by the café's door and the café's room seen through its windows; in the evening every light has
+  a soft glow round it.
 - **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
   tree trunks so it never hides the guest.
 - **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, windows dark; in the
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
-  cobbles (the four nearest are real lights).
+  cobbles (the four nearest are real lights, and the café's door while the guest is on the square). The café's
+  windows are the brightest in town; other houses' are dimmer.
 - **The 2D view** has the same actions: the benches and terrace tables by place, sit and stand, and *Go into the café*.
 - **In pieces:** the town and the café are separate pages; each loads only its own drawing. The world's code counts
   both places, the picker and the animal worker together against the budget (`scripts/world-size.mjs`).
@@ -61,6 +69,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 ## Moving
 - Tap where to go and the guest walks there; tap a chair to sit down. A calm camera from above and behind follows,
   like a dollhouse. One thumb is enough.
+- Walking is brisker in the town (2.6 m/s) than in the café (1.6 m/s): `pace` on each ground, for others too.
 - Keyboard: arrow keys move, Tab steps through chairs and doors, Enter sits down or stands up.
 - Reduced motion: no camera sway, no idle animation; the guest moves in short steps.
 

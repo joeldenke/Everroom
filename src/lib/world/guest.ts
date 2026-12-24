@@ -5,8 +5,6 @@ import { CAFE_GROUND, type Ground } from './ground.js';
 import type { Placed, Seat } from './layout.js';
 import { findPath, isWalkable, pathToSeat, type Point } from './nav.js';
 
-/** Metres per second: an unhurried walk. */
-export const WALK_SPEED = 1.1;
 /** Radians per second the guest turns towards where it walks. */
 const TURN_SPEED = 7;
 /** Seconds to sit down or stand up. */
@@ -106,7 +104,7 @@ export function steer(guest: Guest, keys: { readonly ahead: number; readonly tur
 	if (isSeated(guest)) return getUp(guest, null);
 	if (guest.mode === 'standingUp') return guest;
 	const facing = guest.facing - keys.turn * KEY_TURN_SPEED * dt;
-	const d = keys.ahead * WALK_SPEED * 0.8 * dt;
+	const d = keys.ahead * guest.ground.pace.speed * 0.8 * dt;
 	return slide({ ...guest, facing }, Math.sin(facing) * d, Math.cos(facing) * d);
 }
 
@@ -135,7 +133,7 @@ export function drive(guest: Guest, dir: { readonly x: number; readonly z: numbe
 	if (isSeated(guest)) return getUp(guest, null);
 	if (guest.mode === 'standingUp') return guest;
 	const heading = Math.atan2(dir.x, dir.z);
-	const d = (WALK_SPEED * strength * dt) / Math.hypot(dir.x, dir.z);
+	const d = (guest.ground.pace.speed * strength * dt) / Math.hypot(dir.x, dir.z);
 	const moved = slide(guest, dir.x * d, dir.z * d);
 	return { ...moved, facing: turnTowards(guest.facing, heading, TURN_SPEED * dt) };
 }
@@ -169,7 +167,7 @@ function between(guest: Guest, seat: Seat, k: number): Guest {
 
 function walk(guest: Guest, dt: number, reduced: boolean): Guest {
 	let { x, z, facing } = guest;
-	let left = WALK_SPEED * dt;
+	let left = guest.ground.pace.speed * dt;
 	const path = [...guest.path];
 	let heading = facing;
 	while (left > 0 && path.length > 0) {
@@ -190,7 +188,7 @@ function walk(guest: Guest, dt: number, reduced: boolean): Guest {
 		}
 	}
 	facing = reduced ? heading : turnTowards(facing, heading, TURN_SPEED * dt);
-	const walked = guest.walked + WALK_SPEED * dt - left;
+	const walked = guest.walked + guest.ground.pace.speed * dt - left;
 	if (path.length > 0) return { ...guest, x, z, facing, path, walked };
 	const arrived = { ...guest, x, z, facing: heading, path, walked };
 	if (!guest.seat) return { ...arrived, mode: 'standing' };

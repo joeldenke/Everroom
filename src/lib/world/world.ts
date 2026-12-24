@@ -24,7 +24,8 @@ import {
 import { stickToWorld, type StickInput } from './stick.js';
 import { CAFE_GROUND, type Ground } from './ground.js';
 import { atCafeExit, FOX_HOST, type Placed, type Seat } from './layout.js';
-import { atCafeDoor, CAFE_STEPS, TOWN_GROUND } from './townplan.js';
+import type { Point } from './nav.js';
+import { atCafeDoor, CAFE_STEPS, nearCafeDoor, TOWN_GROUND } from './townplan.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
 import type { Others, OthersSay } from './others.js';
 import { readTap } from './tap.js';
@@ -37,6 +38,13 @@ export interface GuestView {
 	readonly seat: string | null;
 }
 
+/** A spot in the world with its height. */
+export interface Spot3 {
+	readonly x: number;
+	readonly y: number;
+	readonly z: number;
+}
+
 export type WorldPlace = 'cafe' | 'town';
 
 /** What a place's drawing offers the glue; the café's stage and the town's stage both are one. */
@@ -47,6 +55,8 @@ export interface World {
 	/** The thumb stick's position, or null when it is let go. */
 	setStick(stick: StickInput | null): void;
 	stand(): void;
+	/** Walks the guest to a point on the floor, as a tap there does. */
+	go(to: Point): void;
 	setQuality(mode: QualityMode): void;
 	/** Dresses the guest as another animal or in another scarf, where it stands. */
 	setLook(look: GuestLook): void;
@@ -60,6 +70,8 @@ export interface World {
 	meet(): Promise<(say: OthersSay) => void>;
 	/** The guest's own gesture. */
 	sign(sign: Sign): void;
+	/** Keeps an element over a spot in the world, seen past houses, until the returned function is called. */
+	pin(at: Spot3, element: HTMLElement): () => void;
 	/** Keeps an element over a guest's head (0 is one's own), until the returned function is called. */
 	follow(id: number, element: HTMLElement): () => void;
 	/** Stops drawing while something covers the café (the picker's dialog), so one 3D view runs at a time. */
@@ -69,7 +81,7 @@ export interface World {
 
 export interface WorldOptions {
 	readonly place: WorldPlace;
-	/** In the town: arrive on the café's steps (coming out of it) rather than out of the forest. */
+	/** In the town: arrive on the café's steps (coming out of it) rather than at the square's edge. */
 	readonly fromCafe?: boolean;
 	/** The guest walked through the door: into the café from the town, or out of it. */
 	readonly onDoor?: () => void;
@@ -77,6 +89,8 @@ export interface WorldOptions {
 	/** The guest's animal and scarf. */
 	readonly look: GuestLook;
 	readonly onGuest: (view: GuestView) => void;
+	/** In the town: the guest came near the café's door, or left it. */
+	readonly onNearCafe?: (near: boolean) => void;
 	/** The guest set off somewhere: the room is told. */
 	readonly onMove?: (move: Move) => void;
 	/** Whether a tapped seat may be taken; the page says why when not. */
@@ -85,10 +99,14 @@ export interface WorldOptions {
 	readonly onOther?: (id: number) => void;
 }
 
+/** A pin this near its spot (metres on the ground) has done its work and hides. */
+const PIN_NEAR = 5;
+/** Room for a pin's tip under the picture's top, and for the map button in its right corner (CSS pixels). */
+const PIN_TOP = 12;
+const PIN_RIGHT = 124;
+
 /** A press that moves less than this many CSS pixels is a tap, not a drag. */
 const TAP_SLOP = 10;
-/** Metres per stride, for the legs. */
-const STRIDE = 0.7;
 const ARROWS: Record<string, { ahead: number; turn: number }> = {
 	ArrowUp: { ahead: 1, turn: 0 },
 	ArrowDown: { ahead: -1, turn: 0 },
@@ -179,9 +197,20 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	const takeSeat = (seat: Seat): void => {
 		set(sitDown(guest, seat), { do: 'sit', from: spotOf(guest), seat: seat.id });
 	};
+	const go = (to: Point): void => {
+		set(walkTo(guest, to), { do: 'go', from: spotOf(guest), to: [to.x, to.z] });
+	};
+	let nearCafe = false;
+	const reportNear = (): void => {
+		const near = place === 'town' && nearCafeDoor(guest);
+		if (near === nearCafe) return;
+		nearCafe = near;
+		options.onNearCafe?.(near);
+	};
 	let others: Others | null = null;
 	let gesture: { name: Gesture; t: number } | null = null;
-	const followers = new Map<HTMLElement, number>();
+	/** Elements over the picture: over a guest's head (its id) or over a spot in the world. */
+	const followers = new Map<HTMLElement, number | Spot3>();
 	const over = new THREE.Vector3();
 	const ray = new THREE.Raycaster();
 	const report = (): void => {
@@ -228,8 +257,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (errand.to === 'seat') {
 			if (options.mayTake?.(errand.seat.id) ?? true) takeSeat(errand.seat);
 		} else {
-			const { x, z } = errand.point;
-			set(walkTo(guest, errand.point), { do: 'go', from: spotOf(guest), to: [x, z] });
+			go(errand.point);
 		}
 	};
 	const held = new Set<string>();
@@ -282,6 +310,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (steered) options.onMove?.(steered);
 		const guestMoved = guest !== before;
 		if (guestMoved) report();
+		reportNear();
 		// walking into the door is going through it, once
 		if (guestMoved && !through && atDoor(guest)) {
 			through = true;
@@ -306,7 +335,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			guestFigure.update({
 				gesture,
 				walking: guest.mode === 'walking' || (guestMoved && guest.mode === 'standing'),
-				stride: (guest.walked / STRIDE) % 1,
+				stride: (guest.walked / ground.pace.stride) % 1,
 				sitting: seatedness(guest) > 0.5,
 				seatHeight: guest.seat?.height ?? 0.46,
 				reduced,
@@ -321,16 +350,30 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		stage.camera.position.set(pose.x, pose.y, pose.z);
 		stage.camera.lookAt(pose.tx, pose.ty, pose.tz);
 		if (moving) stage.invalidate();
-		for (const [element, id] of followers) {
-			const seen = id === 0 ? guestFigure && overHead(guestFigure, over) : others?.over(id, over);
+		for (const [element, to] of followers) {
+			let seen: boolean | null | undefined;
+			if (typeof to === 'object') {
+				over.set(to.x, to.y, to.z);
+				seen = Math.hypot(to.x - guest.x, to.z - guest.z) > PIN_NEAR;
+			} else seen = to === 0 ? guestFigure && overHead(guestFigure, over) : others?.over(to, over);
 			if (seen) over.project(stage.camera);
-			const visible = seen === true && over.z < 1 && Math.abs(over.x) < 1.1 && Math.abs(over.y) < 1.1;
+			const visible =
+				seen === true &&
+				over.z < 1 &&
+				Math.abs(over.x) < 1.1 &&
+				(typeof to === 'object' || Math.abs(over.y) < 1.1);
 			element.style.visibility = visible ? 'visible' : 'hidden';
 			if (!visible) continue;
 			// kept inside the picture: a bubble is never cut off at the edge
 			const half = element.offsetWidth / 2 + 4;
-			const x = Math.min(canvas.clientWidth - half, Math.max(half, ((over.x + 1) / 2) * canvas.clientWidth));
-			const y = Math.max(element.offsetHeight + 4, ((1 - over.y) / 2) * canvas.clientHeight);
+			const x = Math.min(
+				canvas.clientWidth - half - (typeof to === 'object' ? PIN_RIGHT : 0),
+				Math.max(half, ((over.x + 1) / 2) * canvas.clientWidth),
+			);
+			const y = Math.max(
+				element.offsetHeight + (typeof to === 'object' ? PIN_TOP : 4),
+				((1 - over.y) / 2) * canvas.clientHeight,
+			);
 			element.style.translate = `calc(${x.toFixed(1)}px - 50%) calc(${y.toFixed(1)}px - 100%)`;
 		}
 		if (stage.render(now)) {
@@ -370,6 +413,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		stand() {
 			set(standUp(guest), { do: 'be', from: spotOf(guest) });
 		},
+		go,
 		where,
 		place(move) {
 			// someone who was steering when the line broke stands where it was last heard of
@@ -397,6 +441,11 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		},
 		follow(id, element) {
 			followers.set(element, id);
+			element.style.visibility = 'hidden';
+			return () => followers.delete(element);
+		},
+		pin(at, element) {
+			followers.set(element, at);
 			element.style.visibility = 'hidden';
 			return () => followers.delete(element);
 		},
