@@ -22,6 +22,11 @@ and free tiers only still hold.
 - **Everything is built in code**, as before. Textures (cobbles, slabs, boards, plaster, tiles, leaves) are painted
   on canvases at load, with no image or model files. The houses, streets and props merge into about 20 draw calls.
 
+## Addition 2026-12-24: arriving on the square
+Guests no longer arrive from the forest: from there nothing showed where to go, and the café was round a corner. They
+arrive at the square's south edge with the café in view (the owner's decision). Skogsgatan and the forest stay, to
+walk to.
+
 ## Open questions for the owner
 1. Should the clearing picture on the home page (a wooden house among trees) become the town square? Or should the
    clearing remain a place of its own at the forest's edge?

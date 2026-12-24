@@ -286,8 +286,11 @@ export const LAMPS: readonly { readonly x: number; readonly z: number }[] = [
 	{ x: -12, z: 34.1 },
 ];
 
-/** Where the guest steps out of the forest onto Skogsgatan, facing the square. */
-export const TOWN_ENTRANCE: Placed = { x: -29.5, z: 0, ry: Math.PI / 2 };
+/**
+ * Where a guest arrives: the square's south edge, at the mouth of Kyrkogatan, turned so that the café's lit door and
+ * the fountain are both in a phone's first view (townplan.spec.ts).
+ */
+export const TOWN_ENTRANCE: Placed = { x: 1, z: 9.2, ry: Math.PI + 0.17 };
 /** Just outside the café's door, facing the square: where a guest stands after stepping out. */
 export const CAFE_STEPS: Placed = { x: CAFE_HOUSE.x + 1.6, z: CAFE_HOUSE.z + CAFE_HOUSE.d / 2 + 0.8, ry: 0 };
 /** Walking into this box (from the street side) is walking in through the café's door. */
@@ -297,6 +300,14 @@ export const CAFE_DOOR = {
 	minZ: CAFE_HOUSE.z + CAFE_HOUSE.d / 2,
 	maxZ: CAFE_HOUSE.z + CAFE_HOUSE.d / 2 + 0.42,
 } as const;
+
+/** The spot to walk to in order to go in. */
+export const CAFE_DOORWAY = { x: (CAFE_DOOR.minX + CAFE_DOOR.maxX) / 2, z: CAFE_DOOR.maxZ - 0.1 } as const;
+
+/** Whether the café's door is so near that nobody needs showing the way. */
+export function nearCafeDoor(p: { readonly x: number; readonly z: number }): boolean {
+	return Math.hypot(p.x - CAFE_DOORWAY.x, p.z - CAFE_DOORWAY.z) < 2.5;
+}
 
 /** Whether a guest standing at (x, z) is at the café's door. */
 export function atCafeDoor(p: { readonly x: number; readonly z: number }): boolean {
@@ -436,5 +447,6 @@ export const TOWN_GROUND: Ground = {
 	cell: 0.25,
 	seats: TOWN_SEATS,
 	entrance: TOWN_ENTRANCE,
+	pace: { speed: 2.6, stride: 1.15 },
 	view: TOWN_VIEW,
 };

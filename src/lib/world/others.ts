@@ -23,7 +23,6 @@ export interface Others {
 	dispose(): void;
 }
 
-const STRIDE = 0.7;
 const FADE_IN = 0.4;
 const FADE_OUT = 0.7;
 
@@ -143,7 +142,7 @@ export function createOthers(scene: THREE.Scene, ground: Ground, reduced: boolea
 				s.figure.object.rotation.y = guest.facing;
 				s.figure.update({
 					walking: guest.mode === 'walking' || (moved && guest.mode === 'standing'),
-					stride: (guest.walked / STRIDE) % 1,
+					stride: (guest.walked / ground.pace.stride) % 1,
 					sitting: seatedness(guest) > 0.5,
 					seatHeight: guest.seat?.height ?? 0.46,
 					reduced,

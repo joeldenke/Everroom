@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cafeFloorWith } from './ground.js';
 import { ENTRANCE, FOOTPRINTS, SEATS } from './layout.js';
-import { arrive, drive, steer, sitDown, standUp, step, walkTo, WALK_SPEED, type Guest } from './guest.js';
+import { CAFE_GROUND } from './ground.js';
+import { arrive, drive, steer, sitDown, standUp, step, walkTo, type Guest } from './guest.js';
 import { isWalkable } from './nav.js';
 
 const run = (guest: Guest, seconds: number, reduced = false): Guest => {
@@ -20,7 +21,7 @@ describe('a guest', () => {
 		const g = walkTo(arrive(), { x: 1.6, z: 1.7 });
 		expect(g.mode).toBe('walking');
 		const after1s = run(g, 1);
-		expect(ENTRANCE.z - after1s.z).toBeCloseTo(WALK_SPEED, 1);
+		expect(ENTRANCE.z - after1s.z).toBeCloseTo(CAFE_GROUND.pace.speed, 1);
 		const there = run(g, 5);
 		expect(there).toMatchObject({ mode: 'standing', x: 1.6, z: 1.7 });
 		expect(Math.cos(there.facing)).toBeCloseTo(-1, 3);
@@ -74,7 +75,7 @@ describe('a guest', () => {
 
 		it('walks ahead and turns', () => {
 			const g = hold(arrive(), { ahead: 1, turn: 0 }, 1);
-			expect(ENTRANCE.z - g.z).toBeCloseTo(WALK_SPEED * 0.8, 1);
+			expect(ENTRANCE.z - g.z).toBeCloseTo(CAFE_GROUND.pace.speed * 0.8, 1);
 			expect(g.x).toBeCloseTo(ENTRANCE.x, 5);
 			const turned = hold(arrive(), { ahead: 0, turn: 1 }, 0.5);
 			expect(Math.abs(turned.facing - ENTRANCE.ry)).toBeGreaterThan(0.5);
@@ -108,9 +109,9 @@ describe('a guest', () => {
 
 		it('walks the way the stick points, as fast as it is pushed, and turns to face it', () => {
 			const full = push(arrive(), { x: 0, z: -1 }, 1);
-			expect(ENTRANCE.z - full.z).toBeCloseTo(WALK_SPEED, 1);
+			expect(ENTRANCE.z - full.z).toBeCloseTo(CAFE_GROUND.pace.speed, 1);
 			const half = push(arrive(), { x: 0, z: -0.5 }, 1);
-			expect(ENTRANCE.z - half.z).toBeCloseTo(WALK_SPEED / 2, 1);
+			expect(ENTRANCE.z - half.z).toBeCloseTo(CAFE_GROUND.pace.speed / 2, 1);
 			const side = push(arrive(), { x: -1, z: 0 }, 1);
 			expect(Math.sin(side.facing)).toBeCloseTo(-1, 2);
 		});

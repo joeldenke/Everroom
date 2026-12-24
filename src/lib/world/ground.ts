@@ -26,6 +26,14 @@ export interface View {
 	clamp(x: number, z: number): { x: number; z: number };
 }
 
+/** How a guest walks here: brisker outdoors, where the way is longer, with longer strides to match. */
+export interface Pace {
+	/** Metres per second at a full walk. */
+	readonly speed: number;
+	/** Metres per stride, for the legs. */
+	readonly stride: number;
+}
+
 export interface Ground {
 	readonly floor: Bounds;
 	readonly footprints: readonly Footprint[];
@@ -34,6 +42,7 @@ export interface Ground {
 	readonly seats: readonly Seat[];
 	/** Where a guest arrives, and the way it faces. */
 	readonly entrance: Placed;
+	readonly pace: Pace;
 	readonly view: View;
 }
 
@@ -66,6 +75,7 @@ export const CAFE_GROUND: Ground = {
 	cell: 0.1,
 	seats: SEATS,
 	entrance: ENTRANCE,
+	pace: { speed: 1.6, stride: 0.8 },
 	view: CAFE_VIEW,
 };
 

@@ -24,7 +24,8 @@ import {
 import { stickToWorld, type StickInput } from './stick.js';
 import { CAFE_GROUND, type Ground } from './ground.js';
 import { atCafeExit, FOX_HOST, type Placed, type Seat } from './layout.js';
-import { atCafeDoor, CAFE_STEPS, TOWN_GROUND } from './townplan.js';
+import type { Point } from './nav.js';
+import { atCafeDoor, CAFE_STEPS, nearCafeDoor, TOWN_GROUND } from './townplan.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
 import type { Others, OthersSay } from './others.js';
 import { readTap } from './tap.js';
@@ -47,6 +48,8 @@ export interface World {
 	/** The thumb stick's position, or null when it is let go. */
 	setStick(stick: StickInput | null): void;
 	stand(): void;
+	/** Walks the guest to a point on the floor, as a tap there does. */
+	go(to: Point): void;
 	setQuality(mode: QualityMode): void;
 	/** Dresses the guest as another animal or in another scarf, where it stands. */
 	setLook(look: GuestLook): void;
@@ -69,7 +72,7 @@ export interface World {
 
 export interface WorldOptions {
 	readonly place: WorldPlace;
-	/** In the town: arrive on the café's steps (coming out of it) rather than out of the forest. */
+	/** In the town: arrive on the café's steps (coming out of it) rather than at the square's edge. */
 	readonly fromCafe?: boolean;
 	/** The guest walked through the door: into the café from the town, or out of it. */
 	readonly onDoor?: () => void;
@@ -77,6 +80,8 @@ export interface WorldOptions {
 	/** The guest's animal and scarf. */
 	readonly look: GuestLook;
 	readonly onGuest: (view: GuestView) => void;
+	/** In the town: the guest came near the café's door, or left it. */
+	readonly onNearCafe?: (near: boolean) => void;
 	/** The guest set off somewhere: the room is told. */
 	readonly onMove?: (move: Move) => void;
 	/** Whether a tapped seat may be taken; the page says why when not. */
@@ -87,8 +92,6 @@ export interface WorldOptions {
 
 /** A press that moves less than this many CSS pixels is a tap, not a drag. */
 const TAP_SLOP = 10;
-/** Metres per stride, for the legs. */
-const STRIDE = 0.7;
 const ARROWS: Record<string, { ahead: number; turn: number }> = {
 	ArrowUp: { ahead: 1, turn: 0 },
 	ArrowDown: { ahead: -1, turn: 0 },
@@ -179,6 +182,16 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	const takeSeat = (seat: Seat): void => {
 		set(sitDown(guest, seat), { do: 'sit', from: spotOf(guest), seat: seat.id });
 	};
+	const go = (to: Point): void => {
+		set(walkTo(guest, to), { do: 'go', from: spotOf(guest), to: [to.x, to.z] });
+	};
+	let nearCafe = false;
+	const reportNear = (): void => {
+		const near = place === 'town' && nearCafeDoor(guest);
+		if (near === nearCafe) return;
+		nearCafe = near;
+		options.onNearCafe?.(near);
+	};
 	let others: Others | null = null;
 	let gesture: { name: Gesture; t: number } | null = null;
 	const followers = new Map<HTMLElement, number>();
@@ -228,8 +241,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (errand.to === 'seat') {
 			if (options.mayTake?.(errand.seat.id) ?? true) takeSeat(errand.seat);
 		} else {
-			const { x, z } = errand.point;
-			set(walkTo(guest, errand.point), { do: 'go', from: spotOf(guest), to: [x, z] });
+			go(errand.point);
 		}
 	};
 	const held = new Set<string>();
@@ -282,6 +294,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (steered) options.onMove?.(steered);
 		const guestMoved = guest !== before;
 		if (guestMoved) report();
+		reportNear();
 		// walking into the door is going through it, once
 		if (guestMoved && !through && atDoor(guest)) {
 			through = true;
@@ -306,7 +319,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			guestFigure.update({
 				gesture,
 				walking: guest.mode === 'walking' || (guestMoved && guest.mode === 'standing'),
-				stride: (guest.walked / STRIDE) % 1,
+				stride: (guest.walked / ground.pace.stride) % 1,
 				sitting: seatedness(guest) > 0.5,
 				seatHeight: guest.seat?.height ?? 0.46,
 				reduced,
@@ -370,6 +383,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		stand() {
 			set(standUp(guest), { do: 'be', from: spotOf(guest) });
 		},
+		go,
 		where,
 		place(move) {
 			// someone who was steering when the line broke stands where it was last heard of

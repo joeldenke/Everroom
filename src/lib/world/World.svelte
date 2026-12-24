@@ -10,7 +10,7 @@
 	import type { Move, Reason, Sign } from '../rooms/protocol.js';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
-	import { CAFE_STEPS, TOWN_GROUND, TOWN_PLACES, TOWN_SEATS, type TownPlaceId } from './townplan.js';
+	import { CAFE_DOORWAY, CAFE_STEPS, TOWN_GROUND, TOWN_PLACES, TOWN_SEATS, type TownPlaceId } from './townplan.js';
 	import type { GuestView, World, WorldPlace } from './world.js';
 
 	interface Props {
@@ -86,6 +86,8 @@
 
 	let view: GuestView = $state({ mode: 'standing', seat: null });
 	let world: World | undefined = $state();
+	/** At the café's door already: no need to show the way there. */
+	let nearCafe = $state(false);
 	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
 	let quality: QualityMode = $state('auto');
 
@@ -339,6 +341,9 @@
 					onGuest: (v) => {
 						view = v;
 					},
+					onNearCafe: (near) => {
+						nearCafe = near;
+					},
 					onMove: told,
 					mayTake,
 					onOther: openGuest,
@@ -399,6 +404,16 @@
 						<ellipse cx="14.8" cy="6" rx="1.9" ry="2.5" />
 					</svg>
 					<span>{m.cafe_change_short()}</span>
+				</button>
+			{/if}
+			{#if stage === 'shown' && place === 'town' && !nearCafe && !signsOpen}
+				<button type="button" class="change to-cafe" onclick={() => world?.go(CAFE_DOORWAY)}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<path
+							d="M4 8h13v1.5h1.2a3.3 3.3 0 0 1 0 6.6h-1.6A5.5 5.5 0 0 1 12 19H9a5 5 0 0 1-5-5Zm13 3.3v2.9h1.2a1.45 1.45 0 0 0 0-2.9ZM7.5 2.5h1.6v3.6H7.5Zm4.2 0h1.6v3.6h-1.6Z"
+						/>
+					</svg>
+					<span>{m.town_to_cafe()}</span>
 				</button>
 			{/if}
 			{#if stage === 'shown' && rooms && company}
@@ -603,6 +618,14 @@
 		inset-block-end: calc(1.25rem + 48px + 0.6rem);
 	}
 
+	.to-cafe {
+		inset-block-end: calc(1.25rem + 2 * (48px + 0.6rem));
+		border-color: var(--orchid);
+		background: var(--orchid);
+		color: var(--night-deep);
+		font-weight: 600;
+	}
+
 	.signs {
 		position: absolute;
 		inset: 0.75rem 0.75rem auto;
@@ -647,6 +670,10 @@
 		inline-size: 1.4rem;
 		block-size: 1.4rem;
 		fill: var(--linen);
+	}
+
+	.to-cafe svg {
+		fill: currentColor;
 	}
 
 	dialog {

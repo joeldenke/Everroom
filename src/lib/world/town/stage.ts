@@ -3,7 +3,7 @@
 // owns the camera's position, the canvas size, quality and when to render (on demand).
 import * as THREE from 'three';
 import type { CafeStage, LightPreset } from '../cafe/stage';
-import { LAMPS, STREAM } from '../townplan';
+import { CAFE_STEPS, LAMPS, STREAM } from '../townplan';
 import { buildHouses } from './houses';
 import { disposeShapes, Kit } from './kit';
 import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
@@ -59,6 +59,9 @@ const SUN_DIR = new THREE.Vector3(-0.42, 0.72, 0.55).normalize();
 const SHADOW_SPAN = 24;
 /** Real lights at the lamps nearest the camera; the rest glow and pool light on the cobbles. */
 const NEAR_LAMPS = 4;
+/** Light from the café's door and sign; one of the real lights while the guest is on the square. */
+const CAFE_LIGHT = { x: CAFE_STEPS.x, y: 3.1, z: CAFE_STEPS.z + 0.7, intensity: 34, reach: 24 } as const;
+const POOLS: readonly { readonly x: number; readonly z: number }[] = [...LAMPS, { x: CAFE_LIGHT.x, z: CAFE_LIGHT.z }];
 /** The stream mirrors the town once the camera is this far south (z): on Kyrkogatan and the quays. */
 const MIRROR_FROM = 9;
 
@@ -118,6 +121,7 @@ export function createTownStage(
 	const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 	const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 	const materials: Record<string, THREE.Material> = {
+		sign: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }),
 		plaster: surface(tex.plaster, 0.6, 0.92),
 		boards: surface(tex.boards, 1.2, 0.78),
 		stone: surface(tex.plaster, 1.4, 0.88),
@@ -172,7 +176,7 @@ export function createTownStage(
 	const trees = kit.build(town, materials);
 	const water = createWater([...built.values(), ...trees.values()]);
 	town.add(water.mesh, water.mirror);
-	for (const m of [built.get('lit'), built.get('lamp'), built.get('glass'), built.get('water')])
+	for (const m of [built.get('lit'), built.get('lamp'), built.get('sign'), built.get('glass'), built.get('water')])
 		if (m) m.castShadow = false;
 	const pickable = [...ground.values(), ...built.values(), water.mesh];
 	disposeShapes();
@@ -250,8 +254,8 @@ export function createTownStage(
 		clipIntersection: true,
 	});
 	renderer.localClippingEnabled = true;
-	const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9), poolMat, LAMPS.length);
-	LAMPS.forEach((l, i) => {
+	const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9), poolMat, POOLS.length);
+	POOLS.forEach((l, i) => {
 		pools.setMatrixAt(i, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(l.x, 0.06, l.z));
 	});
 	pools.name = 'lamp-pools';
@@ -308,7 +312,13 @@ export function createTownStage(
 		sun.position.copy(focus).addScaledVector(SUN_DIR, 60);
 		const L = LOOKS[preset];
 		const nearest = [...LAMPS].sort((a, b) => Math.hypot(a.x - fx, a.z - fz) - Math.hypot(b.x - fx, b.z - fz));
+		const cafe = Math.hypot(CAFE_LIGHT.x - fx, CAFE_LIGHT.z - fz) < CAFE_LIGHT.reach;
 		lampLights.forEach((l, i) => {
+			if (cafe && i === NEAR_LAMPS - 1) {
+				l.position.set(CAFE_LIGHT.x, CAFE_LIGHT.y, CAFE_LIGHT.z);
+				l.intensity = L.lampLights > 0 ? CAFE_LIGHT.intensity : 0;
+				return;
+			}
 			const lamp = nearest[i];
 			l.position.set(lamp.x, LAMP_Y - 0.1, lamp.z);
 			l.intensity = L.lampLights;
