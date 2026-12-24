@@ -314,6 +314,35 @@ export function atCafeDoor(p: { readonly x: number; readonly z: number }): boole
 	return p.x >= CAFE_DOOR.minX && p.x <= CAFE_DOOR.maxX && p.z >= CAFE_DOOR.minZ && p.z <= CAFE_DOOR.maxZ;
 }
 
+/** Tubs of flowers: either side of the café's door and under its windows, and round the fountain. */
+export const PLANTERS: readonly { readonly x: number; readonly z: number; readonly r: number }[] = [
+	{ x: CAFE_STEPS.x - 1.55, z: -8.62, r: 0.28 },
+	{ x: CAFE_STEPS.x + 1.55, z: -8.62, r: 0.28 },
+	{ x: -11.4, z: -8.6, r: 0.28 },
+	{ x: -2.1, z: -2.1, r: 0.34 },
+	{ x: 2.1, z: -2.1, r: 0.34 },
+	{ x: -2.1, z: 2.1, r: 0.34 },
+	{ x: 2.1, z: 2.1, r: 0.34 },
+];
+
+export type LandmarkId = 'cafe' | 'fountain' | 'terrace' | 'quay' | 'forest';
+/** A place worth finding: on the map, and most with a sign floating over the roofs. */
+export interface Landmark {
+	readonly id: LandmarkId;
+	/** Where a guest who chose it walks. */
+	readonly x: number;
+	readonly z: number;
+	/** The sign's height in metres, above the roofs round it; null for none, where the place is seen anyway. */
+	readonly sign: number | null;
+}
+export const LANDMARKS: readonly Landmark[] = [
+	{ id: 'cafe', ...CAFE_DOORWAY, sign: 9.5 },
+	{ id: 'fountain', x: 0, z: 2.7, sign: null },
+	{ id: 'terrace', x: 6.6, z: 27.7, sign: 7 },
+	{ id: 'quay', x: 0, z: 34.7, sign: null },
+	{ id: 'forest', x: -29.5, z: 0, sign: 9 },
+];
+
 // ------------------------------------------------------------------ derived: seats, footprints, the ground
 
 const FLOOR: Bounds = { minX: -34, maxX: 33, minZ: -9, maxZ: 36.5 };
@@ -385,6 +414,7 @@ function footprints(): Footprint[] {
 	f.push({ shape: 'circle', x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r });
 	for (const b of BENCHES) f.push(box(b.x, b.z, BENCH.width, BENCH.depth, b.ry));
 	for (const t of TREES) f.push({ shape: 'circle', x: t.x, z: t.z, r: t.kind === 'spruce' ? 0.9 : 0.45 });
+	for (const p of PLANTERS) f.push({ shape: 'circle', x: p.x, z: p.z, r: p.r });
 	for (const l of LAMPS) f.push({ shape: 'circle', x: l.x, z: l.z, r: 0.14 });
 	for (const t of TERRACE_TABLES) f.push({ shape: 'circle', x: t.x, z: t.z, r: CAFE_TABLE_RADIUS });
 	for (const c of TERRACE_SEATS) f.push({ shape: 'circle', x: c.x, z: c.z, r: CHAIR.r, seat: c.id });

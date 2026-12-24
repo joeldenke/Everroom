@@ -12,6 +12,7 @@ import {
 	FOUNTAIN,
 	HOUSES,
 	LAMPS,
+	LANDMARKS,
 	nearCafeDoor,
 	STREAM,
 	TERRACE,
@@ -91,6 +92,14 @@ describe('the town', () => {
 		expect(nearCafeDoor(TOWN_ENTRANCE)).toBe(false);
 		expect(nearCafeDoor(CAFE_STEPS)).toBe(true);
 		expect(atCafeDoor(run(walkTo(arrive(TOWN_GROUND), CAFE_DOORWAY), 10))).toBe(true);
+	});
+
+	it('leads to every place on the map', () => {
+		for (const l of LANDMARKS) {
+			expect(isWalkable(l, TOWN_GROUND), l.id).toBe(true);
+			const there = run(walkTo(arrive(TOWN_GROUND), l), 60);
+			expect(Math.hypot(there.x - l.x, there.z - l.z), l.id).toBeLessThan(0.3);
+		}
 	});
 
 	it('lets a guest walk out to the forest and back', () => {

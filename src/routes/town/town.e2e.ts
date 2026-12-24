@@ -58,6 +58,19 @@ test('the button in the picture walks a guest into the café', async ({ page }) 
 	await expect(page).toHaveURL(/\/cafe\/?$/, { timeout: 80_000 });
 });
 
+test('the map shows the town and walks the guest to a place', async ({ page }) => {
+	await page.goto('/town');
+	await page.getByRole('button', { name: 'Karta' }).click({ timeout: 60_000 });
+	const map = page.getByRole('dialog', { name: 'Karta' });
+	await expect(map).toBeVisible();
+	const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+	expect(results.violations).toEqual([]);
+	await map.getByRole('button', { name: 'Fontänen' }).click();
+	await expect(map).toBeHidden();
+	await expect(page.getByRole('status')).toHaveText('Du går dit.', { timeout: 10_000 });
+	await expect(page.getByRole('status')).toHaveText('Du står i stan.', { timeout: 60_000 });
+});
+
 test('without WebGL the town is still there as a list, door included', async ({ page }) => {
 	await page.addInitScript(() => {
 		const original: unknown = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value;

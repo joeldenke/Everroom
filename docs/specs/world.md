@@ -36,12 +36,18 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   (`src/lib/world/town/`), no model or image files.
 - **The café is one of the doors.** Walking up to its door goes in (to `/cafe`); inside, walking back out through
   the door, or *Step out onto the square*, comes out on its steps. The other houses are closed for now.
+- **Finding the way:** signs with a name float over the roofs of the café, the terrace and the forest, seen from afar
+  and past houses; one hides when the guest is near. *Map* in the picture's corner opens a paper map of the town, drawn
+  from `townplan.ts` (roofs, streets with their names, trees, the stream), with the guest as an arrow. Tapping a sign, or a place on the map or in its list, walks there.
+- **On the square:** strings of small lamps along its west and east sides, tubs of flowers, water falling in the
+  fountain, lanterns by the café's door and the café's room seen through its windows; in the evening every light has
+  a soft glow round it.
 - **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
   tree trunks so it never hides the guest.
 - **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, windows dark; in the
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
-  cobbles (four are real lights: the nearest, and the café's door while the guest is on the square). The café's
+  cobbles (the four nearest are real lights, and the café's door while the guest is on the square). The café's
   windows are the brightest in town; other houses' are dimmer.
 - **The 2D view** has the same actions: the benches and terrace tables by place, sit and stand, and *Go into the café*.
 - **In pieces:** the town and the café are separate pages; each loads only its own drawing. The world's code counts

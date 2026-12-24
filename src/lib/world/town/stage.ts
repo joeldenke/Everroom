@@ -7,6 +7,7 @@ import { CAFE_STEPS, LAMPS, STREAM } from '../townplan';
 import { buildHouses } from './houses';
 import { disposeShapes, Kit } from './kit';
 import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
+import { buildSquare, createGlow } from './square';
 import { buildStream, createWater, disposeStream } from './stream';
 import { boards, leaves, plaster, roses, setts, slabs, tiles } from './textures';
 
@@ -44,8 +45,8 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		horizon: '#3a3456',
 		glow: '#b0674a',
 		glowK: 0.6,
-		hemi: ['#3a4a7a', '#17120e', 0.55],
-		sun: ['#a9bbff', 0.28],
+		hemi: ['#5a6aa0', '#3a2c24', 1.15],
+		sun: ['#a9bbff', 0.5],
 		fog: [22, 95],
 		env: 0.3,
 		windows: 1.9,
@@ -59,7 +60,8 @@ const SUN_DIR = new THREE.Vector3(-0.42, 0.72, 0.55).normalize();
 const SHADOW_SPAN = 24;
 /** Real lights at the lamps nearest the camera; the rest glow and pool light on the cobbles. */
 const NEAR_LAMPS = 4;
-/** Light from the café's door and sign; one of the real lights while the guest is on the square. */
+const REAL_LIGHTS = NEAR_LAMPS + 1;
+/** Light from the café's door and sign; a real light of its own while the guest is on the square. */
 const CAFE_LIGHT = { x: CAFE_STEPS.x, y: 3.1, z: CAFE_STEPS.z + 0.7, intensity: 34, reach: 24 } as const;
 const POOLS: readonly { readonly x: number; readonly z: number }[] = [...LAMPS, { x: CAFE_LIGHT.x, z: CAFE_LIGHT.z }];
 /** The stream mirrors the town once the camera is this far south (z): on Kyrkogatan and the quays. */
@@ -121,6 +123,14 @@ export function createTownStage(
 	const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 	const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 	const materials: Record<string, THREE.Material> = {
+		fall: new THREE.MeshStandardMaterial({
+			vertexColors: true,
+			transparent: true,
+			opacity: 0.38,
+			depthWrite: false,
+			roughness: 0.15,
+			side: THREE.DoubleSide,
+		}),
 		sign: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }),
 		plaster: surface(tex.plaster, 0.6, 0.92),
 		boards: surface(tex.boards, 1.2, 0.78),
@@ -170,13 +180,21 @@ export function createTownStage(
 	buildLamps(kit);
 	buildBenches(kit);
 	buildFountain(kit);
+	buildSquare(kit);
 	buildStream(kit);
 	const built = kit.build(town, materials);
 	buildTrees(kit);
 	const trees = kit.build(town, materials);
 	const water = createWater([...built.values(), ...trees.values()]);
 	town.add(water.mesh, water.mirror);
-	for (const m of [built.get('lit'), built.get('lamp'), built.get('sign'), built.get('glass'), built.get('water')])
+	for (const m of [
+		built.get('lit'),
+		built.get('lamp'),
+		built.get('sign'),
+		built.get('glass'),
+		built.get('water'),
+		built.get('fall'),
+	])
 		if (m) m.castShadow = false;
 	const pickable = [...ground.values(), ...built.values(), water.mesh];
 	disposeShapes();
@@ -219,7 +237,7 @@ export function createTownStage(
 	sc.near = 1;
 	sc.far = 120;
 	scene.add(hemi, sun, sun.target);
-	const lampLights = Array.from({ length: NEAR_LAMPS }, () => {
+	const lampLights = Array.from({ length: REAL_LIGHTS }, () => {
 		const l = new THREE.PointLight(0xffc27a, 0, 18, 2);
 		scene.add(l);
 		return l;
@@ -260,6 +278,8 @@ export function createTownStage(
 	});
 	pools.name = 'lamp-pools';
 	scene.add(pools);
+	const glow = createGlow(poolTex);
+	scene.add(glow.object);
 
 	const pmrem = new THREE.PMREMGenerator(renderer);
 	let envRT: THREE.WebGLRenderTarget | null = null;
@@ -288,6 +308,7 @@ export function createTownStage(
 		litMat.color.setScalar(L.windows);
 		lampMat.color.setScalar(L.lamps);
 		pools.visible = id === 'evening';
+		glow.object.visible = id === 'evening';
 		for (const l of lampLights) l.visible = L.lampLights > 0;
 		// reflections of this sky in the windows and the fountain
 		const envScene = new THREE.Scene();
@@ -314,7 +335,7 @@ export function createTownStage(
 		const nearest = [...LAMPS].sort((a, b) => Math.hypot(a.x - fx, a.z - fz) - Math.hypot(b.x - fx, b.z - fz));
 		const cafe = Math.hypot(CAFE_LIGHT.x - fx, CAFE_LIGHT.z - fz) < CAFE_LIGHT.reach;
 		lampLights.forEach((l, i) => {
-			if (cafe && i === NEAR_LAMPS - 1) {
+			if (cafe && i === REAL_LIGHTS - 1) {
 				l.position.set(CAFE_LIGHT.x, CAFE_LIGHT.y, CAFE_LIGHT.z);
 				l.intensity = L.lampLights > 0 ? CAFE_LIGHT.intensity : 0;
 				return;
@@ -388,6 +409,7 @@ export function createTownStage(
 			for (const m of [...Object.values(materials), skyMat, poolMat]) m.dispose();
 			for (const t of Object.values(tex)) t.map.dispose();
 			water.dispose();
+			glow.dispose();
 			poolTex.dispose();
 			leafTex.dispose();
 			roseTex.dispose();

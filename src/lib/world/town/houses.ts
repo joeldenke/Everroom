@@ -34,6 +34,9 @@ function gable(w: number, d: number, rise: number): THREE.BufferGeometry {
 	return g;
 }
 
+/** The café's flower boxes leave room for the sign over its door. */
+const CAFE_DOOR_X = CAFE_HOUSE.door ?? 0;
+
 /** Other houses' windows are dimmer than the café's, so the café is what a guest walks towards. */
 const HOME_GLOW = 0.2;
 
@@ -107,7 +110,8 @@ export function buildHouses(kit: Kit, glassFaces: { dark: number; lit: number })
 		for (const { x, storey } of frontWindows(h)) {
 			const y = PLINTH + storey * STOREY + 1.45;
 			window(kit, at, x, y, front, 0.9, 1.35, h.trim, rnd() < 0.55 ? glow : 0, glassFaces, lit);
-			if (storey > 0 && !cafe && grow() < 0.75) flowerBox(kit, facade, x, y - 0.8, 1.0, h.wall, grow);
+			if (storey > 0 && (cafe ? Math.abs(x - CAFE_DOOR_X) > 1.6 : grow() < 0.75))
+				flowerBox(kit, facade, x, y - 0.8, 1.0, h.wall, grow);
 		}
 		const rose = roseOf(h);
 		if (rose) climbingRose(kit, facade, rose, 3.1, grow);
@@ -160,6 +164,10 @@ function window(
 	if (glow > 0) {
 		lit.setHSL(0.09 + hue() * 0.03, 0.85, 0.45 + hue() * 0.2).multiplyScalar(glow);
 		kit.put('lit', SHAPES.box, at({ p: [x, y, front + 0.005], s: [w, h, 0.02] }), lit);
+		// drawn curtains either side, the room's light through them
+		const veil = lit.clone().multiplyScalar(0.62);
+		for (const s of [-1, 1])
+			kit.put('lit', SHAPES.box, at({ p: [x + s * w * 0.4, y, front + 0.018], s: [w * 0.2, h, 0.01] }), veil);
 		count.lit++;
 	} else {
 		kit.put('glass', SHAPES.box, at({ p: [x, y, front + 0.005], s: [w, h, 0.02] }), '#ffffff');
@@ -214,8 +222,28 @@ function cafeFront(
 		// a dark frame round the glass, the warm room showing through it
 		lit.set('#ffc06a');
 		kit.put('trim', SHAPES.box, at({ p: [x, 1.55, front + 0.02], s: [w + 0.2, 2.1, 0.04] }), '#2b3a26');
-		kit.put('lit', SHAPES.box, at({ p: [x, 1.55, front + 0.05], s: [w, 1.9, 0.02] }), lit);
+		kit.put('lit', SHAPES.box, at({ p: [x, 1.55, front + 0.05], s: [w, 1.9, 0.02] }), (_x, py) =>
+			new THREE.Color(lit).multiplyScalar(py > 1.55 ? 0.95 : 0.42),
+		);
 		count.lit++;
+		// the room behind the glass: a counter, bottles and cups on a shelf, and hanging lamps
+		const inside = front + 0.062;
+		kit.put('lit', SHAPES.box, at({ p: [x, 0.86, inside], s: [w * 0.86, 0.5, 0.004] }), '#5b3418');
+		kit.put('lit', SHAPES.box, at({ p: [x, 1.72, inside], s: [w * 0.7, 0.035, 0.004] }), '#6d431f');
+		const things = Math.round(w * 3);
+		for (let i = 0; i < things; i++) {
+			const tall = 0.1 + ((i * 7) % 5) * 0.035;
+			kit.put(
+				'lit',
+				SHAPES.box,
+				at({ p: [x + ((i + 0.5) / things - 0.5) * w * 0.66, 1.74 + tall / 2, inside], s: [0.09, tall, 0.004] }),
+				['#8a4a2a', '#5f6b3a', '#a86a35'][i % 3],
+			);
+		}
+		for (const k of w > 3 ? [-0.3, 0, 0.3] : [-0.2, 0.2]) {
+			kit.put('lit', SHAPES.box, at({ p: [x + k * w, 2.36, inside], s: [0.015, 0.26, 0.004] }), '#4a2c14');
+			kit.put('lit', SHAPES.box, at({ p: [x + k * w, 2.18, inside], s: [0.3, 0.13, 0.006] }), '#fff0cf');
+		}
 		for (let i = 1; i < 3; i++)
 			kit.put(
 				'trim',
