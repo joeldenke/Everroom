@@ -29,7 +29,10 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   water look at it. The water mirrors the town once the guest is on Kyrkogatan or the quays.
 - An old wooden town: houses of two storeys in painted boards (falu red, ochre, pale yellow, sage, pale blue), a few
   plastered, tiled or slate gable roofs, white window frames with cross bars, doors with a step, pavements of pale
-  slabs along every front, and grey granite setts laid in arcs. A climbing rose on a white trellis arches over the
+  slabs along every front, and grey granite setts laid in arcs. Up close the
+  fronts have cover strips on the boards, casements with casings, cornices and curtains, panelled double doors with
+  pilasters, brass and a lantern, gutters and downpipes (`town/joinery.ts`); the café has shop fronts under striped
+  awnings. A climbing rose on a white trellis arches over the
   door of every falu red house, most upper windows have a flower box, and the café has a wrought-iron sign with a
   brass cup and no words, and a lit sign with a cup over its door. Street lamps of black iron, birches along the streets, the spruces of the forest. All of
   it built in code
