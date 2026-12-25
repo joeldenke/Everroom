@@ -38,6 +38,17 @@ describe('coming and going', () => {
 		expect(to(posts, ids[0])).toMatchObject([{ t: 'came', guest: { id } }]);
 	});
 
+	it('shows an onlooker at the window who is here, but nobody blocked either way, lost or itself', () => {
+		const { room, ids } = cafe(4);
+		const blocker = room.join(hello({ blocks: [tag(50)] }), tag(5), 0).id;
+		room.leave(ids[3], true, 100);
+		const seen = room.seenFromOutside(tag(50), [tag(2)], 500);
+		expect(seen.map((g) => g.id)).toEqual([ids[0], ids[2]]);
+		expect(seen[0].ago).toBe(500);
+		expect(JSON.stringify(seen)).not.toMatch(/0{20}/);
+		expect(room.seenFromOutside(tag(1), [], 500).map((g) => g.id)).toEqual([ids[1], ids[2], blocker]);
+	});
+
 	it('never sends a fingerprint to anyone who has not blocked', () => {
 		const { room, ids } = cafe(2);
 		const { posts } = room.join(hello(), tag(3), 0);

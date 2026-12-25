@@ -39,7 +39,7 @@ interface Shown {
 	cup: number | null;
 }
 
-export function createOthers(scene: THREE.Scene, ground: Ground, reduced: boolean): Others {
+export function createOthers(scene: THREE.Object3D, ground: Ground, reduced: boolean): Others {
 	const shown = new Map<number, Shown>();
 	let last = 0;
 	let disposed = false;

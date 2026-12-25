@@ -11,8 +11,10 @@ import {
 	parseGuestSays,
 	PING,
 	PONG,
+	toJson,
 	write,
 	type GameBoard,
+	type Onlooker,
 	type RoomPlace,
 } from '../lib/rooms/protocol';
 import { Room, type Member, type Post } from '../lib/rooms/room';
@@ -93,6 +95,13 @@ export class RoomObject extends DurableObject<Env> {
 		server.serializeAttachment(a);
 		await this.#wakeIn(SWEEP_MS);
 		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	/** Who is seen through the windows, as JSON, and whether a newcomer would get in here. Wakes and stores nothing. */
+	async lookIn({ key, blocks }: Onlooker): Promise<{ fits: boolean; json: string }> {
+		const tag = await fingerprint(key);
+		const guests = this.#room?.seenFromOutside(tag, blocks, Date.now()) ?? [];
+		return { fits: this.#room?.fits(false) ?? true, json: toJson({ guests }) };
 	}
 
 	async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {

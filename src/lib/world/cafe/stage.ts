@@ -11,6 +11,8 @@ export type LightPreset = 'evening' | 'day';
 
 export interface CafeStage {
 	readonly scene: THREE.Scene;
+	/** In the town: the café's room behind its windows, in the café's own coordinates. Figures put there show through. */
+	readonly inside?: THREE.Object3D;
 	/** Same fov, near and far as the study; the caller positions it every frame. */
 	readonly camera: THREE.PerspectiveCamera;
 	setPreset(preset: LightPreset): void;

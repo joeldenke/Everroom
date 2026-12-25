@@ -30,7 +30,16 @@ import { atHallExit, HALL_GROUND } from './hallplan.js';
 import { atCafeExit, FOX_HOST, type Placed, type Seat } from './layout.js';
 import type { Point } from './nav.js';
 import type { Edition } from './news.js';
-import { atDoor, nearDoor, newsStandAt, readingSpot, stepsOf, TOWN_GROUND, type OpenHouse } from './townplan.js';
+import {
+	atDoor,
+	nearDoor,
+	newsStandAt,
+	readingSpot,
+	seesIntoCafe,
+	stepsOf,
+	TOWN_GROUND,
+	type OpenHouse,
+} from './townplan.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
 import type { Others, OthersSay } from './others.js';
 import { readTap } from './tap.js';
@@ -82,6 +91,8 @@ export interface World {
 	refuse(): void;
 	/** Shows the other guests in the room; `say` everything about them from then on. */
 	meet(): Promise<(say: OthersSay) => void>;
+	/** In the town: shows the guests seen through the café's windows; `say` what changes from then on. */
+	lookIn(): Promise<(say: OthersSay) => void>;
 	/** What lies under a point of the screen. */
 	spot(clientX: number, clientY: number): Point | null;
 	/** The guest's own gesture. */
@@ -113,6 +124,8 @@ export interface WorldOptions {
 	readonly onNear?: (house: OpenHouse | null) => void;
 	/** The shuffleboard as it looks now; the same object while nothing changes. */
 	readonly board?: (now: number) => BoardPicture | null;
+	/** In the town: the guest came near enough to see who is in the café, or went out of sight of it. */
+	readonly onWindows?: (near: boolean) => void;
 	/** In the town: what hangs on the placard and the notice board. */
 	readonly news: Edition;
 	/** The placard or the notice board was tapped: the guest walks up to it, and the page shows the words. */
@@ -169,12 +182,13 @@ export async function mountWorld(canvas: HTMLCanvasElement, options: WorldOption
 function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): World {
 	const { reduced, place } = options;
 	const ground = GROUNDS[place];
-	// the fox host keeps the café's counter
-	const fox = place === 'cafe' ? createFoxHost() : null;
+	// the fox host keeps the café's counter, seen from the square too
+	const cafeRoom = place === 'cafe' ? stage.scene : stage.inside;
+	const fox = cafeRoom ? createFoxHost() : null;
 	if (fox) {
 		fox.object.position.set(FOX_HOST.x, 0, FOX_HOST.z);
 		fox.object.rotation.y = FOX_HOST.ry;
-		stage.scene.add(fox.object);
+		cafeRoom?.add(fox.object);
 	}
 	const leaves = place === 'cafe' ? atCafeExit : atHallExit;
 
@@ -245,8 +259,14 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	const go = (to: Point): void => {
 		set(walkTo(guest, to), { do: 'go', from: spotOf(guest), to: [to.x, to.z] });
 	};
+	let nearWindows = false;
 	let near: OpenHouse | null = null;
 	const reportNear = (): void => {
+		const windows = place === 'town' && seesIntoCafe(guest);
+		if (windows !== nearWindows) {
+			nearWindows = windows;
+			options.onWindows?.(windows);
+		}
 		const next = place === 'town' ? nearDoor(guest) : null;
 		if (next === near) return;
 		near = next;
@@ -257,6 +277,8 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		guest.seat !== null && ground.over?.[guest.seat.place] !== undefined && isSeated(guest);
 	let board: BoardPicture | null = null;
 	let others: Others | null = null;
+	/** The guests in the café, seen from the square. */
+	let within: Others | null = null;
 	let gesture: { name: Gesture; t: number } | null = null;
 	/** Elements over the picture: over a guest's head (its id) or over a spot in the world. */
 	const followers = new Map<HTMLElement, number | Spot3>();
@@ -443,8 +465,10 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (boardMoved) stage.board?.(onTable);
 		board = onTable;
 		const othersMoved = others?.frame(now) ?? false;
+		const withinMoved = within?.frame(now) ?? false;
 		const drinking = guestFigure?.settling === true || (cup !== null && !reduced && sipAt(cup).reach > 0);
-		const moving = guestMoved || cameraMoved || othersMoved || boardMoved || gesture !== null || drinking;
+		const moving =
+			guestMoved || cameraMoved || othersMoved || withinMoved || boardMoved || gesture !== null || drinking;
 		stage.camera.position.set(pose.x, pose.y, pose.z);
 		stage.camera.lookAt(pose.tx, pose.ty, pose.tz);
 		if (moving) stage.invalidate();
@@ -495,6 +519,18 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		}
 	}, 60_000);
 
+	/** Loads the drawing of other guests and shows some in `home`, walking on `on`. */
+	const show = async (home: THREE.Object3D, on: Ground, keep: (o: Others) => void) => {
+		const drawing = await import('./others.js');
+		const met = drawing.createOthers(home, on, reduced);
+		if (disposed) met.dispose();
+		else keep(met);
+		return (say: OthersSay): void => {
+			met.hear(say);
+			stage.invalidate();
+		};
+	};
+
 	report();
 	return {
 		sit(seatId) {
@@ -529,16 +565,15 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			if (guest.mode === 'walking') guest = { ...guest, mode: 'standing', path: [], seat: null };
 			set(standUp(guest), { do: 'be', from: spotOf(guest) });
 		},
-		async meet() {
-			const drawing = await import('./others.js');
-			const met = drawing.createOthers(stage.scene, ground, reduced);
-			if (disposed) met.dispose();
-			else others = met;
-			return (say) => {
-				met.hear(say);
-				stage.invalidate();
-			};
-		},
+		meet: () =>
+			show(stage.scene, ground, (met) => {
+				others = met;
+			}),
+		lookIn: () =>
+			show(stage.inside ?? stage.scene, CAFE_GROUND, (met) => {
+				within?.dispose();
+				within = met;
+			}),
 		spot(clientX, clientY) {
 			return pick(clientX, clientY).hit;
 		},
@@ -586,6 +621,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			removeEventListener('keyup', onKeyUp);
 			removeEventListener('blur', onBlur);
 			others?.dispose();
+			within?.dispose();
 			guestFigure?.dispose();
 			fox?.dispose();
 			stage.dispose();

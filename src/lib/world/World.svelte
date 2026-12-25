@@ -12,6 +12,7 @@
 	import Picker from './Picker.svelte';
 	import type { BoardAct } from '../games/table.js';
 	import type { Company } from '../rooms/company.svelte.js';
+	import type { LookingIn } from '../rooms/looking-in.js';
 	import type { Move, Reason } from '../rooms/protocol.js';
 	import { invitedTo, type Sign } from '../rooms/signs.js';
 	import type { QualityMode } from './quality.js';
@@ -111,6 +112,8 @@
 	let world: World | undefined = $state();
 	/** The house whose door the guest is at already: no need to show the way there. */
 	let near: OpenHouse | null = $state(null);
+	/** Near enough the café's windows to make out who is inside. */
+	let nearWindows = $state(false);
 	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
 	let quality: QualityMode = $state('auto');
 
@@ -286,6 +289,35 @@
 			void w.meet().then((hear) => {
 				if (company === c && world === w) c.draw(hear);
 			}, nothing);
+	});
+
+	// in the town, who is in the café is seen through its windows; without the 3D view the page says how many
+	let inCafe: number | null = $state(null);
+	let atWindow: LookingIn | undefined = $state.raw();
+	const looking = $derived.by(() => place === 'town' && phase === 'in' && (stage === 'failed' || nearWindows));
+	$effect(() => {
+		if (!looking || !rooms) return;
+		const looks = rooms.lookIn({
+			storage: storage(),
+			onCount: (count) => {
+				inCafe = count;
+			},
+		});
+		atWindow = looks;
+		return () => {
+			atWindow = undefined;
+			looks.stop();
+		};
+	});
+	let hearWithin: Promise<Parameters<LookingIn['draw']>[0]> | undefined;
+	$effect(() => {
+		const w = world;
+		const looks = atWindow;
+		if (!w || !looks) return;
+		hearWithin ??= w.lookIn();
+		void hearWithin.then((hear) => {
+			if (atWindow === looks && world === w) looks.draw(hear);
+		}, nothing);
 	});
 
 	function mayTake(seat: string): boolean {
@@ -538,6 +570,9 @@
 					onNear: (house) => {
 						near = house;
 					},
+					onWindows: (near) => {
+						nearWindows = near;
+					},
 					board: (now) => company?.match?.picture(now) ?? null,
 					news,
 					onNews: readNews,
@@ -666,6 +701,9 @@
 						<p>{text.no3d()}</p>
 					{/if}
 					<p role="status">{status}</p>
+					{#if inCafe !== null}
+						<p>{m.town_inside_cafe({ count: String(inCafe) })}</p>
+					{/if}
 					<p role="log">{company?.news ?? ''}</p>
 					{#if stage === 'failed' && atBoard && rooms && company?.match}
 						<rooms.Score {company} match={company.match} />

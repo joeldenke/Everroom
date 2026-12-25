@@ -2,7 +2,18 @@ import { expect, it } from 'vitest';
 import { SHUFFLEBOARD } from '../games/shuffleboard/rules.js';
 import { SEATS } from '../world/layout.js';
 import { TOWN_SEATS } from '../world/townplan.js';
-import { invitedTo, parseGuestSays, parseRoomSays, tableOf, write, type GuestSays, type RoomSays } from './protocol.js';
+import {
+	invitedTo,
+	parseGuestSays,
+	parseInside,
+	parseOnlooker,
+	parseRoomSays,
+	tableOf,
+	toJson,
+	write,
+	type GuestSays,
+	type RoomSays,
+} from './protocol.js';
 
 const key = 'ab'.repeat(16);
 const look = { animal: 'hare', scarf: 'fjord' } as const;
@@ -29,6 +40,15 @@ it('reads back what a guest writes', () => {
 		{ t: 'play', shot: { at: -20, dir: 7, power: 640 } },
 	];
 	for (const say of says) expect(parseGuestSays(write(say), 'cafe')).toEqual(say);
+});
+
+it('reads a look through the window, and nothing that is not one', () => {
+	const guest = { id: 3, look, move: { do: 'be', from: [0, 0, 0] }, cup: true, ago: 12 } as const;
+	expect(parseOnlooker(JSON.stringify({ key, blocks: [key] }))).toEqual({ key, blocks: [key] });
+	for (const bad of ['', '{}', JSON.stringify({ key, blocks: ['x'] }), JSON.stringify({ key: 'x', blocks: [] })])
+		expect(parseOnlooker(bad)).toBeNull();
+	expect(parseInside(toJson({ guests: [guest, { id: 4 }] }))).toEqual([guest]);
+	expect(parseInside('[]')).toBeNull();
 });
 
 it('reads back what a room writes', () => {

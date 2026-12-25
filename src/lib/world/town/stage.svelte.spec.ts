@@ -37,6 +37,11 @@ describe('createTownStage', () => {
 			expect(hit.z).toBeLessThan(-1);
 		}
 
+		// a tap on the café's shop window lands on its pane, not on the room behind it
+		stage.camera.position.set(-9, 1.6, -5);
+		stage.camera.lookAt(-8.9, 1.5, -9);
+		expect(stage.pick(0, 0)?.z).toBeCloseTo(-9.03, 1);
+
 		// on the quay across the stream, looking at the terrace, the town mirrored in the water
 		stage.camera.position.set(12, 2.6, 35.6);
 		stage.camera.lookAt(4, 0.6, 27);

@@ -142,6 +142,13 @@ export class Room {
 		return here + arriving + (back ? 0 : held) < ROOMS[this.place].holds;
 	}
 
+	/** The guests someone looking in from the square sees: never one it has blocked, or who has blocked it. */
+	seenFromOutside(tag: string, blocks: readonly string[], now: number): GuestSeen[] {
+		return [...this.#members.values()]
+			.filter((m) => m.heldUntil === null && m.tag !== tag && !m.blocks.includes(tag) && !blocks.includes(m.tag))
+			.map((m) => this.#seen(m, now));
+	}
+
 	/** A guest says hello. `replaced` is the same guest's earlier connection, to be closed. */
 	join(
 		hello: Extract<GuestSays, { t: 'hello' }>,

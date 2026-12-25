@@ -42,8 +42,14 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   and past houses; one hides when the guest is near. *Map* in the picture opens a paper map of the town, drawn
   from `townplan.ts` (roofs, streets with their names, trees, the stream), with the guest as an arrow. Tapping a sign, or a place on the map or in its list, walks there.
 - **On the square:** strings of small lamps along its west and east sides, tubs of flowers, water falling in the
-  fountain, lanterns by the café's door and the café's room seen through its windows; in the evening every light has
+  fountain and lanterns by the café's door; in the evening every light has
   a soft glow round it.
+- **Looking in:** the café's shop windows and the pane in its door are frosted glass, by day and in the
+  evening. Behind them stands the café's room in simple shapes (`town/inside.ts`), its furniture where it is inside
+  (`layout.ts`), with the fox host at the counter and **the guests who are really there**, walking and sitting: shapes
+  and colours, no details. From the square within 16 m, the page asks the café every ten seconds who is in the copy a
+  newcomer would step into. Blocks hold through the glass, both ways. Without the 3D view the page says how many are inside, and the
+  privacy line in the action sheet says that the café can be seen into.
 - **Good news on the square (roadmap 7g):** a placard in an iron stand by the café's door carries the day's first
   story, and a notice board on the square the other four, with a lamp under its little roof. Both are seen on arrival.
   Tapping either walks the guest up to it and opens the reader: five stories, then the end, never a feed. The map
@@ -53,7 +59,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
   tree trunks so it never hides the guest. It stays well back (about 5 m in town, 3 m in the café): by a wall it
   swings round and rises rather than closing in.
-- **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, windows dark; in the
+- **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, homes' windows dark; in the
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
   cobbles (the four nearest are real lights, and the café's door while the guest is on the square). The café's
   windows are the brightest in town; other houses' are dimmer.
@@ -351,6 +357,7 @@ written.
 | A card or board table (moves, not guests) | about 250 | about 13, plus 250 rows written |
 | The shuffleboard | about 150 shots | about 8, plus 150 rows written |
 | A billiard table | about 60 shots plus aiming | about 10 |
+| A guest near the café's windows on the square, looking in | 0 | about 360, and as many to the Worker |
 | A pinball machine while played | about 7,200 | about 360 |
 
 - Estimates: requests are the limit that binds, at about 2,000 guest-hours a day (about eighty guests round the

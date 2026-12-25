@@ -1,16 +1,20 @@
 // The town's houses from townplan.ts: plinth, plastered or boarded walls, a cornice, a tiled or slate gable roof
 // with a chimney, and on the street front windows with white frames, cross bars and sills, and a door with its step.
-// Some windows are lit in the evening; roses, flower boxes and the sign come from dressing.ts. The café's house has
-// shop windows, an awning, a lamp, a sign and the orchid; the games hall's front is in hallfront.ts.
+// Some windows are lit in the evening; roses, flower boxes and the sign come from dressing.ts. The café's
+// house has shop windows into its room (inside.ts), an awning, a lamp and a sign; the games hall's front is in hallfront.ts.
 import * as THREE from 'three';
-import { frontWindows, roseOf } from '../fronts';
+import { around, DOOR_PANE, frontWindows, type Rect, roseOf, SHOP_WINDOWS } from '../fronts';
 import { CAFE_HOUSE, HALL_HOUSE, HOUSES, type House } from '../townplan';
 import { climbingRose, cupSign, flowerBox, litSign } from './dressing';
 import { hallFront } from './hallfront';
+import { buildInside } from './inside';
 import { type At, Kit, matrix, seeded, SHAPES } from './kit';
 
 const STOREY = 2.9;
 const PLINTH = 0.4;
+const PLINTH_STONE = '#8d8a84';
+/** How thick the café's walls are round its room. */
+const SHELL = 0.18;
 const PITCH = THREE.MathUtils.degToRad(38);
 const EAVE = 0.45;
 const DOORS = ['#2f4a3a', '#2d4a6b', '#5e2028', '#6b4428', '#3d3a36'];
@@ -60,8 +64,18 @@ export function buildHouses(kit: Kit, glassFaces: { dark: number; lit: number })
 		const tone = new THREE.Color(h.wall);
 
 		// body, plinth and cornice
-		kit.put(wall, SHAPES.box, at({ p: [0, H / 2, 0], s: [h.w, H, h.d] }), tone, h.cladding === 'boards' ? 2.56 : 3);
-		kit.put('stone', SHAPES.box, at({ p: [0, PLINTH / 2, 0], s: [h.w + 0.08, PLINTH, h.d + 0.08] }), '#8d8a84', 3);
+		const wallScale = h.cladding === 'boards' ? 2.56 : 3;
+		if (h === CAFE_HOUSE) cafeShell(kit, at, h, H, wall, tone, wallScale);
+		else {
+			kit.put(wall, SHAPES.box, at({ p: [0, H / 2, 0], s: [h.w, H, h.d] }), tone, wallScale);
+			kit.put(
+				'stone',
+				SHAPES.box,
+				at({ p: [0, PLINTH / 2, 0], s: [h.w + 0.08, PLINTH, h.d + 0.08] }),
+				PLINTH_STONE,
+				3,
+			);
+		}
 		kit.put('trim', SHAPES.box, at({ p: [0, H + 0.06, 0], s: [h.w + 0.24, 0.2, h.d + 0.24] }), h.trim);
 		if (h.cladding === 'boards')
 			for (const sx of [-1, 1])
@@ -143,7 +157,7 @@ export function buildHouses(kit: Kit, glassFaces: { dark: number; lit: number })
 			window(kit, gableAt, 0, H + rise * 0.35, 0, 0.6, 0.75, h.trim, rnd() < 0.4 ? glow : 0, glassFaces, lit);
 		}
 
-		if (cafe) cafeFront(kit, at, h, glassFaces, lit);
+		if (cafe) cafeFront(kit, at, h);
 		else if (h === HALL_HOUSE) hallFront(kit, facade, h);
 		else if (h.door !== null) door(kit, at, h.door, front, DOORS[Math.floor(rnd() * DOORS.length)], h.trim);
 	}
@@ -208,50 +222,83 @@ function door(kit: Kit, at: (a: At) => THREE.Matrix4, x: number, front: number, 
 	kit.put('stone', SHAPES.box, at({ p: [x, 0.07, front + 0.35], s: [1.5, 0.14, 0.7] }), '#9a968f', 2);
 }
 
-/** The café: big lit shop windows either side of a glazed door, an awning, a lamp, a hanging sign, the orchid. */
-function cafeFront(
+/** Rectangles on a façade as boxes `depth` deep, their outer face at `z`. */
+function panels(
+	kit: Kit,
+	at: (a: At) => THREE.Matrix4,
+	bucket: string,
+	rects: readonly Rect[],
+	z: number,
+	depth: number,
+	tint: THREE.ColorRepresentation,
+	uvScale = 1,
+): void {
+	for (const r of rects)
+		kit.put(
+			bucket,
+			SHAPES.box,
+			at({
+				p: [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, z - depth / 2],
+				s: [r.x1 - r.x0, r.y1 - r.y0, depth],
+			}),
+			tint,
+			uvScale,
+		);
+}
+
+/** The café's body: a solid upper storey on four walls round its room, open at the shop windows and the door's pane. */
+function cafeShell(
 	kit: Kit,
 	at: (a: At) => THREE.Matrix4,
 	h: House,
-	count: { dark: number; lit: number },
-	lit: THREE.Color,
+	H: number,
+	wall: string,
+	tone: THREE.Color,
+	uvScale: number,
 ): void {
+	const top = PLINTH + STOREY;
+	kit.put(wall, SHAPES.box, at({ p: [0, (H + top) / 2, 0], s: [h.w, H - top, h.d] }), tone, uvScale);
+	const face: Rect = { x0: -h.w / 2, y0: 0, x1: h.w / 2, y1: top };
+	panels(kit, at, wall, around(face, [...SHOP_WINDOWS, DOOR_PANE]), h.d / 2, SHELL, tone, uvScale);
+	const ring = (bucket: string, out: number, height: number, tint: THREE.ColorRepresentation, scale: number) => {
+		const w = h.w + out * 2;
+		const d = h.d + out * 2;
+		kit.put(bucket, SHAPES.box, at({ p: [0, height / 2, -(d - SHELL) / 2], s: [w, height, SHELL] }), tint, scale);
+		for (const s of [-1, 1])
+			kit.put(
+				bucket,
+				SHAPES.box,
+				at({ p: [(s * (w - SHELL)) / 2, height / 2, 0], s: [SHELL, height, d - SHELL * 2] }),
+				tint,
+				scale,
+			);
+	};
+	ring(wall, 0, top, tone, uvScale);
+	ring('stone', 0.04, PLINTH, PLINTH_STONE, 3);
+	const base: Rect = { x0: -h.w / 2 - 0.04, y0: 0, x1: h.w / 2 + 0.04, y1: PLINTH };
+	panels(kit, at, 'stone', [base], h.d / 2 + 0.04, SHELL, PLINTH_STONE, 3);
+}
+
+/** The café's front: shop windows and a glazed door to look in through, awnings, a lamp and a hanging sign. */
+function cafeFront(kit: Kit, at: (a: At) => THREE.Matrix4, h: House): void {
 	const front = h.d / 2;
 	const doorX = h.door ?? 0;
-	for (const [x, w] of [
-		[-3.3, 4.2],
-		[4.2, 2.4],
-	] as const) {
-		// a dark frame round the glass, the warm room showing through it
-		lit.set('#ffc06a');
-		kit.put('trim', SHAPES.box, at({ p: [x, 1.55, front + 0.02], s: [w + 0.2, 2.1, 0.04] }), '#2b3a26');
-		kit.put('lit', SHAPES.box, at({ p: [x, 1.55, front + 0.05], s: [w, 1.9, 0.02] }), (_x, py) =>
-			new THREE.Color(lit).multiplyScalar(py > 1.55 ? 0.95 : 0.42),
-		);
-		count.lit++;
-		// the room behind the glass: a counter, bottles and cups on a shelf, and hanging lamps
-		const inside = front + 0.062;
-		kit.put('lit', SHAPES.box, at({ p: [x, 0.86, inside], s: [w * 0.86, 0.5, 0.004] }), '#5b3418');
-		kit.put('lit', SHAPES.box, at({ p: [x, 1.72, inside], s: [w * 0.7, 0.035, 0.004] }), '#6d431f');
-		const things = Math.round(w * 3);
-		for (let i = 0; i < things; i++) {
-			const tall = 0.1 + ((i * 7) % 5) * 0.035;
-			kit.put(
-				'lit',
-				SHAPES.box,
-				at({ p: [x + ((i + 0.5) / things - 0.5) * w * 0.66, 1.74 + tall / 2, inside], s: [0.09, tall, 0.004] }),
-				['#8a4a2a', '#5f6b3a', '#a86a35'][i % 3],
-			);
-		}
-		for (const k of w > 3 ? [-0.3, 0, 0.3] : [-0.2, 0.2]) {
-			kit.put('lit', SHAPES.box, at({ p: [x + k * w, 2.36, inside], s: [0.015, 0.26, 0.004] }), '#4a2c14');
-			kit.put('lit', SHAPES.box, at({ p: [x + k * w, 2.18, inside], s: [0.3, 0.13, 0.006] }), '#fff0cf');
-		}
+	buildInside(kit, at);
+	for (const o of SHOP_WINDOWS) {
+		const x = (o.x0 + o.x1) / 2;
+		const y = (o.y0 + o.y1) / 2;
+		const w = o.x1 - o.x0;
+		const tall = o.y1 - o.y0;
+		// a dark frame lining the opening, the pane set back in it, glazing bars and a sill
+		const frame: Rect = { x0: o.x0 - 0.1, y0: o.y0 - 0.1, x1: o.x1 + 0.1, y1: o.y1 + 0.1 };
+		const clear: Rect = { x0: o.x0 + 0.03, y0: o.y0 + 0.03, x1: o.x1 - 0.03, y1: o.y1 - 0.03 };
+		panels(kit, at, 'trim', around(frame, [clear]), front + 0.04, SHELL + 0.05, '#2b3a26');
+		panels(kit, at, 'pane', [clear], front - 0.03, 0.01, '#ffffff');
 		for (let i = 1; i < 3; i++)
 			kit.put(
 				'trim',
 				SHAPES.box,
-				at({ p: [x - w / 2 + (i * w) / 3, 1.55, front + 0.07], s: [0.06, 1.9, 0.05] }),
+				at({ p: [o.x0 + (i * w) / 3, y, front - 0.02], s: [0.05, tall, 0.06] }),
 				h.trim,
 			);
 		kit.put('trim', SHAPES.box, at({ p: [x, 0.52, front + 0.1], s: [w + 0.3, 0.08, 0.22] }), h.trim);
@@ -263,19 +310,12 @@ function cafeFront(
 			(px, _py, pz) => new THREE.Color(Math.floor((px + pz) / 0.32) % 2 ? '#4f6b45' : '#efe7d8'),
 		);
 	}
-	// the orchid in the big window: a dark pot and pink blooms behind the glass
-	kit.put('door', SHAPES.cylinder, at({ p: [-4.6, 0.75, front + 0.09], s: [0.22, 0.24, 0.22] }), '#2b2b2b');
-	for (let i = 0; i < 6; i++)
-		kit.put(
-			'bloom',
-			SHAPES.sphere,
-			at({ p: [-4.6 + Math.sin(i * 2.4) * 0.16, 1.05 + i * 0.07, front + 0.1], s: [0.07, 0.06, 0.03] }),
-			'#e08ab5',
-		);
 	// the glazed door, its frame and step
-	kit.put('trim', SHAPES.box, at({ p: [doorX, 1.45, front + 0.01], s: [1.35, 2.75, 0.02] }), h.trim);
-	kit.put('door', SHAPES.box, at({ p: [doorX, 1.25, front + 0.03], s: [1.1, 2.3, 0.04] }), '#24321f');
-	kit.put('lit', SHAPES.box, at({ p: [doorX, 1.6, front + 0.06], s: [0.75, 1.2, 0.02] }), '#ffc06a');
+	const frame: Rect = { x0: doorX - 0.675, y0: 0.075, x1: doorX + 0.675, y1: 2.825 };
+	const leaf: Rect = { x0: doorX - 0.55, y0: 0.1, x1: doorX + 0.55, y1: 2.4 };
+	panels(kit, at, 'trim', around(frame, [DOOR_PANE]), front + 0.02, 0.03, h.trim);
+	panels(kit, at, 'door', around(leaf, [DOOR_PANE]), front + 0.05, 0.05, '#24321f');
+	panels(kit, at, 'pane', [DOOR_PANE], front + 0.02, 0.01, '#ffffff');
 	kit.put('stone', SHAPES.box, at({ p: [doorX, 0.07, front + 0.4], s: [1.7, 0.14, 0.8] }), '#9a968f', 2);
 	// the lamp over the door
 	kit.put('iron', SHAPES.box, at({ p: [doorX, 3.15, front + 0.2], s: [0.05, 0.05, 0.4] }), '#1d1c1a');

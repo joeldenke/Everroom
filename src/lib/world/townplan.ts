@@ -330,6 +330,11 @@ interface Spot {
 	readonly z: number;
 }
 
+/** Whether the guest is near enough the café's windows to make out who is inside. */
+export function seesIntoCafe(p: Spot): boolean {
+	return Math.hypot(p.x - CAFE_HOUSE.x, p.z - CAFE_DOORWAY.z) < 16;
+}
+
 /** The open house whose door is so near that nobody needs showing the way, or null. */
 export function nearDoor(p: Spot): OpenHouse | null {
 	const near = (id: OpenHouse): boolean => {

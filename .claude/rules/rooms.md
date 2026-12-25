@@ -21,6 +21,8 @@ paths:
   in another message or a URL.
 - Hiding goes both ways and every message to others goes through `#seenBy`; never loop over all members to send. The
   one exception is a table's game (`#atTables`): only the guests at that table get it, each its own view.
+- `POST /rooms/cafe` (looking in from the square) carries the onlooker's key and blocks in the body, so hiding holds
+  there too; it must never wake an alarm or store anything.
 - A room object forgets its memory when it sleeps: what must survive is in the connection's attachment (16 KB at most)
   or under `held:` for two minutes, or under `table:` while a game lasts (`Room.unsaved`). No
   `setTimeout` or `setInterval` there, only the alarm (free tier).

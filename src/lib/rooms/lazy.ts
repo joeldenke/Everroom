@@ -5,6 +5,7 @@ export { gameChoices } from './choices.js';
 export { default as GameTable } from './GameTable.svelte';
 export { default as Greeting } from './Greeting.svelte';
 export { default as GuestMenu } from './GuestMenu.svelte';
+export { lookIn, type LookingIn } from './looking-in.js';
 export { isPhrase } from './protocol.js';
 export { default as Rules } from './Rules.svelte';
 export { default as Score } from './Score.svelte';

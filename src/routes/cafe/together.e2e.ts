@@ -53,6 +53,14 @@ async function unblock(page: Page, name: string): Promise<Locator> {
 	await (await openActions(page)).getByRole('button', { name: /^Gäster/ }).click();
 	return page.getByRole('button', { name: `Sluta blockera ${name}` });
 }
+/**
+ * Walks out of the café, so the place is free at once. A guest whose browser just closes keeps its place for two minutes,
+ * and enough of them fill the first copy of the room: the next two guests would then not meet.
+ */
+async function walkOut(page: Page): Promise<void> {
+	await choose(page, 'Gå ut på torget');
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeAttached({ timeout: 20_000 });
+}
 const news = (page: Page) => page.getByRole('log');
 
 /** Plays one turn the way a guest would, and returns whether it was this guest's turn. */
@@ -103,6 +111,9 @@ test('two guests meet, sit at the same table, wave and say hi', async ({ browser
 	await expect(hare.getByRole('status')).toHaveText(`Du sitter: ${TABLE}, plats 1.`, { timeout: 20_000 });
 	await choose(hare, 'Res dig');
 	await expect(await findSeat(fox, TABLE, 'Plats 1')).toBeVisible();
+	await closeActions(fox);
+	await walkOut(hare);
+	await walkOut(fox);
 	await hare.context().close();
 	await fox.context().close();
 });
@@ -136,6 +147,8 @@ test('an invitation leads to the same room, and guests with coffee raise their c
 	await choose(hare, 'Ställ ifrån dig koppen');
 	await expect((await openActions(hare)).getByRole('button', { name: 'Skåla' })).toBeHidden();
 	await closeActions(hare);
+	await walkOut(hare);
+	await walkOut(fox);
 	await hare.context().close();
 	await fox.context().close();
 });
@@ -196,6 +209,26 @@ test('a report reaches the owner, behind a password, and blocks the guest', asyn
 		.analyze();
 	expect(desk.violations).toEqual([]);
 	await badger.context().close();
+	await fox.context().close();
+});
+
+test('someone on the square sees who is in the café, but never a guest it has blocked', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'lamplight');
+	const fox = await comeIn(browser, 'fox', 'linen', '/town');
+	await expect(fox.getByText('Gäster inne på kaféet just nu: 1')).toBeVisible({ timeout: 15_000 });
+
+	// they meet inside, the hare blocks the fox, and the fox goes back out
+	const foxName = 'En räv med linnevit halsduk';
+	await fox.goto('/cafe');
+	await expect(news(hare)).toHaveText(`${foxName} kom in.`, { timeout: 20_000 });
+	await openGuest(hare, foxName);
+	await hare.getByRole('button', { name: 'Blockera', exact: true }).click();
+	await expect(await unblock(hare, foxName)).toBeVisible();
+	await closeActions(hare);
+	await walkOut(fox);
+	await expect(fox.getByText('Gäster inne på kaféet just nu: 0')).toBeVisible({ timeout: 20_000 });
+	await walkOut(hare);
+	await hare.context().close();
 	await fox.context().close();
 });
 
