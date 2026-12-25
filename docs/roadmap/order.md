@@ -52,7 +52,7 @@ and pinball physics, still proposed). The room comes before accounts, in the san
 phones can try it early: until accounts and table talk are there, guests have gestures and kind phrases, never free
 text. The world does not open to everyone before item 13.
 
-The size budget counts one place at a time (café about 240 of 250 KB, town about 225); what loads later has 30 KB per
+The size budget counts one place at a time (café about 249 of 250 KB, town about 237, games hall about 230); what loads later has 30 KB per
 part (ADR 0007).
 
 8. ~~**Together in a room**~~ – done: the café and the town as rooms in the site's own Worker (ADR 0005, addition;
@@ -63,13 +63,13 @@ part (ADR 0007).
    the picture with one tap to answer, and *Invite*, a link into the same room.
 10. **The host's dialogue** – the fox host greets, answers a few fixed choices, takes the coffee order and points out
     a free table. Written lines from `messages/`, no AI.
-11. **The game table** – the shared game framework in the room (ADR 0011): game box, players and watchers, turns,
-    leaving, held chairs, *One more?*, the 2D game layer, and the first game, Spanish skitgubbe for two to five.
-11a. **The games hall** – (the owner's wish, 2026-12-25) a building of its own in town with a door like the café's, loud
-    in colour and light but never in tone: pinball, air hockey, shuffleboard and perhaps bowling, for guests together.
-    Starts with `/grill-with-docs`: how the hall looks, which game comes first (air hockey needs quick answers between
-    two phones, shuffleboard and bowling take turns and suit the room better), and whether items 20 (billiards) and 22
-    (pinball) move here from the café. The physics follow ADR 0012, one game per PR.
+11. **The game table** – what the shared game framework (ADR 0011, first built in 11a) still needs for cards: the game
+    box, hidden hands, a deck from the room, the 2D game layer, and the first card game, Spanish skitgubbe for two to
+    five.
+11a. **The games hall** – (the owner's wish, 2026-12-25) a house of its own beside the café, an old fairground in
+    looks (spec, *The games hall*). ~~Shuffleboard for two to four, alone as practice~~ – done, with the hall itself.
+    Next, one game per PR, each starting with `/grill-with-docs`: air hockey (needs quick answers between two phones)
+    and bowling. Billiards (20) and pinball (22) come here too.
 12. **Accounts** – a name and a passkey, 18 and over (declared), its own ADR (what is kept, what happens when the key is
     lost); hosts named by the owner on their accounts (mute, move out, suspend); the privacy text says what is stored.
 13. **Table talk** – free text at a table (ADR 0010): the talk strip, bubbles over animals, the phone keyboard, the word
@@ -81,10 +81,10 @@ part (ADR 0007).
 17. **Dam** – checkers for two (variant chosen in the item).
 18. **Vändtia** – the second card game.
 19. **Finns i sjön** – the third card game.
-20. **The billiard table** – a game room in the café, eight-ball family for two, aiming on a phone, the shot decided
+20. **The billiard table** – in the games hall, eight-ball family for two, aiming on a phone, the shot decided
     in the room and replayed everywhere (ADR 0012).
 21. **The cabin** – a small house in the forest for at most six.
-22. **Pinball** – one machine in the café by a high table, a queue, physics on the player's phone with the room
+22. **Pinball** – one machine in the games hall by a high table, a queue, physics on the player's phone with the room
     checking the score, today's best with no name (ADR 0012).
 23. **Chess** – for two, no clock, no computer opponent.
 24. **Backgammon** – for two, no doubling cube.

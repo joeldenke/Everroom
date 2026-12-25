@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib';
 const PLACE_BUDGET = 250 * 1024;
 const LATER_BUDGET = 30 * 1024;
 const FIRST = ['src/lib/world/world.ts', 'src/lib/world/preview.ts'];
-const PLACES = ['src/lib/world/cafe/stage.ts', 'src/lib/world/town/stage.ts'];
+const PLACES = ['src/lib/world/cafe/stage.ts', 'src/lib/world/town/stage.ts', 'src/lib/world/hall/stage.ts'];
 /** Loaded by the page itself once the guest has stepped in. */
 const LATER = ['src/lib/rooms/lazy.ts', 'src/lib/world/TownMap.svelte'];
 const dir = '.svelte-kit/output/client';

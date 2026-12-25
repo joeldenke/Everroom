@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { frontWindows, isRed, roseOf, TRELLIS_HALF, WINDOW_HALF } from './fronts';
-import { CAFE_HOUSE, HOUSES } from './townplan';
+import { CAFE_HOUSE, HALL_HOUSE, HOUSES } from './townplan';
 
 const name = (h: { x: number; z: number }): string => `${String(h.x)},${String(h.z)}`;
 
@@ -31,5 +31,11 @@ describe('the house fronts', () => {
 
 	it('leaves the café ground floor to its shop windows', () => {
 		expect(frontWindows(CAFE_HOUSE).every((w) => w.storey > 0)).toBe(true);
+	});
+
+	it("leaves room for the games hall's show windows and the sign over its door", () => {
+		const windows = frontWindows(HALL_HOUSE);
+		expect(windows.every((w) => w.storey > 0)).toBe(true);
+		expect(windows.every((w) => Math.abs(w.x - (HALL_HOUSE.door ?? 0)) >= 1 + WINDOW_HALF)).toBe(true);
 	});
 });

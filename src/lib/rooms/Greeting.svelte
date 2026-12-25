@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '../paraglide/messages.js';
 	import type { Greeting } from './company.svelte.js';
+	import type { TableAct } from '../games/table.js';
 	import type { Sign } from './protocol.js';
 	import { describe } from './words.js';
 
@@ -10,10 +11,12 @@
 		cup: boolean;
 		onsign: (sign: Sign) => void;
 		oninvite: () => void;
+		/** Does something at the game table. */
+		onact: (act: TableAct) => void;
 		/** Tries to reach the room again. */
 		onretry: () => void;
 	}
-	let { greeting, cup, onsign, oninvite, onretry }: Props = $props();
+	let { greeting, cup, onsign, oninvite, onact, onretry }: Props = $props();
 
 	const text = $derived.by(() => {
 		switch (greeting.kind) {
@@ -23,6 +26,7 @@
 				return m.greet_served();
 			case 'note':
 			case 'trouble':
+			case 'offer':
 				return greeting.text;
 			case 'here':
 				return greeting.count === 1
@@ -48,6 +52,15 @@
 				return null;
 			case 'trouble':
 				return { label: greeting.again, act: onretry };
+			case 'offer': {
+				const { label, act } = greeting;
+				return {
+					label,
+					act: () => {
+						onact(act);
+					},
+				};
+			}
 			case 'here':
 			case 'came':
 				return { label: m.gesture_wave(), act: wave };

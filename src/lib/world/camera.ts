@@ -49,6 +49,8 @@ function chooseYaw(guest: Guest, current: number): number {
 }
 
 function poseFrom(guest: Guest, yaw: number): CameraPose {
+	const over = seatedness(guest) > 0 && guest.seat ? guest.ground.over?.[guest.seat.place] : undefined;
+	if (over) return over;
 	const { view } = guest.ground;
 	const head = 1.05 - 0.4 * seatedness(guest);
 	const back = room(guest, yaw);
@@ -75,9 +77,10 @@ export function follow(current: CameraPose, guest: Guest, dt: number, reduced: b
 	const k = 1 - Math.exp(-dt / EASE);
 	// the yaw eases slower than the position, so walking round a table doesn't whip the view round
 	const kYaw = 1 - Math.exp(-dt / (EASE * 2.2));
-	const yaw =
-		current.yaw + Math.atan2(Math.sin(guest.facing - current.yaw), Math.cos(guest.facing - current.yaw)) * kYaw;
-	const goal = poseFrom(guest, yaw);
+	const turned = current.yaw + turn(current.yaw, guest.facing) * kYaw;
+	const goal = poseFrom(guest, turned);
+	// over a game's table the camera has a yaw of its own
+	const yaw = goal.yaw === turned ? turned : current.yaw + turn(current.yaw, goal.yaw) * kYaw;
 	const mix = (a: number, b: number): number => a + (b - a) * k;
 	return {
 		x: mix(current.x, goal.x),

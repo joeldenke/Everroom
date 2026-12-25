@@ -7,9 +7,11 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
+	import { HALL_ENTRANCE, HALL_PLACES, HALL_SEATS, type HallPlaceId } from './hallplan.js';
 	import { ENTRANCE, PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
 	import Picker from './Picker.svelte';
+	import type { TableAct } from '../games/table.js';
 	import type { Company } from '../rooms/company.svelte.js';
 	import { invitedTo, type Move, type Reason, type Sign } from '../rooms/protocol.js';
 	import type { QualityMode } from './quality.js';
@@ -17,31 +19,33 @@
 	import LandmarkIcon from './LandmarkIcon.svelte';
 	import { landmarkName } from './landmarks.js';
 	import {
-		CAFE_DOORWAY,
-		CAFE_STEPS,
+		doorwayOf,
 		LANDMARKS,
+		stepsOf,
 		TOWN_GROUND,
 		TOWN_PLACES,
 		TOWN_SEATS,
 		type Landmark,
 		type LandmarkId,
+		type OpenHouse,
 		type TownPlaceId,
 	} from './townplan.js';
 	import type { GuestView, World, WorldPlace } from './world.js';
 
 	interface Props {
-		/** Where the guest is: the town or the café. */
+		/** Where the guest is: the town, the café or the games hall. */
 		place: WorldPlace;
-		/** The guest went through the café's door (in from the town, or out of the café, there perhaps on its way to a place). */
+		/** The guest went through a door: from the town into a house, or out of one, there perhaps on its way to a place. */
 		ondoor: (to?: LandmarkId) => void;
 	}
 	let { place, ondoor }: Props = $props();
-	// in the town, a guest who has just come out of the café stands on its steps
-	let fromCafe = false;
-	/** Where the map in the café sent the guest. */
+	/** In the town, a guest who has just come out of a house stands on its steps. */
+	let cameFrom: OpenHouse | undefined;
+	/** Where the map in a house sent the guest. */
 	let sentTo: Landmark | undefined;
 
-	const placeName: Record<PlaceId | TownPlaceId, () => string> = {
+	type AnyPlaceId = PlaceId | TownPlaceId | HallPlaceId;
+	const placeName: Record<AnyPlaceId, () => string> = {
 		doorTable: m.place_doorTable,
 		sofaCorner: m.place_sofaCorner,
 		armchairs: m.place_armchairs,
@@ -61,8 +65,12 @@
 		terraceWest: m.place_terraceWest,
 		terraceMiddle: m.place_terraceMiddle,
 		terraceEast: m.place_terraceEast,
+		shuffleboard: m.place_shuffleboard,
+		highWest: m.place_highWest,
+		highEast: m.place_highEast,
+		mirrors: m.place_mirrors,
 	};
-	// the words that differ between the town and the café
+	// the words that differ between the places
 	const TEXT = {
 		cafe: {
 			title: m.cafe_title,
@@ -78,13 +86,20 @@
 			no3d: m.town_no_3d,
 			standing: m.town_status_standing,
 		},
+		hall: {
+			title: m.hall_title,
+			view: m.hall_view_label,
+			loading: m.hall_loading,
+			no3d: m.hall_no_3d,
+			standing: m.hall_status_standing,
+		},
 	} as const;
 	// svelte-ignore state_referenced_locally
 	const text = TEXT[place];
 	// svelte-ignore state_referenced_locally
-	const seats: readonly Seat<PlaceId | TownPlaceId>[] = place === 'cafe' ? SEATS : TOWN_SEATS;
+	const seats: readonly Seat<AnyPlaceId>[] = { cafe: SEATS, town: TOWN_SEATS, hall: HALL_SEATS }[place];
 	// svelte-ignore state_referenced_locally
-	const placeIds: readonly (PlaceId | TownPlaceId)[] = place === 'cafe' ? PLACES : TOWN_PLACES;
+	const placeIds: readonly AnyPlaceId[] = { cafe: PLACES, town: TOWN_PLACES, hall: HALL_PLACES }[place];
 	const places = placeIds.map((id) => ({
 		id,
 		name: placeName[id](),
@@ -93,8 +108,8 @@
 
 	let view: GuestView = $state({ mode: 'standing', seat: null });
 	let world: World | undefined = $state();
-	/** At the café's door already: no need to show the way there. */
-	let nearCafe = $state(false);
+	/** The house whose door the guest is at already: no need to show the way there. */
+	let near: OpenHouse | null = $state(null);
 	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
 	let quality: QualityMode = $state('auto');
 
@@ -115,7 +130,7 @@
 
 	// only the browser knows: read once the page runs (the page itself is prerendered)
 	onMount(() => {
-		fromCafe = place === 'town' && page.state.fromCafe === true;
+		if (place === 'town') cameFrom = page.state.cameFrom;
 		if (place === 'town') sentTo = LANDMARKS.find((l) => l.id === page.state.goTo);
 		const store = storage();
 		kept = canKeep(store);
@@ -164,6 +179,7 @@
 
 	const status = $derived.by(() => {
 		const seat = seatOf(view.seat);
+		if (view.mode === 'sitting' && atBoard && seat) return m.hall_status_board(seat);
 		if (view.mode === 'sitting' && seat) return m.cafe_status_sitting(seat);
 		if (view.mode === 'walking' && seat) return m.cafe_status_to_seat({ place: seat.place });
 		if (view.mode === 'walking') return m.cafe_status_walking();
@@ -195,7 +211,8 @@
 
 	/** Where the guest is without the 3D view: at the way in, or on the seat it chose from the list. */
 	function whereInList(): Move {
-		const at = fromCafe ? CAFE_STEPS : place === 'cafe' ? ENTRANCE : TOWN_GROUND.entrance;
+		const door = { cafe: ENTRANCE, hall: HALL_ENTRANCE, town: TOWN_GROUND.entrance }[place];
+		const at = cameFrom ? stepsOf(cameFrom) : door;
 		const from = [at.x, at.z, at.ry] as const;
 		return view.seat ? { do: 'sit', from, seat: view.seat } : { do: 'be', from };
 	}
@@ -212,12 +229,13 @@
 				look: look ?? STAND_IN,
 				storage: storage(),
 				invited: invitedTo(location.search),
+				reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
 				cup: () => cup,
 				onCup: (has) => {
 					cup = has;
 					world?.setCup(has);
 				},
-				where: () => (acted || fromCafe ? (world?.where() ?? whereInList()) : null),
+				where: () => (acted || cameFrom ? (world?.where() ?? whereInList()) : null),
 				onPlace: (move) => {
 					acted = true;
 					if (world) world.place(move);
@@ -346,10 +364,18 @@
 		sheetOpen = false;
 	}
 
-	/** Into the café the guest walks, when there is a picture to walk in and some way to go. */
-	function throughDoor(): void {
-		if (place === 'town' && world && !nearCafe) world.go(CAFE_DOORWAY);
-		else ondoor();
+	/** Into a house the guest walks, when there is a picture to walk in and some way to go. */
+	function throughDoor(house: OpenHouse = 'cafe'): void {
+		if (place !== 'town') ondoor();
+		else if (world && near !== house) world.go(doorwayOf(house));
+		else ondoor(house);
+	}
+
+	/** Takes the first free place to play at the shuffleboard. */
+	function toBoard(): void {
+		const free = HALL_SEATS.find((s) => s.place === 'shuffleboard' && (company?.isFree(s.id) ?? true));
+		if (free) sit(free.id);
+		else company?.tell(m.hall_board_full());
 	}
 
 	/** A tap beside a dialog closes it. */
@@ -357,9 +383,9 @@
 		if (e.target === e.currentTarget) e.currentTarget.close();
 	}
 
-	/** Where the map shows the guest: in the café, at its door. */
+	/** Where the map shows the guest: in a house, at its door. */
 	const onMap = (): readonly [number, number, number] =>
-		place === 'cafe' ? [CAFE_DOORWAY.x, CAFE_DOORWAY.z, 0] : (world?.where().from ?? whereInList().from);
+		place === 'town' ? (world?.where().from ?? whereInList().from) : [doorwayOf(place).x, doorwayOf(place).z, 0];
 
 	async function openMap(): Promise<void> {
 		TownMap = (await import('./TownMap.svelte')).default;
@@ -375,8 +401,17 @@
 	function goTo(landmark: Landmark): void {
 		closeMap();
 		if (place === 'town') world?.go(landmark);
-		else if (landmark.id !== 'cafe') ondoor(landmark.id);
+		else if (landmark.id !== place) ondoor(landmark.id);
 	}
+
+	/** Has a place at the game table: the camera is over it, and a thumb aims instead of walking. */
+	const atBoard = $derived(
+		(view.mode === 'sitting' || view.mode === 'sittingDown') &&
+			seats.some((s) => s.id === view.seat && s.place === 'shuffleboard'),
+	);
+	$effect(() => {
+		company?.match?.setHere(atBoard);
+	});
 
 	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
 
@@ -441,16 +476,17 @@
 				chosen = view.mode === 'sitting' && !kept3d ? view.seat : null;
 				return mountWorld(canvas, {
 					place,
-					fromCafe,
+					from: cameFrom,
 					onDoor: ondoor,
 					reduced,
 					look: look ?? STAND_IN,
 					onGuest: (v) => {
 						view = v;
 					},
-					onNearCafe: (near) => {
-						nearCafe = near;
+					onNear: (house) => {
+						near = house;
 					},
+					board: (now) => company?.match?.picture(now) ?? null,
 					onMove: told,
 					onServed: served,
 					mayTake,
@@ -495,9 +531,13 @@
 						<canvas {@attach mount}></canvas>
 					</div>
 				{/if}
+				{#if stage === 'shown' && atBoard && rooms && company?.match}
+					<rooms.Aimer match={company.match} spot={(x: number, y: number) => world?.spot(x, y) ?? null} />
+				{/if}
 				{#if stage === 'shown'}
 					<!-- Touch only: the keyboard has the arrow keys and screen readers the action sheet. -->
 					<div
+						hidden={atBoard}
 						class="stick"
 						aria-hidden="true"
 						onpointerdown={stickDown}
@@ -540,19 +580,23 @@
 								</div>
 							{/each}
 						</div>
-						{#if company.greeting}
-							<div class="greetings">
+						<div class="greetings">
+							{#if company.match && atBoard}
+								<rooms.Score {company} match={company.match} pictured />
+							{/if}
+							{#if company.greeting}
 								{#key company.greeting.key}
 									<rooms.Greeting
 										greeting={company.greeting}
 										{cup}
 										onsign={sign}
 										oninvite={() => void invite()}
+										onact={(act: TableAct) => company?.match?.act(act)}
 										onretry={() => company?.retry()}
 									/>
 								{/key}
-							</div>
-						{/if}
+							{/if}
+						</div>
 					{/if}
 				{/if}
 				{#if stage === 'loading'}
@@ -567,6 +611,9 @@
 					{/if}
 					<p role="status">{status}</p>
 					<p role="log">{company?.news ?? ''}</p>
+					{#if stage === 'failed' && atBoard && rooms && company?.match}
+						<rooms.Score {company} match={company.match} />
+					{/if}
 					<p aria-live="polite">{cup ? m.coffee_have() : ''}</p>
 				</div>
 
@@ -602,7 +649,14 @@
 					}}
 					onsit={sit}
 					onstand={stand}
-					ondoor={throughDoor}
+					ondoor={() => {
+						throughDoor();
+					}}
+					onhall={() => {
+						throughDoor('hall');
+					}}
+					onplay={toBoard}
+					onact={(act: TableAct) => company?.match?.act(act)}
 					onsign={sign}
 					oninvite={() => void invite()}
 					onguest={openGuest}
@@ -685,6 +739,10 @@
 		touch-action: none;
 	}
 
+	.stick[hidden] {
+		display: none;
+	}
+
 	.knob {
 		inline-size: 3.25rem;
 		block-size: 3.25rem;
@@ -732,10 +790,12 @@
 	.greetings {
 		position: absolute;
 		inset: 0.75rem 0.75rem auto;
+		display: grid;
+		gap: 0.5rem;
 		pointer-events: none;
 	}
 
-	.greetings > :global(*) {
+	.greetings > :global(.greeting) {
 		pointer-events: auto;
 	}
 
