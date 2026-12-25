@@ -227,6 +227,8 @@ export class Match {
 		this.#waiting = false;
 		const say = this.#queue.shift();
 		if (!say) {
+			// nothing more to show: the board as it is, with the next puck, and no longer the shot's last picture
+			this.#film = null;
 			this.gliding = false;
 			this.#picture = null;
 			return;

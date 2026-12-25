@@ -42,6 +42,19 @@ const after = (table: Table, guest: number) => {
 	return done;
 };
 
+it('shows the next puck, and the way it is aimed, after a practice shot', () => {
+	const { match } = sit();
+	for (let thrown = 1; thrown <= 5; thrown++) {
+		match.shoot();
+		expect(match.picture(performance.now()).next).toBeNull();
+		vi.advanceTimersByTime(10_000);
+		expect(match.picture(performance.now()).next).not.toBeNull();
+		match.take({ dir: 40 }, true);
+		expect(match.picture(performance.now()).aim).toMatchObject({ dir: 40 });
+		match.letBe();
+	}
+});
+
 it('lets a guest practise alone, without telling the room', () => {
 	const { match, said } = sit();
 	expect(match.ready).toBe(true);
