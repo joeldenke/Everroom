@@ -44,7 +44,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   a soft glow round it.
 - **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
-  tree trunks so it never hides the guest.
+  tree trunks so it never hides the guest. It stays well back (about 5 m in town, 3 m in the café): by a wall it
+  swings round and rises rather than closing in.
 - **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, windows dark; in the
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
   cobbles (the four nearest are real lights, and the café's door while the guest is on the square). The café's
