@@ -4,6 +4,7 @@ import type { LandmarkId } from './townplan.js';
 
 const NAMES: Record<LandmarkId, () => string> = {
 	cafe: m.landmark_cafe,
+	hall: m.landmark_hall,
 	news: m.landmark_news,
 	fountain: m.landmark_fountain,
 	terrace: m.landmark_terrace,

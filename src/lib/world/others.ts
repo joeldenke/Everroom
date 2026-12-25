@@ -1,12 +1,13 @@
 // The other guests in the room, drawn. Loaded only once a room has let the guest in (world.ts), so it is not part of
 // what a place needs at first. Where each guest is comes from walker.ts; this file only shows it.
 import * as THREE from 'three';
-import { isGesture, type Gesture, type GuestSeen, type Move, type RoomSays } from '../rooms/protocol.js';
+import type { GuestSeen, Move, RoomSays } from '../rooms/protocol.js';
+import { isGesture, type Gesture } from '../rooms/signs.js';
 import { loadAnimal } from './animals/load.js';
 import { cupPose, sipAt } from './coffee.js';
 import { createGuestFigure, GESTURE_S, overHead, type GuestFigure } from './figures.js';
 import type { Ground } from './ground.js';
-import { seatedness } from './guest.js';
+import { sits } from './guest.js';
 import { scarfColour, type GuestLook } from './look.js';
 import { catchUp, heed, meet, tick, type Walker } from './walker.js';
 
@@ -155,7 +156,7 @@ export function createOthers(scene: THREE.Scene, ground: Ground, reduced: boolea
 				s.figure.update({
 					walking: guest.mode === 'walking' || (moved && guest.mode === 'standing'),
 					stride: (guest.walked / ground.pace.stride) % 1,
-					sitting: seatedness(guest) > 0.5,
+					sitting: sits(guest),
 					seatHeight: guest.seat?.height ?? 0.46,
 					reduced,
 					gesture: s.gesture,

@@ -1,12 +1,18 @@
 // One copy of a room: who is in it, what each guest does, and who may see whom. Pure rules without Cloudflare
 // (src/rooms/room-object.ts keeps the connections and calls this): every method returns what to send to whom.
+import type { Shot } from '../games/shuffleboard/board.js';
+import type { ShotEvent } from '../games/shuffleboard/rules.js';
+import { choose, left, OPEN, play, type BoardTable, type BoardAct } from '../games/table.js';
 import {
 	DOTS,
+	GAME_BOARDS,
+	boardOf,
 	HELD_MS,
 	isPhrase,
 	ROOMS,
 	servesCoffee,
 	tableOf,
+	type GameBoard,
 	type GuestSays,
 	type GuestSeen,
 	type Move,
@@ -14,6 +20,7 @@ import {
 	type RoomPlace,
 	type RoomSays,
 	type Sign,
+	type BoardSeen,
 	type TableSeen,
 } from './protocol.js';
 import { ask, GAMES, leaveTable, waitingAt, type Ask, type Table } from './tables.js';
@@ -69,8 +76,21 @@ export interface Report {
 const seatOf = (m: Member): string | null => (m.move.do === 'sit' ? m.move.seat : null);
 const hidden = (a: Member, b: Member): boolean => a.blocks.includes(b.tag) || b.blocks.includes(a.tag);
 
+/** What a guest is told of besides the others: seats it finds taken, and the game tables. */
+interface Told {
+	readonly closed: string;
+	readonly boards: ReadonlyMap<GameBoard, BoardTable>;
+}
+/** A shot just made, to go with the table it changed. */
+interface Made {
+	readonly at: GameBoard;
+	readonly event: ShotEvent;
+}
+
 export class Room {
 	readonly #members = new Map<number, Member>();
+	/** The game tables where something is going on. */
+	readonly #boards = new Map<GameBoard, BoardTable>();
 	/** The tables with a game on them. */
 	readonly #tables = new Map<string, Table>();
 	readonly #unsaved = new Set<string>();
@@ -81,9 +101,16 @@ export class Room {
 		members: Iterable<Member> = [],
 		private readonly random: () => number = Math.random,
 		tables: Iterable<readonly [string, Table]> = [],
+		boards: Iterable<readonly [GameBoard, BoardTable]> = [],
 	) {
 		for (const m of members) this.#members.set(m.id, m);
 		for (const [id, table] of tables) this.#tables.set(id, table);
+		for (const [at, table] of boards) this.#boards.set(at, table);
+	}
+
+	/** The game tables that are not open, for keeping while the room sleeps. */
+	boards(): ReadonlyMap<GameBoard, BoardTable> {
+		return this.#boards;
 	}
 
 	/** Tables whose game changed since last asked, to be stored; null means there is no game there any more. */
@@ -148,7 +175,7 @@ export class Room {
 			heldUntil: null,
 		};
 		const posts: Post[] = [];
-		const before = this.#closedForAll();
+		const before = this.#toldAll();
 		this.#members.set(id, member);
 		const seat = seatOf(member);
 		if (seat !== null && !this.#seatIsFree(member, seat)) {
@@ -170,7 +197,9 @@ export class Room {
 			},
 		});
 		for (const m of this.#seenBy(me)) posts.push({ to: m.id, say: { t: 'came', guest: this.#seen(me, now) } });
-		posts.push(...this.#closedChanges(before, id));
+		posts.push(...this.#changes(before, now, id));
+		for (const [at, table] of this.#boardsFor(me))
+			posts.push({ to: id, say: { t: 'board', at, table: this.#boardSeen(table, now), event: null } });
 		return { id, replaced: earlier?.heldUntil === null ? id : null, posts };
 	}
 
@@ -194,11 +223,15 @@ export class Room {
 				return { posts: this.#toSeers(me, { t: 'cup', id, cup: say.cup }) };
 			case 'sign':
 				return { posts: this.#sign(me, say.sign, now) };
+			case 'board':
+				return { posts: this.#act(me, say.act, now) };
+			case 'play':
+				return { posts: this.#play(me, say.shot, now) };
 			case 'ask':
 				this.#ask(me, say.ask, now);
 				return { posts: [] };
 			case 'block':
-				return { posts: this.#block(me, say.id) };
+				return { posts: this.#block(me, say.id, now) };
 			case 'unblock':
 				return { posts: this.#unblock(me, say.tag, now) };
 			case 'report':
@@ -217,10 +250,10 @@ export class Room {
 		const me = this.#members.get(id);
 		if (me?.heldUntil !== null) return [];
 		const posts = this.#toSeers(me, { t: 'gone', id, lost });
-		const before = this.#closedForAll();
+		const before = this.#toldAll();
 		if (lost) this.#members.set(id, { ...me, heldUntil: now + HELD_MS });
 		else this.#members.delete(id);
-		return [...posts, ...this.#closedChanges(before)];
+		return [...posts, ...this.#changes(before, now)];
 	}
 
 	/** Lets go of the places whose two minutes are over; returns the fingerprints that were let go. */
@@ -229,14 +262,14 @@ export class Room {
 	}
 
 	#expire(now: number): { tags: string[]; posts: Post[] } {
-		const before = this.#closedForAll();
+		const before = this.#toldAll();
 		const tags: string[] = [];
 		for (const m of [...this.#members.values()])
 			if (m.heldUntil !== null && m.heldUntil <= now) {
 				this.#members.delete(m.id);
 				tags.push(m.tag);
 			}
-		return { tags, posts: this.#closedChanges(before) };
+		return { tags, posts: this.#changes(before, now) };
 	}
 
 	/**
@@ -259,17 +292,23 @@ export class Room {
 
 	// ------------------------------------------------------------------ games at the tables (tables.ts)
 
+	/** The table for cards a guest sits at. A board (the shuffleboard) has its own game, below. */
+	#cardsAt(m: Member): string | null {
+		const seat = seatOf(m);
+		return boardOf(this.place, seat) === null ? tableOf(this.place, seat) : null;
+	}
+
 	/** The guests at a table in the order they sit, those whose chair is kept included. */
 	#seated(table: string): Member[] {
 		const seats = ROOMS[this.place].ground.seats;
 		const order = (m: Member): number => seats.findIndex((s) => s.id === seatOf(m));
 		return [...this.#members.values()]
-			.filter((m) => tableOf(this.place, seatOf(m)) === table)
+			.filter((m) => this.#cardsAt(m) === table)
 			.sort((a, b) => order(a) - order(b));
 	}
 
 	#ask(me: Member, what: Ask, now: number): void {
-		const at = tableOf(this.place, seatOf(me));
+		const at = this.#cardsAt(me);
 		if (at === null) return;
 		const present = this.#seated(at).flatMap((m) => (m.heldUntil === null ? [m.id] : []));
 		this.#setTable(at, ask(this.#tables.get(at), me.id, what, present, now, this.random));
@@ -305,7 +344,7 @@ export class Room {
 
 	/** Differs whenever the guest's table would look different; empty without a game. */
 	#tableMark(me: Member): string {
-		const at = tableOf(this.place, seatOf(me));
+		const at = this.#cardsAt(me);
 		const table = at === null ? undefined : this.#tables.get(at);
 		if (at === null || !table) return '';
 		return JSON.stringify([at, table.version, this.#playersOf(table)]);
@@ -319,7 +358,7 @@ export class Room {
 	}
 
 	#tableFor(me: Member, now: number): TableSeen | null {
-		const table = this.#tables.get(tableOf(this.place, seatOf(me)) ?? '');
+		const table = this.#tables.get(this.#cardsAt(me) ?? '');
 		if (!table) return null;
 		const { game, version, by, stage, events } = table;
 		const player = table.players.includes(me.id) ? me.id : null;
@@ -372,9 +411,9 @@ export class Room {
 	}
 
 	#set(me: Member, move: Move, now: number): Post[] {
-		const before = this.#closedForAll();
+		const before = this.#toldAll();
 		this.#members.set(me.id, { ...me, move, since: now });
-		return [...this.#toSeers(me, { t: 'move', id: me.id, move }), ...this.#closedChanges(before)];
+		return [...this.#toSeers(me, { t: 'move', id: me.id, move }), ...this.#changes(before, now)];
 	}
 
 	#sign(me: Member, sign: Sign, now: number): Post[] {
@@ -394,10 +433,10 @@ export class Room {
 		}));
 	}
 
-	#block(me: Member, id: number): Post[] {
+	#block(me: Member, id: number, now: number): Post[] {
 		const other = this.#members.get(id);
 		if (!other || other.id === me.id || hidden(me, other)) return [];
-		const before = this.#closedForAll();
+		const before = this.#toldAll();
 		const mine = tableOf(this.place, seatOf(me));
 		const together = mine !== null && mine === tableOf(this.place, seatOf(other));
 		const posts: Post[] = [
@@ -408,12 +447,12 @@ export class Room {
 		this.#members.set(me.id, { ...me, blocks: [...me.blocks, other.tag] });
 		// the blocker gets up; its browser answers with the move, from beside the chair
 		if (together) posts.push({ to: me.id, say: { t: 'up' } });
-		return [...posts, ...this.#closedChanges(before)];
+		return [...posts, ...this.#changes(before, now)];
 	}
 
 	#unblock(me: Member, tag: string, now: number): Post[] {
 		if (!me.blocks.includes(tag)) return [];
-		const before = this.#closedForAll();
+		const before = this.#toldAll();
 		const free: Member = { ...me, blocks: me.blocks.filter((b) => b !== tag) };
 		this.#members.set(me.id, free);
 		const other = [...this.#members.values()].find((m) => m.tag === tag);
@@ -423,7 +462,7 @@ export class Room {
 				{ to: me.id, say: { t: 'came', guest: this.#seen(other, now) } },
 				{ to: other.id, say: { t: 'came', guest: this.#seen(free, now) } },
 			);
-		return [...posts, ...this.#closedChanges(before)];
+		return [...posts, ...this.#changes(before, now)];
 	}
 
 	#report(me: Member, id: number, reason: Reason, now: number): { posts: Post[]; report?: Report } {
@@ -444,19 +483,92 @@ export class Room {
 		};
 	}
 
-	#closedForAll(): Map<number, string> {
-		const all = new Map<number, string>();
-		for (const m of this.#members.values()) if (m.heldUntil === null) all.set(m.id, this.closedFor(m).join());
+	/** The guests who have a chair at a game table, also those whose chair is kept. */
+	#at(table: GameBoard): number[] {
+		return [...this.#members.values()].filter((m) => boardOf(this.place, seatOf(m)) === table).map((m) => m.id);
+	}
+
+	#act(me: Member, act: BoardAct, now: number): Post[] {
+		const at = boardOf(this.place, seatOf(me));
+		const next = at && choose(this.#boards.get(at) ?? OPEN, me.id, act, this.#at(at), now);
+		if (!next) return this.#asItIs(me, at, now);
+		const before = this.#toldAll();
+		this.#boards.set(at, next);
+		return this.#changes(before, now);
+	}
+
+	#play(me: Member, shot: Shot, now: number): Post[] {
+		const at = boardOf(this.place, seatOf(me));
+		const done = at && play(this.#boards.get(at) ?? OPEN, me.id, shot, now);
+		if (!done) return this.#asItIs(me, at, now);
+		const before = this.#toldAll();
+		this.#boards.set(at, done.table);
+		return this.#changes(before, now, 0, { at, event: done.event });
+	}
+
+	/** What the guest chose cannot be done: its page saw an older table, so it is told how the table is. */
+	#asItIs(me: Member, at: GameBoard | null, now: number): Post[] {
+		if (!at) return [];
+		const table = this.#boardSeen(this.#boardsFor(me).get(at) ?? OPEN, now);
+		return [{ to: me.id, say: { t: 'board', at, table, event: null } }];
+	}
+
+	/** Those who no longer have a chair at a game table leave its game; a table nobody plays at is cleared. */
+	#tidy(now: number): void {
+		for (const [at, table] of this.#boards) {
+			const there = this.#at(at);
+			let next = table;
+			const guests = table.phase === 'open' ? [] : table.phase === 'proposed' ? table.joined : table.players;
+			for (const g of guests) if (!there.includes(g)) next = left(next, g, now);
+			// how a game ended is for those who played it: not for the next guest at the table
+			const here = there.filter((id) => this.#members.get(id)?.heldUntil === null);
+			const stale = next.phase === 'over' && !next.players.some((g) => here.includes(g));
+			if (there.length === 0 || next.phase === 'open' || stale) this.#boards.delete(at);
+			else this.#boards.set(at, next);
+		}
+	}
+
+	/** The game tables as `me` may see them: one with a guest hidden from it looks empty, like its chairs. */
+	#boardsFor(me: Member): Map<GameBoard, BoardTable> {
+		const seen = new Map<GameBoard, BoardTable>();
+		for (const at of GAME_BOARDS) {
+			const table = this.#boards.get(at);
+			if (!table) continue;
+			const there = this.#at(at).map((id) => this.#members.get(id));
+			if (!there.some((m) => m && m.id !== me.id && hidden(me, m))) seen.set(at, table);
+		}
+		return seen;
+	}
+
+	#boardSeen(table: BoardTable, now: number): BoardSeen {
+		if (table.phase === 'open' || table.phase === 'proposed') return table;
+		const { phase, players, state, since } = table;
+		return { phase, players, state, ago: Math.max(0, now - since) };
+	}
+
+	#toldAll(): Map<number, Told> {
+		const all = new Map<number, Told>();
+		for (const m of this.#members.values())
+			if (m.heldUntil === null) all.set(m.id, { closed: this.closedFor(m).join(), boards: this.#boardsFor(m) });
 		return all;
 	}
 
-	/** Tells each guest whose closed seats changed. `except` has just been told everything. */
-	#closedChanges(before: ReadonlyMap<number, string>, except = 0): Post[] {
+	/** Tells each guest whose closed seats or game tables changed. `except` has just been told everything. */
+	#changes(before: ReadonlyMap<number, Told>, now: number, except = 0, made: Made | null = null): Post[] {
+		this.#tidy(now);
 		const posts: Post[] = [];
 		for (const m of this.#members.values()) {
 			if (m.heldUntil !== null || m.id === except) continue;
 			const seats = this.closedFor(m);
-			if (seats.join() !== before.get(m.id)) posts.push({ to: m.id, say: { t: 'closed', seats } });
+			const told = before.get(m.id);
+			if (seats.join() !== told?.closed) posts.push({ to: m.id, say: { t: 'closed', seats } });
+			const tables = this.#boardsFor(m);
+			for (const at of GAME_BOARDS) {
+				const table = tables.get(at) ?? OPEN;
+				if (table === (told?.boards.get(at) ?? OPEN)) continue;
+				const event = made?.at === at && tables.has(at) ? made.event : null;
+				posts.push({ to: m.id, say: { t: 'board', at, table: this.#boardSeen(table, now), event } });
+			}
 		}
 		return posts;
 	}

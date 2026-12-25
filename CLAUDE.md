@@ -16,9 +16,9 @@ and only there (read only the item it points to). What each feature does: `docs/
 Stack (ADR 0002): SvelteKit (Svelte 5, TypeScript) on Cloudflare Workers (`adapter-cloudflare`, pages prerendered as
 static assets, deployed by Workers Builds on every push to `main`), Paraglide for Swedish (`/`) and English (`/en/`),
 Vitest and Playwright. Live: https://everroom.se (`docs/domain.md`). Rules: `.claude/rules/web.md`; the walkable
-world, town and café (`src/lib/world/`, three.js, ADR 0004/0007/0009): `.claude/rules/world.md`; guests together
-and their games (`src/lib/rooms/`, `src/lib/games/`, `src/rooms/`, Durable Objects, ADR 0005, 0011):
-`.claude/rules/rooms.md`.
+world, town, café and games hall (`src/lib/world/`, three.js, ADR 0004/0007/0009): `.claude/rules/world.md`; guests
+together (`src/lib/rooms/`, `src/rooms/`, Durable Objects, ADR 0005) and their games (`src/lib/games/`, ADR
+0011/0012): `.claude/rules/rooms.md`.
 - Security headers for every asset are in `_headers`; the CSP is `csp` in `vite.config.ts`.
 
 ## Area rules

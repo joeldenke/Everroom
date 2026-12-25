@@ -8,7 +8,7 @@
 
 	// out through the door: onto the square, on the café's steps
 	const out = (goTo?: LandmarkId): void => {
-		void goto(resolve(localizeHref('/town') as '/town'), { state: { fromCafe: true, goTo } });
+		void goto(resolve(localizeHref('/town') as '/town'), { state: { cameFrom: 'cafe', goTo } });
 	};
 </script>
 
