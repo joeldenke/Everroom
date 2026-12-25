@@ -66,10 +66,9 @@ part (ADR 0007).
 11. ~~**The game table**~~ – done: the shared game framework in the room (ADR 0011, `src/lib/rooms/tables.ts`,
     `src/lib/games/`): proposing, players and watchers, turns, leaving, held chairs, *One more?*, the 2D game layer,
     and vändtia as the first game (the owner's choice, 2026-12-25).
-11a. ~~**Cards on the 3D table**~~ – done: the open cards, the backs, the stock and the pile lie on the table for the
-    players, the camera looks down on it, and the rules have a card of their own. Left for later: dragging a card to
-    the pile, and guests at other tables seeing a game under way.
-11b. **The games hall** – (the owner's wish, 2026-12-25) a building of its own in town with a door like the café's, loud
+    Then the cards on the 3D table: open cards, backs, stock and pile, the camera above them, and the rules on a card
+    of their own. Left for later: dragging a card to the pile, and guests at other tables seeing a game under way.
+11a. **The games hall** – (the owner's wish, 2026-12-25) a building of its own in town with a door like the café's, loud
     in colour and light but never in tone: pinball, air hockey, shuffleboard and perhaps bowling, for guests together.
     Starts with `/grill-with-docs`: how the hall looks, which game comes first (air hockey needs quick answers between
     two phones, shuffleboard and bowling take turns and suit the room better), and whether items 20 (billiards) and 22
