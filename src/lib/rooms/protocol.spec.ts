@@ -21,7 +21,7 @@ it('reads back what a guest writes', () => {
 		{ t: 'block', id: 7 },
 		{ t: 'unblock', tag: key },
 		{ t: 'report', id: 7, reason: 'signs' },
-		{ t: 'table', act: 'propose' },
+		{ t: 'board', act: 'propose' },
 		{ t: 'play', shot: { at: -20, dir: 7, power: 640 } },
 	];
 	for (const say of says) expect(parseGuestSays(write(say), 'cafe')).toEqual(say);
@@ -43,10 +43,10 @@ it('reads back what a room writes', () => {
 		{ t: 'up' },
 		{ t: 'blocked', id: 3, tag: key },
 		{ t: 'reported', ok: true },
-		{ t: 'table', at: 'shuffleboard', table: { phase: 'open' }, event: null },
-		{ t: 'table', at: 'shuffleboard', table: { phase: 'proposed', joined: [3] }, event: null },
+		{ t: 'board', at: 'shuffleboard', table: { phase: 'open' }, event: null },
+		{ t: 'board', at: 'shuffleboard', table: { phase: 'proposed', joined: [3] }, event: null },
 		{
-			t: 'table',
+			t: 'board',
 			at: 'shuffleboard',
 			table: { phase: 'playing', players: [3, 9], state: played.state, ago: 5 },
 			event: played.event,

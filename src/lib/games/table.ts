@@ -3,7 +3,7 @@
 import { SHUFFLEBOARD, type ShotEvent, type State } from './shuffleboard/rules.js';
 import type { Shot } from './shuffleboard/board.js';
 
-export type Table =
+export type BoardTable =
 	| { readonly phase: 'open' }
 	/** Someone wants to play; the others at the table can join. */
 	| { readonly phase: 'proposed'; readonly joined: readonly number[] }
@@ -15,10 +15,10 @@ export type Table =
 			/** When the turn began. */
 			readonly since: number;
 	  };
-export const OPEN: Table = { phase: 'open' };
+export const OPEN: BoardTable = { phase: 'open' };
 
-export const TABLE_ACTS = ['propose', 'join', 'quit', 'start', 'again', 'sitOut'] as const;
-export type TableAct = (typeof TABLE_ACTS)[number];
+export const BOARD_ACTS = ['propose', 'join', 'quit', 'start', 'again', 'sitOut'] as const;
+export type BoardAct = (typeof BOARD_ACTS)[number];
 
 /** After this long on someone's turn the others may let it sit out. */
 export const QUIET_MS = 3 * 60_000;
@@ -26,7 +26,7 @@ const rules = SHUFFLEBOARD;
 export const MIN_PLAYERS = rules.min;
 export const MAX_PLAYERS = rules.max;
 
-const begin = (players: readonly number[], now: number): Table => ({
+const begin = (players: readonly number[], now: number): BoardTable => ({
 	phase: 'playing',
 	players,
 	state: rules.setup(players.length),
@@ -34,21 +34,21 @@ const begin = (players: readonly number[], now: number): Table => ({
 });
 
 /** After a change to a running game: a new turn starts its clock, and a game nobody can go on with is over. */
-function settle(table: Extract<Table, { phase: 'playing' | 'over' }>, state: State, now: number): Table {
+function settle(table: Extract<BoardTable, { phase: 'playing' | 'over' }>, state: State, now: number): BoardTable {
 	const turn = rules.turn(state);
 	const same = turn === rules.turn(table.state);
 	return { ...table, state, phase: turn === null ? 'over' : 'playing', since: same ? table.since : now };
 }
 
 /** The guest whose turn it is. */
-export function onTurn(table: Table): number | null {
+export function onTurn(table: BoardTable): number | null {
 	if (table.phase !== 'playing') return null;
 	const turn = rules.turn(table.state);
 	return turn === null ? null : table.players[turn];
 }
 
 /** Whether the guest is in the running game, or has joined the one proposed. */
-export function isIn(table: Table, guest: number): boolean {
+export function isIn(table: BoardTable, guest: number): boolean {
 	if (table.phase === 'open') return false;
 	if (table.phase === 'proposed') return table.joined.includes(guest);
 	const player = table.players.indexOf(guest);
@@ -57,12 +57,12 @@ export function isIn(table: Table, guest: number): boolean {
 
 /** A guest at the table chooses something; null when it cannot be done now. `there` are the guests at the table. */
 export function choose(
-	table: Table,
+	table: BoardTable,
 	guest: number,
-	act: TableAct,
+	act: BoardAct,
 	there: readonly number[],
 	now: number,
-): Table | null {
+): BoardTable | null {
 	switch (act) {
 		case 'propose':
 			return table.phase === 'open' || table.phase === 'over' ? { phase: 'proposed', joined: [guest] } : null;
@@ -93,7 +93,12 @@ export function choose(
 }
 
 /** A player makes its move; null when it is not its turn or the move is not allowed. */
-export function play(table: Table, guest: number, move: Shot, now: number): { table: Table; event: ShotEvent } | null {
+export function play(
+	table: BoardTable,
+	guest: number,
+	move: Shot,
+	now: number,
+): { table: BoardTable; event: ShotEvent } | null {
 	if (table.phase !== 'playing') return null;
 	const player = table.players.indexOf(guest);
 	if (!rules.legal(table.state, player, move)) return null;
@@ -102,7 +107,7 @@ export function play(table: Table, guest: number, move: Shot, now: number): { ta
 }
 
 /** A guest got up from the table, or its place was let go. */
-export function left(table: Table, guest: number, now: number): Table {
+export function left(table: BoardTable, guest: number, now: number): BoardTable {
 	if (table.phase === 'proposed') {
 		const joined = table.joined.filter((g) => g !== guest);
 		return joined.length === table.joined.length ? table : joined.length > 0 ? { ...table, joined } : OPEN;

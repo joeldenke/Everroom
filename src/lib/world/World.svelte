@@ -11,7 +11,7 @@
 	import { ENTRANCE, PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
 	import Picker from './Picker.svelte';
-	import type { TableAct } from '../games/table.js';
+	import type { BoardAct } from '../games/table.js';
 	import type { Company } from '../rooms/company.svelte.js';
 	import { invitedTo, type Move, type Reason, type Sign } from '../rooms/protocol.js';
 	import type { QualityMode } from './quality.js';
@@ -591,7 +591,7 @@
 										{cup}
 										onsign={sign}
 										oninvite={() => void invite()}
-										onact={(act: TableAct) => company?.match?.act(act)}
+										onact={(act: BoardAct) => company?.match?.act(act)}
 										onretry={() => company?.retry()}
 									/>
 								{/key}
@@ -656,7 +656,7 @@
 						throughDoor('hall');
 					}}
 					onplay={toBoard}
-					onact={(act: TableAct) => company?.match?.act(act)}
+					onact={(act: BoardAct) => company?.match?.act(act)}
 					onsign={sign}
 					oninvite={() => void invite()}
 					onguest={openGuest}

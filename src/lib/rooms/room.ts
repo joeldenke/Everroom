@@ -2,16 +2,16 @@
 // (src/rooms/room-object.ts keeps the connections and calls this): every method returns what to send to whom.
 import type { Shot } from '../games/shuffleboard/board.js';
 import type { ShotEvent } from '../games/shuffleboard/rules.js';
-import { choose, left, OPEN, play, type Table, type TableAct } from '../games/table.js';
+import { choose, left, OPEN, play, type BoardTable, type BoardAct } from '../games/table.js';
 import {
 	DOTS,
-	GAME_TABLES,
-	gameTableOf,
+	GAME_BOARDS,
+	boardOf,
 	isPhrase,
 	ROOMS,
 	servesCoffee,
 	tableOf,
-	type GameTable,
+	type GameBoard,
 	type GuestSays,
 	type GuestSeen,
 	type Move,
@@ -19,7 +19,7 @@ import {
 	type RoomPlace,
 	type RoomSays,
 	type Sign,
-	type TableSeen,
+	type BoardSeen,
 } from './protocol.js';
 import type { GuestLook } from '../world/look.js';
 
@@ -76,33 +76,33 @@ const hidden = (a: Member, b: Member): boolean => a.blocks.includes(b.tag) || b.
 /** What a guest is told of besides the others: seats it finds taken, and the game tables. */
 interface Told {
 	readonly closed: string;
-	readonly tables: ReadonlyMap<GameTable, Table>;
+	readonly boards: ReadonlyMap<GameBoard, BoardTable>;
 }
 /** A shot just made, to go with the table it changed. */
 interface Made {
-	readonly at: GameTable;
+	readonly at: GameBoard;
 	readonly event: ShotEvent;
 }
 
 export class Room {
 	readonly #members = new Map<number, Member>();
 	/** The game tables where something is going on. */
-	readonly #tables = new Map<GameTable, Table>();
+	readonly #boards = new Map<GameBoard, BoardTable>();
 
 	constructor(
 		readonly place: RoomPlace,
 		readonly copy: number,
 		members: Iterable<Member> = [],
 		private readonly random: () => number = Math.random,
-		tables: Iterable<readonly [GameTable, Table]> = [],
+		boards: Iterable<readonly [GameBoard, BoardTable]> = [],
 	) {
 		for (const m of members) this.#members.set(m.id, m);
-		for (const [at, table] of tables) this.#tables.set(at, table);
+		for (const [at, table] of boards) this.#boards.set(at, table);
 	}
 
 	/** The game tables that are not open, for keeping while the room sleeps. */
-	tables(): ReadonlyMap<GameTable, Table> {
-		return this.#tables;
+	boards(): ReadonlyMap<GameBoard, BoardTable> {
+		return this.#boards;
 	}
 
 	get(id: number): Member | undefined {
@@ -170,8 +170,8 @@ export class Room {
 		});
 		for (const m of this.#seenBy(me)) posts.push({ to: m.id, say: { t: 'came', guest: this.#seen(me, now) } });
 		posts.push(...this.#changes(before, now, id));
-		for (const [at, table] of this.#tablesFor(me))
-			posts.push({ to: id, say: { t: 'table', at, table: this.#tableSeen(table, now), event: null } });
+		for (const [at, table] of this.#boardsFor(me))
+			posts.push({ to: id, say: { t: 'board', at, table: this.#boardSeen(table, now), event: null } });
 		return { id, replaced: earlier?.heldUntil === null ? id : null, posts };
 	}
 
@@ -191,7 +191,7 @@ export class Room {
 				return { posts: this.#toSeers(me, { t: 'cup', id, cup: say.cup }) };
 			case 'sign':
 				return { posts: this.#sign(me, say.sign, now) };
-			case 'table':
+			case 'board':
 				return { posts: this.#act(me, say.act, now) };
 			case 'play':
 				return { posts: this.#play(me, say.shot, now) };
@@ -355,38 +355,38 @@ export class Room {
 	}
 
 	/** The guests who have a chair at a game table, also those whose chair is kept. */
-	#at(table: GameTable): number[] {
-		return [...this.#members.values()].filter((m) => gameTableOf(this.place, seatOf(m)) === table).map((m) => m.id);
+	#at(table: GameBoard): number[] {
+		return [...this.#members.values()].filter((m) => boardOf(this.place, seatOf(m)) === table).map((m) => m.id);
 	}
 
-	#act(me: Member, act: TableAct, now: number): Post[] {
-		const at = gameTableOf(this.place, seatOf(me));
-		const next = at && choose(this.#tables.get(at) ?? OPEN, me.id, act, this.#at(at), now);
+	#act(me: Member, act: BoardAct, now: number): Post[] {
+		const at = boardOf(this.place, seatOf(me));
+		const next = at && choose(this.#boards.get(at) ?? OPEN, me.id, act, this.#at(at), now);
 		if (!next) return this.#asItIs(me, at, now);
 		const before = this.#toldAll();
-		this.#tables.set(at, next);
+		this.#boards.set(at, next);
 		return this.#changes(before, now);
 	}
 
 	#play(me: Member, shot: Shot, now: number): Post[] {
-		const at = gameTableOf(this.place, seatOf(me));
-		const done = at && play(this.#tables.get(at) ?? OPEN, me.id, shot, now);
+		const at = boardOf(this.place, seatOf(me));
+		const done = at && play(this.#boards.get(at) ?? OPEN, me.id, shot, now);
 		if (!done) return this.#asItIs(me, at, now);
 		const before = this.#toldAll();
-		this.#tables.set(at, done.table);
+		this.#boards.set(at, done.table);
 		return this.#changes(before, now, 0, { at, event: done.event });
 	}
 
 	/** What the guest chose cannot be done: its page saw an older table, so it is told how the table is. */
-	#asItIs(me: Member, at: GameTable | null, now: number): Post[] {
+	#asItIs(me: Member, at: GameBoard | null, now: number): Post[] {
 		if (!at) return [];
-		const table = this.#tableSeen(this.#tablesFor(me).get(at) ?? OPEN, now);
-		return [{ to: me.id, say: { t: 'table', at, table, event: null } }];
+		const table = this.#boardSeen(this.#boardsFor(me).get(at) ?? OPEN, now);
+		return [{ to: me.id, say: { t: 'board', at, table, event: null } }];
 	}
 
 	/** Those who no longer have a chair at a game table leave its game; a table nobody plays at is cleared. */
 	#tidy(now: number): void {
-		for (const [at, table] of this.#tables) {
+		for (const [at, table] of this.#boards) {
 			const there = this.#at(at);
 			let next = table;
 			const guests = table.phase === 'open' ? [] : table.phase === 'proposed' ? table.joined : table.players;
@@ -394,16 +394,16 @@ export class Room {
 			// how a game ended is for those who played it: not for the next guest at the table
 			const here = there.filter((id) => this.#members.get(id)?.heldUntil === null);
 			const stale = next.phase === 'over' && !next.players.some((g) => here.includes(g));
-			if (there.length === 0 || next.phase === 'open' || stale) this.#tables.delete(at);
-			else this.#tables.set(at, next);
+			if (there.length === 0 || next.phase === 'open' || stale) this.#boards.delete(at);
+			else this.#boards.set(at, next);
 		}
 	}
 
 	/** The game tables as `me` may see them: one with a guest hidden from it looks empty, like its chairs. */
-	#tablesFor(me: Member): Map<GameTable, Table> {
-		const seen = new Map<GameTable, Table>();
-		for (const at of GAME_TABLES) {
-			const table = this.#tables.get(at);
+	#boardsFor(me: Member): Map<GameBoard, BoardTable> {
+		const seen = new Map<GameBoard, BoardTable>();
+		for (const at of GAME_BOARDS) {
+			const table = this.#boards.get(at);
 			if (!table) continue;
 			const there = this.#at(at).map((id) => this.#members.get(id));
 			if (!there.some((m) => m && m.id !== me.id && hidden(me, m))) seen.set(at, table);
@@ -411,7 +411,7 @@ export class Room {
 		return seen;
 	}
 
-	#tableSeen(table: Table, now: number): TableSeen {
+	#boardSeen(table: BoardTable, now: number): BoardSeen {
 		if (table.phase === 'open' || table.phase === 'proposed') return table;
 		const { phase, players, state, since } = table;
 		return { phase, players, state, ago: Math.max(0, now - since) };
@@ -420,7 +420,7 @@ export class Room {
 	#toldAll(): Map<number, Told> {
 		const all = new Map<number, Told>();
 		for (const m of this.#members.values())
-			if (m.heldUntil === null) all.set(m.id, { closed: this.closedFor(m).join(), tables: this.#tablesFor(m) });
+			if (m.heldUntil === null) all.set(m.id, { closed: this.closedFor(m).join(), boards: this.#boardsFor(m) });
 		return all;
 	}
 
@@ -433,12 +433,12 @@ export class Room {
 			const seats = this.closedFor(m);
 			const told = before.get(m.id);
 			if (seats.join() !== told?.closed) posts.push({ to: m.id, say: { t: 'closed', seats } });
-			const tables = this.#tablesFor(m);
-			for (const at of GAME_TABLES) {
+			const tables = this.#boardsFor(m);
+			for (const at of GAME_BOARDS) {
 				const table = tables.get(at) ?? OPEN;
-				if (table === (told?.tables.get(at) ?? OPEN)) continue;
+				if (table === (told?.boards.get(at) ?? OPEN)) continue;
 				const event = made?.at === at && tables.has(at) ? made.event : null;
-				posts.push({ to: m.id, say: { t: 'table', at, table: this.#tableSeen(table, now), event } });
+				posts.push({ to: m.id, say: { t: 'board', at, table: this.#boardSeen(table, now), event } });
 			}
 		}
 		return posts;

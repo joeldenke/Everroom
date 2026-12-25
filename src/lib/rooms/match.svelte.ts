@@ -13,26 +13,26 @@ import {
 } from '../games/shuffleboard/board.js';
 import type { BoardPicture } from '../games/shuffleboard/picture.js';
 import { PUCKS_EACH, type ShotEvent } from '../games/shuffleboard/rules.js';
-import { isIn, onTurn, QUIET_MS, type Table, type TableAct } from '../games/table.js';
-import type { GuestSays, RoomSays, TableSeen } from './protocol.js';
+import { isIn, onTurn, QUIET_MS, type BoardTable, type BoardAct } from '../games/table.js';
+import type { GuestSays, RoomSays, BoardSeen } from './protocol.js';
 
 /** How long the board is left as the shot left it, and after the last shot of a round. */
 const HOLD_MS = 350;
 const ROUND_MS = 2600;
 
-type TableSays = Extract<RoomSays, { t: 'table' }>;
+type BoardSays = Extract<RoomSays, { t: 'board' }>;
 
 export interface MatchOptions {
 	readonly say: (say: GuestSays) => void;
 	/** Under reduced motion a shot is shown by where it ends. */
 	readonly reduced: boolean;
 	/** A shot has come to rest, or the table changed, and this is how it is now. */
-	readonly onShown: (table: TableSeen, event: ShotEvent | null, before: TableSeen) => void;
+	readonly onShown: (table: BoardSeen, event: ShotEvent | null, before: BoardSeen) => void;
 }
 
 export class Match {
 	/** The table as the picture shows it: a shot still gliding has not counted yet. */
-	table: TableSeen = $state.raw({ phase: 'open' });
+	table: BoardSeen = $state.raw({ phase: 'open' });
 	/** A shot is gliding. */
 	gliding = $state(false);
 	/** The guest's next shot: where the puck stands, which way and how hard. */
@@ -48,7 +48,7 @@ export class Match {
 	readonly #options: MatchOptions;
 	#thrown = 0;
 	#since = performance.now();
-	readonly #queue: TableSays[] = [];
+	readonly #queue: BoardSays[] = [];
 	/** The guest's own shot, shown at once: the room's answer is not shown again. */
 	#sent: Shot | null = null;
 	/** The own shot has been shown to its end, before the room answered. */
@@ -65,10 +65,10 @@ export class Match {
 	enter(you: number): void {
 		this.you = you;
 		this.#stop();
-		this.#show({ t: 'table', at: 'shuffleboard', table: { phase: 'open' }, event: null });
+		this.#show({ t: 'board', at: 'shuffleboard', table: { phase: 'open' }, event: null });
 	}
 
-	hear(say: TableSays): void {
+	hear(say: BoardSays): void {
 		const mine =
 			say.event && this.#sent && 'players' in say.table && say.table.players[say.event.player] === this.you;
 		if (mine) {
@@ -113,8 +113,8 @@ export class Match {
 		);
 	}
 
-	act(act: TableAct): void {
-		this.#options.say({ t: 'table', act });
+	act(act: BoardAct): void {
+		this.#options.say({ t: 'board', act });
 	}
 
 	/** Sets some of the aim, kept within reach. */
@@ -205,7 +205,7 @@ export class Match {
 		this.#stop();
 	}
 
-	#asTable(): Table {
+	#asTable(): BoardTable {
 		const { table } = this;
 		return 'ago' in table ? { ...table, since: 0 } : table;
 	}
@@ -263,7 +263,7 @@ export class Match {
 		);
 	}
 
-	#show(say: TableSays): void {
+	#show(say: BoardSays): void {
 		const before = this.table;
 		this.#film = null;
 		this.#picture = null;

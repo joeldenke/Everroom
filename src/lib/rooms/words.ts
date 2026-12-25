@@ -44,11 +44,11 @@ const SIGNS: Record<Gesture, (to: { guest: string }) => string> = {
 };
 
 /** The sides of a game, by the colour of their pucks. */
-export const SIDE = [m.game_side_red, m.game_side_white, m.game_side_blue] as const;
+export const SIDE = [m.board_side_red, m.board_side_white, m.board_side_blue] as const;
 
 /** Points by side: "Red 4, White 2". */
 export const scoreText = (points: readonly number[]): string =>
-	points.map((p, i) => m.game_side_points({ side: SIDE[i](), points: String(p) })).join(', ');
+	points.map((p, i) => m.board_side_points({ side: SIDE[i](), points: String(p) })).join(', ');
 /** What lies on the board now, by side. */
 export const boardScore = (pucks: readonly Puck[], sides: number): string => scoreText(scoreOf(pucks, sides));
 

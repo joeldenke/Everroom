@@ -13,11 +13,11 @@
 		return [...all].sort((a, b) => b.y - a.y);
 	});
 	const across = (n: number, zero: () => string): string =>
-		n === 0 ? zero() : (n < 0 ? m.game_left : m.game_right)({ n: String(Math.abs(n)) });
+		n === 0 ? zero() : (n < 0 ? m.board_left : m.board_right)({ n: String(Math.abs(n)) });
 	const texts = $derived({
-		at: across(match.aim.at, m.game_middle),
-		dir: across(match.aim.dir, m.game_straight),
-		power: m.game_power({ n: String(Math.round(match.aim.power / 10)) }),
+		at: across(match.aim.at, m.board_middle),
+		dir: across(match.aim.dir, m.board_straight),
+		power: m.board_power({ n: String(Math.round(match.aim.power / 10)) }),
 	});
 </script>
 
@@ -42,7 +42,7 @@
 	<ul>
 		{#each pucks as p, i (i)}
 			<li>
-				{m.game_puck({
+				{m.board_puck({
 					side: SIDE[p.side](),
 					points: String(worth(p)),
 					n: String(Math.round((BOARD.l - p.y) * 100)),
@@ -51,15 +51,15 @@
 		{/each}
 	</ul>
 {:else}
-	<p>{m.game_empty()}</p>
+	<p>{m.board_empty()}</p>
 {/if}
-{@render slider('at', m.game_shot_at(), -100, 100, 5)}
-{@render slider('dir', m.game_shot_dir(), -MAX_DIR, MAX_DIR, 2)}
-{@render slider('power', m.game_shot_power(), 10, MAX_POWER, 10)}
+{@render slider('at', m.board_shot_at(), -100, 100, 5)}
+{@render slider('dir', m.board_shot_dir(), -MAX_DIR, MAX_DIR, 2)}
+{@render slider('power', m.board_shot_power(), 10, MAX_POWER, 10)}
 {#if !match.ready}
-	<p>{m.game_not_now()}</p>
+	<p>{m.board_not_now()}</p>
 {/if}
-<button type="button" disabled={!match.ready} onclick={onshoot}>{m.game_shot_go()}</button>
+<button type="button" disabled={!match.ready} onclick={onshoot}>{m.board_shot_go()}</button>
 
 <style>
 	label {

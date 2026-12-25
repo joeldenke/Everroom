@@ -7,9 +7,9 @@ import { HALL_GROUND } from '../world/hallplan.js';
 import { TOWN_GROUND } from '../world/townplan.js';
 import { isShot, type Puck, type Shot } from '../games/shuffleboard/board.js';
 import type { ShotEvent, State } from '../games/shuffleboard/rules.js';
-import { TABLE_ACTS, type Table, type TableAct } from '../games/table.js';
+import { BOARD_ACTS, type BoardTable, type BoardAct } from '../games/table.js';
 
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 /** The places that are rooms, how many guests one copy holds and the ground they walk on. */
 export const ROOMS = {
@@ -44,13 +44,13 @@ const TABLES: ReadonlySet<string> = new Set([
 	'shuffleboard',
 ]);
 /** The tables with a game of their own. */
-export const GAME_TABLES = ['shuffleboard'] as const;
-export type GameTable = (typeof GAME_TABLES)[number];
+export const GAME_BOARDS = ['shuffleboard'] as const;
+export type GameBoard = (typeof GAME_BOARDS)[number];
 
 /** The game table a seat stands at, or null. */
-export function gameTableOf(place: RoomPlace, seatId: string | null): GameTable | null {
+export function boardOf(place: RoomPlace, seatId: string | null): GameBoard | null {
 	const table = tableOf(place, seatId);
-	return GAME_TABLES.find((t) => t === table) ?? null;
+	return GAME_BOARDS.find((t) => t === table) ?? null;
 }
 
 /** The table a seat stands at, or null. */
@@ -101,9 +101,9 @@ export interface GuestSeen {
 }
 
 /** A game table as a guest is told of it: the turn's beginning as milliseconds ago, since clocks differ. */
-export type TableSeen =
-	| Exclude<Table, { phase: 'playing' | 'over' }>
-	| (Omit<Extract<Table, { phase: 'playing' | 'over' }>, 'since'> & { readonly ago: number });
+export type BoardSeen =
+	| Exclude<BoardTable, { phase: 'playing' | 'over' }>
+	| (Omit<Extract<BoardTable, { phase: 'playing' | 'over' }>, 'since'> & { readonly ago: number });
 
 /** From the guest's browser to the room. */
 export type GuestSays =
@@ -124,7 +124,7 @@ export type GuestSays =
 	| { readonly t: 'look'; readonly look: GuestLook }
 	| { readonly t: 'sign'; readonly sign: Sign }
 	/** At the game table the guest is at: proposes a game, joins, starts … or makes its move. */
-	| { readonly t: 'table'; readonly act: TableAct }
+	| { readonly t: 'board'; readonly act: BoardAct }
 	| { readonly t: 'play'; readonly shot: Shot }
 	| { readonly t: 'block'; readonly id: number }
 	| { readonly t: 'unblock'; readonly tag: string }
@@ -154,7 +154,7 @@ export type RoomSays =
 	/** Seats that cannot be taken although nobody is seen in them (see *Blocking at a table* in the spec). */
 	| { readonly t: 'closed'; readonly seats: readonly string[] }
 	/** A game table as it is now, with the shot that led there, if one did. */
-	| { readonly t: 'table'; readonly at: GameTable; readonly table: TableSeen; readonly event: ShotEvent | null }
+	| { readonly t: 'board'; readonly at: GameBoard; readonly table: BoardSeen; readonly event: ShotEvent | null }
 	/** The seat the guest was heading for is taken: it stays where it is. */
 	| { readonly t: 'taken'; readonly seat: string }
 	/** The guest blocked someone at its own table, so it gets up. */
@@ -259,8 +259,8 @@ export function parseGuestSays(text: string, place: RoomPlace): GuestSays | null
 			return typeof x.cup === 'boolean' ? { t: 'cup', cup: x.cup } : null;
 		case 'sign':
 			return isGesture(x.sign) || isPhrase(x.sign) ? { t: 'sign', sign: x.sign } : null;
-		case 'table':
-			return isIn(TABLE_ACTS, x.act) ? { t: 'table', act: x.act } : null;
+		case 'board':
+			return isIn(BOARD_ACTS, x.act) ? { t: 'board', act: x.act } : null;
 		case 'play': {
 			if (!isRaw(x.shot) || !isShot(x.shot)) return null;
 			const { at, dir, power } = x.shot;
@@ -309,7 +309,7 @@ function parseState(x: unknown): State | null {
 	return { sides, left, points, round, turn, pucks };
 }
 
-function parseTable(x: unknown): TableSeen | null {
+function parseBoard(x: unknown): BoardSeen | null {
 	if (!isRaw(x)) return null;
 	switch (x.phase) {
 		case 'open':
@@ -327,7 +327,7 @@ function parseTable(x: unknown): TableSeen | null {
 	}
 }
 
-function parseEvent(x: unknown): ShotEvent | null {
+function parseShot(x: unknown): ShotEvent | null {
 	if (!isRaw(x) || !isCount(x.player) || !isCount(x.side) || !isRaw(x.shot) || !isShot(x.shot)) return null;
 	const before = parsePucks(x.before, 12);
 	const rest = parsePucks(x.rest, 12);
@@ -375,11 +375,9 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 			return { t: 'sign', id: x.id, sign: x.sign };
 		case 'closed':
 			return { t: 'closed', seats: strings(x.seats) };
-		case 'table': {
-			const table = parseTable(x.table);
-			return table && isIn(GAME_TABLES, x.at)
-				? { t: 'table', at: x.at, table, event: parseEvent(x.event) }
-				: null;
+		case 'board': {
+			const table = parseBoard(x.table);
+			return table && isIn(GAME_BOARDS, x.at) ? { t: 'board', at: x.at, table, event: parseShot(x.event) } : null;
 		}
 		case 'taken':
 			return typeof x.seat === 'string' ? { t: 'taken', seat: x.seat } : null;

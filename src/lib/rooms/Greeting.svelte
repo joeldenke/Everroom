@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { m } from '../paraglide/messages.js';
 	import type { Greeting } from './company.svelte.js';
-	import type { TableAct } from '../games/table.js';
+	import type { BoardAct } from '../games/table.js';
 	import type { Sign } from './protocol.js';
 	import { describe } from './words.js';
 
@@ -12,7 +12,7 @@
 		onsign: (sign: Sign) => void;
 		oninvite: () => void;
 		/** Does something at the game table. */
-		onact: (act: TableAct) => void;
+		onact: (act: BoardAct) => void;
 		/** Tries to reach the room again. */
 		onretry: () => void;
 	}

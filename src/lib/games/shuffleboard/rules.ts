@@ -1,6 +1,6 @@
 // Everroom's shuffleboard (spec, *Shuffleboard*): two or three guests each for themselves, or four as two pairs. The
 // sides take turns with four pucks each; when all are shot, every puck still on the board counts. Three rounds.
-import type { Rules } from '../game.js';
+import type { Rules } from '../boardgame.js';
 import { isShot, shoot, worth, type Puck, type Shot } from './board.js';
 
 export const ROUNDS = 3;

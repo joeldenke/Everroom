@@ -21,18 +21,18 @@
 	const says = $derived.by(() => {
 		switch (table.phase) {
 			case 'open':
-				return pictured ? m.game_practice() : m.game_practice_sliders();
+				return pictured ? m.board_practice() : m.board_practice_sliders();
 			case 'proposed': {
 				const count = String(table.joined.length);
-				return table.joined.length < 2 ? m.game_waiting({ count }) : m.game_ready({ count });
+				return table.joined.length < 2 ? m.board_waiting({ count }) : m.board_ready({ count });
 			}
 			case 'playing':
-				if (match.gliding || match.turn === null) return m.game_round(round);
+				if (match.gliding || match.turn === null) return m.board_round(round);
 				return match.turn === match.you
 					? pictured
-						? m.game_your_turn_how()
-						: m.game_your_turn()
-					: m.game_turn({ guest: company.who(match.turn) });
+						? m.board_your_turn_how()
+						: m.board_your_turn()
+					: m.board_turn({ guest: company.who(match.turn) });
 			case 'over':
 				return company.result(table);
 		}
@@ -55,7 +55,7 @@
 				{/if}
 			{/each}
 			{#if table.phase === 'playing'}
-				<li class="round">{m.game_round(round)}</li>
+				<li class="round">{m.board_round(round)}</li>
 			{/if}
 		</ul>
 	{/if}

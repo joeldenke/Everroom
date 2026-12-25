@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { shoot } from '../games/shuffleboard/board.js';
-import { choose, OPEN, play, type Table } from '../games/table.js';
+import { choose, OPEN, play, type BoardTable } from '../games/table.js';
 import { Match } from './match.svelte.js';
-import type { GuestSays, RoomSays, TableSeen } from './protocol.js';
+import type { GuestSays, RoomSays, BoardSeen } from './protocol.js';
 
 const ME = 7;
 const OTHER = 8;
@@ -15,14 +15,14 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-const seen = (table: Table): TableSeen => {
+const seen = (table: BoardTable): BoardSeen => {
 	if (table.phase === 'open' || table.phase === 'proposed') return table;
 	const { phase, players, state } = table;
 	return { phase, players, state, ago: 0 };
 };
-const tableSays = (table: Table, event: Extract<RoomSays, { t: 'table' }>['event'] = null) =>
-	({ t: 'table', at: 'shuffleboard', table: seen(table), event }) as const;
-function game(first = ME, second = OTHER): Table {
+const tableSays = (table: BoardTable, event: Extract<RoomSays, { t: 'board' }>['event'] = null) =>
+	({ t: 'board', at: 'shuffleboard', table: seen(table), event }) as const;
+function game(first = ME, second = OTHER): BoardTable {
 	const proposed = choose(OPEN, first, 'propose', [first, second], 0);
 	const joined = proposed && choose(proposed, second, 'join', [first, second], 0);
 	const table = joined && choose(joined, first, 'start', [first, second], 0);
@@ -36,7 +36,7 @@ function sit(): { match: Match; said: GuestSays[] } {
 	match.setHere(true);
 	return { match, said };
 }
-const after = (table: Table, guest: number) => {
+const after = (table: BoardTable, guest: number) => {
 	const done = play(table, guest, shot, 0);
 	if (!done) throw new Error('not allowed');
 	return done;

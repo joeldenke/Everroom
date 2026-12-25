@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEATS } from '../world/layout.js';
 import type { GuestSays, Move, RoomSays, Sign } from './protocol.js';
-import type { TableAct } from '../games/table.js';
+import type { BoardAct } from '../games/table.js';
 import { HELD_MS, Room, type Post } from './room.js';
 
 const tag = (n: number): string => String(n).padStart(32, '0');
@@ -284,12 +284,12 @@ describe('a game table', () => {
 		t: 'move',
 		move: { do: 'sit', from: [0, 2, 0], seat: `shuffleboard-${String(n)}` },
 	});
-	const act = (a: TableAct): GuestSays => ({ t: 'table', act: a });
+	const act = (a: BoardAct): GuestSays => ({ t: 'board', act: a });
 	const shot: GuestSays = { t: 'play', shot: { at: 0, dir: 0, power: 500 } };
 	const up: GuestSays = { t: 'move', move: { do: 'be', from: [0, 2, 0] } };
 	const table = (posts: readonly Post[], id: number) =>
 		to(posts, id)
-			.filter((s) => s.t === 'table')
+			.filter((s) => s.t === 'board')
 			.at(-1);
 
 	function hall(guests: number, atTable = guests): { room: Room; ids: number[] } {
@@ -339,7 +339,7 @@ describe('a game table', () => {
 		const { room, ids } = playing();
 		expect(table(room.hear(ids[1], up, 20).posts, ids[0])).toMatchObject({ table: { phase: 'over' } });
 		expect(table(room.hear(ids[0], up, 21).posts, ids[1])).toMatchObject({ table: { phase: 'open' } });
-		expect(room.tables().size).toBe(0);
+		expect(room.boards().size).toBe(0);
 	});
 
 	it('forgets a game that is over once none of its players is there to see it', () => {
@@ -347,7 +347,7 @@ describe('a game table', () => {
 		room.hear(ids[2], place(5), 10);
 		room.hear(ids[1], up, 20);
 		expect(table(room.leave(ids[0], true, 21), ids[2])).toMatchObject({ table: { phase: 'open' } });
-		expect(room.tables().size).toBe(0);
+		expect(room.boards().size).toBe(0);
 	});
 
 	it('waits two minutes for a player who lost the connection', () => {
@@ -363,7 +363,7 @@ describe('a game table', () => {
 		const { room, ids } = playing();
 		room.hear(ids[0], shot, 10);
 		const members = ids.map((id) => room.get(id)).filter((m) => m !== undefined);
-		const tables = structuredClone([...room.tables()]);
+		const tables = structuredClone([...room.boards()]);
 		const woken = new Room('hall', 1, structuredClone(members), Math.random, tables);
 		expect(table(woken.hear(ids[1], shot, 20).posts, ids[0])).toMatchObject({ event: { player: 1 } });
 	});

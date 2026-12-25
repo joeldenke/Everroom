@@ -5,7 +5,7 @@ import { m } from '../paraglide/messages.js';
 import type { GuestLook } from '../world/look.js';
 import type { OthersSay } from '../world/others.js';
 import { winners, type ShotEvent } from '../games/shuffleboard/rules.js';
-import type { TableAct } from '../games/table.js';
+import type { BoardAct } from '../games/table.js';
 import { openLine, type Line, type LineState } from './connection.js';
 import { guestKey, readBlocked, saveBlocked, type Blocked } from './identity.js';
 import { Match } from './match.svelte.js';
@@ -19,7 +19,7 @@ import {
 	type RoomPlace,
 	type RoomSays,
 	type Sign,
-	type TableSeen,
+	type BoardSeen,
 } from './protocol.js';
 import { boardScore, describe, scoreText, SIDE, signName, signNews, TROUBLE } from './words.js';
 
@@ -50,7 +50,7 @@ export type Greeting = { readonly key: number } & (
 	| { readonly kind: 'note'; readonly text: string }
 	| { readonly kind: 'trouble'; readonly text: string; readonly again: string }
 	/** Something to do at the game table. */
-	| { readonly kind: 'offer'; readonly text: string; readonly label: string; readonly act: TableAct }
+	| { readonly kind: 'offer'; readonly text: string; readonly label: string; readonly act: BoardAct }
 	| { readonly kind: 'here'; readonly count: number; readonly look: GuestLook }
 	| { readonly kind: 'came' | 'wave' | 'raise'; readonly id: number; readonly look: GuestLook }
 );
@@ -118,7 +118,7 @@ export class Company {
 						},
 						reduced: options.reduced,
 						onShown: (table, event, before) => {
-							this.#tableNews(table, event, before);
+							this.#boardNews(table, event, before);
 						},
 					})
 				: null;
@@ -297,7 +297,7 @@ export class Company {
 				this.#draw?.(say);
 				return;
 			}
-			case 'table':
+			case 'board':
 				this.match?.hear(say);
 				return;
 			case 'closed':
@@ -372,11 +372,11 @@ export class Company {
 	who(id: number): string {
 		if (id === this.match?.you) return m.room_you();
 		const look = this.#seen.get(id)?.look;
-		return look ? describe(look) : m.game_someone();
+		return look ? describe(look) : m.board_someone();
 	}
 
 	/** Says what happened at the game table, and offers what can be done about it to those who are there. */
-	#tableNews(table: TableSeen, event: ShotEvent | null, before: TableSeen): void {
+	#boardNews(table: BoardSeen, event: ShotEvent | null, before: BoardSeen): void {
 		const { match } = this;
 		if (!match) return;
 		// whoever is not at the table sees it in the picture
@@ -385,43 +385,43 @@ export class Company {
 		if (event && 'players' in table) {
 			const guest = this.who(table.players[event.player]);
 			const sides = table.state.sides.length;
-			said.push(m.game_news_shot({ guest, score: boardScore(event.rest, sides) }));
-			if (event.scored) said.push(m.game_news_round({ score: scoreText(table.state.points) }));
+			said.push(m.board_news_shot({ guest, score: boardScore(event.rest, sides) }));
+			if (event.scored) said.push(m.board_news_round({ score: scoreText(table.state.points) }));
 		}
 		if (table.phase === 'proposed') {
 			const was = before.phase === 'proposed' ? before.joined : [];
 			const [first] = table.joined;
 			const came = table.joined.find((g) => !was.includes(g) && g !== match.you);
 			if (!table.joined.includes(match.you) && was.length === 0) {
-				const text = m.game_news_proposed({ guest: this.who(first) });
+				const text = m.board_news_proposed({ guest: this.who(first) });
 				said.push(text);
-				this.greet({ kind: 'offer', text, label: m.game_join(), act: 'join' });
+				this.greet({ kind: 'offer', text, label: m.board_join(), act: 'join' });
 			} else if (came !== undefined) {
-				const text = m.game_news_joined({ guest: this.who(came) });
+				const text = m.board_news_joined({ guest: this.who(came) });
 				said.push(text);
-				if (first === match.you) this.greet({ kind: 'offer', text, label: m.game_start(), act: 'start' });
+				if (first === match.you) this.greet({ kind: 'offer', text, label: m.board_start(), act: 'start' });
 			}
 		} else if (table.phase === 'playing') {
 			if (before.phase !== 'playing') {
-				said.push(m.game_news_started());
+				said.push(m.board_news_started());
 				if (this.greeting?.kind === 'offer') this.greeting = null;
 			}
-			if (match.turn === match.you) said.push(m.game_your_turn());
+			if (match.turn === match.you) said.push(m.board_your_turn());
 		} else if (table.phase === 'over' && before.phase === 'playing') {
 			const text = this.result(table);
 			said.push(text);
 			if (table.players.includes(match.you))
-				this.greet({ kind: 'offer', text, label: m.game_again(), act: 'again' });
+				this.greet({ kind: 'offer', text, label: m.board_again(), act: 'again' });
 		} else if (table.phase === 'open' && this.greeting?.kind === 'offer') this.greeting = null;
 		if (said.length > 0) this.news = said.join(' ');
 	}
 
 	/** How a game ended, in words. */
-	result(table: Extract<TableSeen, { phase: 'playing' | 'over' }>): string {
+	result(table: Extract<BoardSeen, { phase: 'playing' | 'over' }>): string {
 		const won = winners(table.state);
 		const score = scoreText(table.state.points);
-		if (won.length === 0) return m.game_stopped();
-		return won.length === 1 ? m.game_won({ side: SIDE[won[0]](), score }) : m.game_even({ score });
+		if (won.length === 0) return m.board_stopped();
+		return won.length === 1 ? m.board_won({ side: SIDE[won[0]](), score }) : m.board_even({ score });
 	}
 
 	#keepBlocked(blocked: readonly Blocked[]): void {

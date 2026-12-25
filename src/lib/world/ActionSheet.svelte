@@ -4,7 +4,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { tick } from 'svelte';
 	import type { Company } from '../rooms/company.svelte.js';
-	import type { TableAct } from '../games/table.js';
+	import type { BoardAct } from '../games/table.js';
 	import type { Sign } from '../rooms/protocol.js';
 	import ActionIcon from './ActionIcon.svelte';
 	import type { ActionIconId } from './actions.js';
@@ -38,7 +38,7 @@
 		/** In the games hall: takes a place at the shuffleboard. */
 		onplay: () => void;
 		/** Does something at the game table. */
-		onact: (act: TableAct) => void;
+		onact: (act: BoardAct) => void;
 		onsign: (sign: Sign) => void;
 		oninvite: () => void;
 		onguest: (id: number) => void;
@@ -74,7 +74,7 @@
 	type View = 'home' | 'shot' | 'seats' | 'guests' | 'more';
 	const TITLE: Record<View, () => string> = {
 		home: m.actions_heading,
-		shot: m.game_shot_heading,
+		shot: m.board_shot_heading,
 		seats: m.actions_sit,
 		guests: m.room_heading,
 		more: m.actions_more,
@@ -183,7 +183,7 @@
 					i === 0,
 				)}
 			{/each}
-			{@render tile('aim', m.game_shot_open(), () => {
+			{@render tile('aim', m.board_shot_open(), () => {
 				show('shot');
 			})}
 		{:else}
@@ -197,7 +197,7 @@
 			)}
 		{/if}
 		{#if seat}
-			{@render tile('stand', match ? m.game_leave() : m.cafe_stand_up(), () => {
+			{@render tile('stand', match ? m.board_leave() : m.cafe_stand_up(), () => {
 				act(onstand);
 			})}
 		{/if}

@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
-import { choose, isIn, left, onTurn, OPEN, play, QUIET_MS, type Table, type TableAct } from './table';
+import { choose, isIn, left, onTurn, OPEN, play, QUIET_MS, type BoardTable, type BoardAct } from './table';
 
 const shot = { at: 0, dir: 0, power: 50 };
-const all = (table: Table | null, ...acts: [number, TableAct][]): Table | null =>
-	acts.reduce<Table | null>((t, [guest, act]) => t && choose(t, guest, act, [7, 8, 9], 0), table);
-const started = (): Table => {
+const all = (table: BoardTable | null, ...acts: [number, BoardAct][]): BoardTable | null =>
+	acts.reduce<BoardTable | null>((t, [guest, act]) => t && choose(t, guest, act, [7, 8, 9], 0), table);
+const started = (): BoardTable => {
 	const t = all(OPEN, [7, 'propose'], [8, 'join'], [7, 'start']);
 	if (!t) throw new Error('did not start');
 	return t;
