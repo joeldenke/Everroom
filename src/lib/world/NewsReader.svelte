@@ -29,6 +29,11 @@
 		font-size: 2rem;
 	}
 
+	/* focused only so that reading starts at the top; there is nothing to press */
+	h2:focus {
+		outline: none;
+	}
+
 	p {
 		margin: 0.35rem 0 0;
 	}
