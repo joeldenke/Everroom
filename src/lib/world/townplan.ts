@@ -483,8 +483,8 @@ function inside(f: Footprint, x: number, z: number, margin: number): boolean {
 }
 
 const TOWN_VIEW: View = {
-	back: 3.4,
-	up: 1.5,
+	back: 5.4,
+	up: 2.3,
 	ahead: 2.6,
 	minY: 0.6,
 	maxY: 6,
