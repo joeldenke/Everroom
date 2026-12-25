@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildAnimal } from './animals/model';
+import { NO_SIP } from './coffee';
 import { createFoxHost, createGuestFigure, type Figure, type FigurePose } from './figures';
 import { ANIMALS, type Animal } from './look';
 
@@ -49,7 +50,7 @@ describe('figures', () => {
 			const { triangles, draws } = stats(guestAs(animal));
 			// one guest, close up; others in a room will want a coarser mesh (roadmap 8)
 			expect(triangles, animal).toBeLessThan(45_000);
-			expect(draws, animal).toBeLessThanOrEqual(11);
+			expect(draws, animal).toBeLessThanOrEqual(13);
 		}
 		const fox = createFoxHost();
 		expect(stats(fox).triangles).toBeLessThan(6000);
@@ -85,6 +86,38 @@ describe('figures', () => {
 		expect(at(0.25, false)).not.toEqual(at(0, false));
 		const still = at(0, true);
 		for (const stride of [0.1, 0.25, 0.6, 0.9]) expect(at(stride, true)).toEqual(still);
+	});
+
+	it('raises an arm to wave, and holds a cup in the other paw', () => {
+		for (const animal of ANIMALS) {
+			const guest = guestAs(animal);
+			const top = (arm: string) => box(meshNamed(guest, `guest-${arm}-mesh`)).max.y;
+			guest.update(pose());
+			const hanging = top('armRight');
+			guest.update(pose({ gesture: { name: 'wave', t: 0.5 }, cup: { rest: null, sip: NO_SIP } }));
+			expect(top('armRight'), animal).toBeGreaterThan(hanging + 0.15);
+			// the cup is right by the paw, in front of the chest, and goes with the arm to the mouth
+			const near = () =>
+				box(meshNamed(guest, 'guest-armLeft-mesh')).distanceToPoint(meshNamed(guest, 'guest-cup').position);
+			expect(near(), animal).toBeLessThan(0.05);
+			const chest = meshNamed(guest, 'guest-cup').position.y;
+			guest.update(pose({ cup: { rest: null, sip: { reach: 1, lift: 1 } } }));
+			expect(meshNamed(guest, 'guest-cup').position.y, animal).toBeGreaterThan(chest + 0.15);
+			expect(near(), animal).toBeLessThan(0.08);
+			guest.update(pose());
+			expect(guest.object.getObjectByName('guest-cup')).toBeUndefined();
+			guest.dispose();
+		}
+	});
+
+	it('sets the cup down on the table', () => {
+		const guest = guestAs('fox');
+		const at = pose({ sitting: true, cup: { rest: [0, 0.745, 0.4], sip: NO_SIP } });
+		guest.update(at);
+		expect(guest.settling).toBe(true);
+		for (let i = 0; i < 60; i++) guest.update(at);
+		expect(guest.settling).toBe(false);
+		expect(meshNamed(guest, 'guest-cup').position.toArray()).toEqual([0, 0.745, 0.4]);
 	});
 
 	it('a new scarf colour changes only the scarf', () => {
