@@ -142,3 +142,13 @@ test('the map in the café leads out to a place in town', async ({ page }) => {
 	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });
 	await expect(page.getByRole('status')).toHaveText('Du går dit.', { timeout: 60_000 });
 });
+
+test('dragging the picture turns the camera without walking', async ({ page }) => {
+	await page.goto('/cafe');
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
+	await page.mouse.move(100, 330);
+	await page.mouse.down();
+	await page.mouse.move(280, 330, { steps: 5 });
+	await page.mouse.up();
+	await expect(page.getByRole('status')).toHaveText('Du står i kaféet.');
+});

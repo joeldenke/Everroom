@@ -1,6 +1,7 @@
 // One copy of a room as a Durable Object (ADR 0005): keeps the connections and lets the pure rules in
 // lib/rooms/room.ts decide. It may sleep between messages (WebSocket hibernation), so what it knows about a guest
-// lives in that guest's connection, and only a lost guest's place is stored, for at most two minutes.
+// lives in that guest's connection. Only a lost guest's place is stored, for at most two minutes, and the game at a
+// table for as long as it lasts (one row a table, ADR 0011).
 import { DurableObject } from 'cloudflare:workers';
 import {
 	CLOSED,
@@ -14,6 +15,7 @@ import {
 	type RoomPlace,
 } from '../lib/rooms/protocol';
 import { Room, type Member, type Post } from '../lib/rooms/room';
+import type { Table } from '../lib/rooms/tables';
 import { DESK, fingerprint, ownExports, type Env } from './env';
 
 /** A connection silent this long (the browser pings every 25 s) is lost: a phone in a pocket never says goodbye. */
@@ -29,6 +31,10 @@ interface Attached {
 	readonly since: number;
 	readonly member: Member | null;
 }
+
+const TABLE = 'table:';
+/** Decks are shuffled with it, so it must not be possible to work out. */
+const random = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
 const attached = (ws: WebSocket): Attached | null => ws.deserializeAttachment() as Attached | null;
 
@@ -54,7 +60,13 @@ export class RoomObject extends DurableObject<Env> {
 				where ??= a;
 				if (a.member) members.push(a.member);
 			}
-			if (where) this.#room = new Room(where.place, where.copy, members);
+			const stored = await ctx.storage.list<Table>({ prefix: TABLE });
+			if (where) {
+				const tables = [...stored].map(([key, table]) => [key.slice(TABLE.length), table] as const);
+				this.#room = new Room(where.place, where.copy, members, random, tables);
+				this.#send(this.#room.tidy(Date.now()));
+				await this.#keepTables(this.#room);
+			} else if (stored.size > 0) await ctx.storage.delete([...stored.keys()]);
 		});
 	}
 
@@ -64,7 +76,7 @@ export class RoomObject extends DurableObject<Env> {
 		const place = url.searchParams.get('place');
 		const copy = Number(url.searchParams.get('copy'));
 		if (!isRoomPlace(place)) return new Response(null, { status: 404 });
-		this.#room ??= new Room(place, copy);
+		this.#room ??= new Room(place, copy, [], random);
 		// those who have connected but not yet said hello count too
 		const arriving = this.#sockets().filter((ws) => !attached(ws)?.member).length;
 		if (!this.#room.fits(url.searchParams.has('back'), arriving)) return new Response(null, { status: 409 });
@@ -107,12 +119,14 @@ export class RoomObject extends DurableObject<Env> {
 				old?.close(CLOSED.elsewhere);
 			}
 			this.#attach(ws, a, room.get(id) ?? null);
+			await this.#keepTables(room);
 			this.#send(posts);
 			await this.ctx.storage.delete(`held:${tag}`);
 			return;
 		}
 		const { posts, report } = room.hear(a.member.id, say, now);
 		this.#attach(ws, a, room.get(a.member.id) ?? null);
+		await this.#keepTables(room);
 		this.#send(posts);
 		if (report) {
 			const ok = await ownExports(this.ctx)
@@ -151,8 +165,15 @@ export class RoomObject extends DurableObject<Env> {
 	/** Lets go of places kept long enough, also when the alarm is late. */
 	async #letGo(room: Room, now: number): Promise<void> {
 		const { tags, posts } = room.expire(now);
+		await this.#keepTables(room);
 		this.#send(posts);
 		if (tags.length > 0) await this.ctx.storage.delete(tags.map((t) => `held:${t}`));
+	}
+
+	/** Stores the games that changed, one row a table, and deletes those that ended. */
+	async #keepTables(room: Room): Promise<void> {
+		for (const [id, table] of room.unsaved())
+			await (table ? this.ctx.storage.put(TABLE + id, table) : this.ctx.storage.delete(TABLE + id));
 	}
 
 	async #gone(ws: WebSocket, lost: boolean): Promise<void> {
@@ -160,7 +181,9 @@ export class RoomObject extends DurableObject<Env> {
 		// a guest leaves once, however many ways its connection ends
 		ws.serializeAttachment(null);
 		if (!a?.member || !this.#room) return;
-		this.#send(this.#room.leave(a.member.id, lost, Date.now()));
+		const posts = this.#room.leave(a.member.id, lost, Date.now());
+		await this.#keepTables(this.#room);
+		this.#send(posts);
 		const member = this.#room.get(a.member.id);
 		if (!member) return;
 		const held: Attached = { ...a, member };

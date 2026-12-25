@@ -57,9 +57,27 @@ async function walkOut(page: Page): Promise<void> {
 }
 const news = (page: Page) => page.getByRole('log');
 
+/** Plays one turn the way a guest would, and returns whether it was this guest's turn. */
+async function playTurn(page: Page): Promise<boolean> {
+	const game = page.getByRole('region', { name: 'Vändtia' });
+	if (!(await game.getByText(/^Din tur\./).isVisible())) return false;
+	const before = await news(page).innerText();
+	const card = game.getByRole('list', { name: 'Din hand' }).locator('button[aria-disabled="false"]').first();
+	if ((await card.count()) > 0) {
+		await card.click();
+		await game.getByRole('button', { name: 'Lägg', exact: true }).click();
+	} else await game.getByRole('button', { name: 'Ta upp högen' }).click();
+	// the room has answered
+	await expect(news(page)).not.toHaveText(before);
+	return true;
+}
+
 const HARE = 'En hare med fjordblå halsduk';
 const FOX = 'En räv med lampgul halsduk';
 const TABLE = 'Fönsterbordet i mitten, vid orkidén';
+// a table each: a guest whose browser just closes keeps its chair for two minutes
+const CARD_TABLE = 'Fönsterbordet närmast disken';
+const OTHER_TABLE = 'Fönsterbordet närmast dörren';
 
 test('two guests meet, sit at the same table, wave and say hi', async ({ browser }) => {
 	const hare = await comeIn(browser, 'hare', 'fjord');
@@ -232,8 +250,63 @@ test('a lost connection is said plainly, and the guest comes back by itself', as
 	await hare.context().close();
 });
 
+test('two guests play vändtia while a third watches, and one more', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'wood');
+	const fox = await comeIn(browser, 'fox', 'moss');
+	const badger = await comeIn(browser, 'badger', 'fjord');
+	const [hareName, foxName] = ['En hare med träbrun halsduk', 'En räv med mossgrön halsduk'];
+	await expect((await openActions(hare)).getByRole('button', { name: 'Föreslå vändtia' })).toBeHidden();
+	await closeActions(hare);
+	await (await findSeat(hare, CARD_TABLE, 'Plats 1')).click();
+	await (await findSeat(fox, CARD_TABLE, 'Plats 2')).click();
+	await (await findSeat(badger, CARD_TABLE, 'Plats 3')).click();
+	await choose(hare, 'Föreslå vändtia');
+	await expect(news(fox)).toHaveText(`${hareName} föreslår vändtia.`);
+	await fox.getByRole('button', { name: 'Var med', exact: true }).click();
+	await expect(news(hare)).toHaveText(`${foxName} är med.`);
+	await hare.getByRole('button', { name: 'Börja spela' }).click();
+
+	const hand = (page: Page) => page.getByRole('list', { name: 'Din hand' }).getByRole('button');
+	const open = (page: Page) => page.getByRole('list', { name: 'Dina öppna kort' }).getByRole('button');
+	await expect(hand(hare)).toHaveCount(3);
+	await expect(badger.getByText('Du tittar på.')).toBeVisible();
+	await expect(hand(badger)).toHaveCount(0);
+
+	// a card in the hand changes place with one on the table
+	const mine = (await hand(hare).first().getAttribute('aria-label')) ?? '';
+	await hand(hare).first().click();
+	await open(hare).first().click();
+	await expect(open(hare).and(hare.getByRole('button', { name: mine, exact: true }))).toBeVisible();
+	const axe = await new AxeBuilder({ page: hare }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+	expect(axe.violations).toEqual([]);
+	await hare.getByRole('button', { name: 'Jag är klar' }).click();
+	await fox.getByRole('button', { name: 'Jag är klar' }).click();
+	await expect(news(badger)).toContainText('har lägst kort och börjar.');
+
+	for (let turns = 0; turns < 8; turns++)
+		await expect(async () => {
+			expect((await playTurn(hare)) || (await playTurn(fox))).toBe(true);
+		}).toPass({ timeout: 10_000 });
+	await expect(news(badger)).toContainText(/(hare|räv) med/);
+
+	// the hand is there again after a reload
+	const cards = await hand(hare).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+	await hare.reload();
+	await expect(hand(hare)).toHaveCount(cards.length, { timeout: 20_000 });
+	expect(await hand(hare).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))).toEqual(cards);
+
+	await choose(fox, 'Res dig');
+	await expect(hare.getByRole('heading', { name: 'Spelet är slut' })).toBeVisible();
+	await hare.getByRole('button', { name: 'En gång till?' }).first().click();
+	await badger.getByRole('button', { name: 'Var med', exact: true }).click();
+	await hare.getByRole('button', { name: 'Börja spela' }).click();
+	await expect(hand(badger)).toHaveCount(3);
+	for (const page of [hare, fox, badger]) await page.context().close();
+});
+
 test('two guests see each other in the 3D café', async ({ browser }) => {
-	test.slow();
+	// software WebGL keeps the page busy, above all on CI: a click can take long to land
+	test.setTimeout(180_000);
 	const fox = await comeIn(browser, 'fox', 'fjord');
 	const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
 	// software WebGL can hold a click up for longer than the ten seconds the list tests allow; the test's own limit holds
@@ -270,6 +343,17 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await choose(page, 'Vinka');
 	await expect(news(fox)).toContainText('vinkar');
 	await expect(page.locator('body')).toHaveAttribute('data-bubbles', '1');
+	// a game over the 3D view: the picture gives way to the cards
+	await (await findSeat(page, OTHER_TABLE, 'Plats 1')).click();
+	await (await findSeat(fox, OTHER_TABLE, 'Plats 2')).click();
+	await choose(fox, 'Föreslå vändtia');
+	await page.getByRole('button', { name: 'Var med', exact: true }).click();
+	await fox.getByRole('button', { name: 'Börja spela' }).click();
+	await expect(page.getByRole('list', { name: 'Din hand' }).getByRole('button')).toHaveCount(3);
+	await expect(page.locator('.stick')).toBeHidden();
+	// every other choice is still one tap away
+	await choose(page, 'Res dig');
+	await expect(page.locator('.stick')).toBeVisible();
 	expect(errors).toEqual([]);
 	await context.close();
 	await fox.context().close();

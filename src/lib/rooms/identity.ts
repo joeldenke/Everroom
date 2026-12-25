@@ -2,7 +2,7 @@
 // (the owner's call, ADR 0005), and the guests this guest has blocked. Never shown to others; the room only ever
 // keeps the number's fingerprint.
 import { lookRecord, parseLook, type GuestLook } from '../world/look.js';
-import { isHex128, MAX_BLOCKS } from './protocol.js';
+import { COPIES, HELD_MS, isHex128, MAX_BLOCKS, type RoomPlace } from './protocol.js';
 
 export const KEY_KEY = 'everroom.key';
 export const BLOCKED_KEY = 'everroom.blocked';
@@ -31,6 +31,34 @@ export function guestKey(shelf: Shelf): string {
 		return key;
 	} catch {
 		return newKey();
+	}
+}
+
+const LEFT_KEY = 'everroom.left';
+
+/**
+ * The copy of the room this tab was in when its page went away: a reload within the time the place is held goes back
+ * to it, also when it is otherwise full. Kept in the tab only.
+ */
+export function saveLeft(tab: Shelf, place: RoomPlace, copy: number, invited: number | null, now: number): void {
+	try {
+		tab?.setItem(LEFT_KEY, JSON.stringify({ v: VERSION, place, copy, invited, at: now }));
+	} catch {
+		// private mode: the guest comes in as anyone else
+	}
+}
+
+export function readLeft(tab: Shelf, place: RoomPlace, invited: number | null, now: number): number | null {
+	try {
+		const data: unknown = JSON.parse(tab?.getItem(LEFT_KEY) ?? 'null');
+		if (typeof data !== 'object' || data === null) return null;
+		const { v, place: was, copy, invited: before, at } = data as Record<string, unknown>;
+		// a new invitation leads elsewhere
+		if (v !== VERSION || was !== place || before !== invited) return null;
+		if (typeof at !== 'number' || now - at >= HELD_MS || now < at) return null;
+		return typeof copy === 'number' && Number.isInteger(copy) && copy >= 1 && copy <= COPIES ? copy : null;
+	} catch {
+		return null;
 	}
 }
 

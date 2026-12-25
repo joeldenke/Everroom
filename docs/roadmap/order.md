@@ -63,9 +63,12 @@ part (ADR 0007).
    the picture with one tap to answer, and *Invite*, a link into the same room.
 10. **The host's dialogue** – the fox host greets, answers a few fixed choices, takes the coffee order and points out
     a free table. Written lines from `messages/`, no AI.
-11. **The game table** – the shared game framework in the room (ADR 0011): game box, players and watchers, turns,
-    leaving, held chairs, *One more?*, the 2D game layer, and the first game, Spanish skitgubbe for two to five.
-11a. **The games hall** – (the owner's wish, 2026-12-25) a building of its own in town with a door like the café's, loud
+11. ~~**The game table**~~ – done: the shared game framework in the room (ADR 0011, `src/lib/rooms/tables.ts`,
+    `src/lib/games/`): proposing, players and watchers, turns, leaving, held chairs, *One more?*, the 2D game layer,
+    and vändtia as the first game (the owner's choice, 2026-12-25).
+11a. **Cards on the 3D table** – the played pile and card backs on the table for everyone in the room to see, and the
+    camera above the table while playing. Dragging a card as well as tapping it.
+11b. **The games hall** – (the owner's wish, 2026-12-25) a building of its own in town with a door like the café's, loud
     in colour and light but never in tone: pinball, air hockey, shuffleboard and perhaps bowling, for guests together.
     Starts with `/grill-with-docs`: how the hall looks, which game comes first (air hockey needs quick answers between
     two phones, shuffleboard and bowling take turns and suit the room better), and whether items 20 (billiards) and 22
@@ -87,7 +90,7 @@ part (ADR 0007).
     pieces in 3D on the table.
 16. **The apron** – a guest can be the café's barista.
 17. **Dam** – checkers for two (variant chosen in the item).
-18. **Vändtia** – the second card game.
+18. **Spanish skitgubbe** – the second card game, two to five (vändtia came first, with item 11).
 19. **Finns i sjön** – the third card game.
 20. **The billiard table** – a game room in the café, eight-ball family for two, aiming on a phone, the shot decided
     in the room and replayed everywhere (ADR 0012).

@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { isGesture, type Gesture, type Move, type Sign } from '../rooms/protocol.js';
 import type { CafeStage } from './cafe/stage.js';
+import { drag, follow, framing, NO_SWING, settle, type CameraPose, type Swing } from './camera.js';
 import { atCounter, cupPose, ORDER_SPOT, sipAt } from './coffee.js';
-import { follow, framing, type CameraPose } from './camera.js';
 import { lightAt } from './daylight.js';
 import { loadAnimal } from './animals/load.js';
 import { createFoxHost, createGuestFigure, GESTURE_S, overHead, type GuestFigure } from './figures.js';
@@ -58,6 +58,8 @@ export interface World {
 	stand(): void;
 	/** Walks the guest to a point on the floor, as a tap there does. */
 	go(to: Point): void;
+	/** Turns the camera round the guest, for those who cannot drag the picture. */
+	turn(radians: number): void;
 	/** In the café: walks to the counter for a cup of coffee, unless the guest sits at it already. */
 	order(): void;
 	/** Gives the guest a cup in its paw, or takes it away. */
@@ -81,6 +83,8 @@ export interface World {
 	pin(at: Spot3, element: HTMLElement): () => void;
 	/** Keeps an element over a guest's head (0 is one's own), until the returned function is called. */
 	follow(id: number, element: HTMLElement): () => void;
+	/** While a game is played, taps on the floor and the arrow keys no longer walk the guest away from it. */
+	setPlaying(playing: boolean): void;
 	/** Stops drawing while something covers the café (the picker's dialog), so one 3D view runs at a time. */
 	setPaused(paused: boolean): void;
 	dispose(): void;
@@ -184,6 +188,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	/** The camera's yaw when the stick was grabbed: the stick's directions hold still for the whole drag. */
 	let stickYaw = 0;
 	let pose: CameraPose = framing(guest);
+	let swing: Swing = NO_SWING;
 	let quality = startQuality(devicePixelRatio, matchMedia('(pointer: coarse)').matches);
 	const applyQuality = (): void => {
 		stage.setQuality(pixelRatio(quality), grainOn(quality));
@@ -253,16 +258,35 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	observer.observe(canvas);
 	resize();
 
-	// ------------------------------------------------------------------ input: taps and arrow keys
-	let down: { x: number; y: number; id: number } | null = null;
+	// ------------------------------------------------------------------ input: taps, drags and arrow keys
+	/** The finger on the picture: where it came down, where it is, and whether it has gone far enough to be a drag. */
+	let down: { x: number; y: number; id: number; atX: number; atY: number; drags: boolean } | null = null;
 	const onDown = (e: PointerEvent): void => {
-		if (e.isPrimary) down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+		// one finger here at a time; another may hold the stick
+		if (down) return;
+		down = { x: e.clientX, y: e.clientY, id: e.pointerId, atX: e.clientX, atY: e.clientY, drags: false };
+		canvas.setPointerCapture(e.pointerId);
+	};
+	const onDrag = (e: PointerEvent): void => {
+		if (down?.id !== e.pointerId) return;
+		down.drags ||= Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP;
+		if (!down.drags) return;
+		swing = drag(swing, e.clientX - down.atX, e.clientY - down.atY);
+		down.atX = e.clientX;
+		down.atY = e.clientY;
+	};
+	const letGo = (): void => {
+		down = null;
+		swing = { ...swing, held: false };
+	};
+	const onCancel = (e: PointerEvent): void => {
+		if (down?.id === e.pointerId) letGo();
 	};
 	const onUp = (e: PointerEvent): void => {
 		if (down?.id !== e.pointerId) return;
-		const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-		down = null;
-		if (moved > TAP_SLOP) return;
+		const { drags } = down;
+		letGo();
+		if (drags) return;
 		const rect = canvas.getBoundingClientRect();
 		const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
 		const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -276,6 +300,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 				return;
 			}
 		}
+		if (playing) return;
 		const errand = readTap(point, ground.seats);
 		if (!errand) return;
 		if (errand.to === 'seat') {
@@ -284,11 +309,12 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			go(errand.point);
 		}
 	};
+	let playing = false;
 	const held = new Set<string>();
 	const typing = (t: EventTarget | null): boolean =>
 		t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName));
 	const onKeyDown = (e: KeyboardEvent): void => {
-		if (!(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+		if (playing || !(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
 		e.preventDefault();
 		held.add(e.key);
 	};
@@ -299,7 +325,9 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		held.clear();
 	};
 	canvas.addEventListener('pointerdown', onDown);
+	canvas.addEventListener('pointermove', onDrag);
 	canvas.addEventListener('pointerup', onUp);
+	canvas.addEventListener('pointercancel', onCancel);
 	addEventListener('keydown', onKeyDown);
 	addEventListener('keyup', onKeyUp);
 	addEventListener('blur', onBlur);
@@ -325,6 +353,8 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			keys.turn += ARROWS[k].turn;
 		}
 		const before = guest;
+		// one thumb walks, the other looks round: ahead is where the camera looks
+		if (swing.held) stickYaw = pose.yaw;
 		const pull = stick ? stickToWorld(stick, stickYaw) : null;
 		const driven = pull ? drive(guest, pull, dt) : guest;
 		guest = step(steer(driven, keys, dt), dt, reduced);
@@ -347,7 +377,9 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			options.onDoor?.();
 		}
 
-		const next = follow(pose, guest, dt, reduced);
+		const walks = guest.x !== before.x || guest.z !== before.z;
+		swing = settle(swing, walks, dt);
+		const next = follow(pose, guest, dt, reduced, swing);
 		// less than a millimetre is not worth drawing again for (the camera eases in ever smaller steps)
 		const cameraMoved =
 			Math.abs(next.x - pose.x) + Math.abs(next.y - pose.y) + Math.abs(next.z - pose.z) > 1e-3 ||
@@ -498,12 +530,19 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			element.style.visibility = 'hidden';
 			return () => followers.delete(element);
 		},
+		turn(radians) {
+			swing = { ...swing, yaw: swing.yaw + radians };
+		},
 		setQuality(mode) {
 			quality = choose(quality, mode);
 			applyQuality();
 		},
 		setLook(next) {
 			dress(next);
+		},
+		setPlaying(next) {
+			playing = next;
+			held.clear();
 		},
 		setPaused(next) {
 			paused = next;
@@ -515,7 +554,9 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			clearInterval(clock);
 			observer.disconnect();
 			canvas.removeEventListener('pointerdown', onDown);
+			canvas.removeEventListener('pointermove', onDrag);
 			canvas.removeEventListener('pointerup', onUp);
+			canvas.removeEventListener('pointercancel', onCancel);
 			removeEventListener('keydown', onKeyDown);
 			removeEventListener('keyup', onKeyUp);
 			removeEventListener('blur', onBlur);

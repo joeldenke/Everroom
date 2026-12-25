@@ -26,6 +26,10 @@
 		quality: QualityMode | null;
 		/** Where the way out of Everroom leads. */
 		leave: string;
+		/** Suggests a game to the table. */
+		onpropose: () => void;
+		/** Turns the camera, or null when there is no picture. */
+		onturn: ((radians: number) => void) | null;
 		onorder: () => void;
 		onputdown: () => void;
 		onsit: (seat: string) => void;
@@ -47,6 +51,8 @@
 		places,
 		quality,
 		leave,
+		onpropose,
+		onturn,
 		onorder,
 		onputdown,
 		onsit,
@@ -77,6 +83,8 @@
 	let view: View = $state('home');
 	let heading: HTMLElement | undefined = $state();
 	const here = $derived(company?.line === 'in' || company?.line === 'back');
+	/** At a table with no game under way. */
+	const mayPropose = $derived(here && company?.table === null && (rooms?.atTable(place, seat) ?? false));
 	const seatName = (id: string): string => places.find((p) => p.seats.some((s) => s.id === id))?.name ?? '';
 
 	/** Turns to another page of the sheet; the reader's place moves to its heading. */
@@ -153,6 +161,11 @@
 				true,
 			)}
 		{/if}
+		{#if mayPropose}
+			{@render tile('cards', m.game_propose(), () => {
+				act(onpropose);
+			})}
+		{/if}
 		{#if seat}
 			{@render tile('stand', m.cafe_stand_up(), () => {
 				act(onstand);
@@ -223,6 +236,30 @@
 	/>
 {:else if view === 'more'}
 	<p>{place === 'cafe' ? m.cafe_hint() : m.town_hint()}</p>
+	{#if rooms}<rooms.Rules />{/if}
+	{#if onturn}
+		<!-- For those who cannot drag the picture. -->
+		<div class="turns" role="group" aria-label={m.world_camera()}>
+			<button
+				type="button"
+				class="seat"
+				onclick={() => {
+					onturn(Math.PI / 6);
+				}}
+			>
+				{m.world_camera_left()}
+			</button>
+			<button
+				type="button"
+				class="seat"
+				onclick={() => {
+					onturn(-Math.PI / 6);
+				}}
+			>
+				{m.world_camera_right()}
+			</button>
+		</div>
+	{/if}
 	{#if quality}
 		<fieldset>
 			<legend>{m.cafe_quality()}</legend>
@@ -290,6 +327,18 @@
 
 	button:active {
 		scale: 0.98;
+	}
+
+	.turns {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-block: 0.75rem;
+	}
+
+	.turns .seat {
+		inline-size: auto;
+		padding-inline: 1rem;
 	}
 
 	.round {

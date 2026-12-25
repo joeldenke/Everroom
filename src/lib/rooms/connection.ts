@@ -19,6 +19,8 @@ export interface LineOptions {
 	readonly origin: string;
 	/** The copy an invitation leads to: tried first, the first time. */
 	readonly invited?: number | null;
+	/** The copy the guest was in just before its page was loaded again: its place there is held. */
+	readonly left?: number | null;
 	/** The greeting, made anew each time: the guest may have moved or changed animal since. */
 	readonly hello: (again: boolean) => Extract<GuestSays, { t: 'hello' }>;
 	readonly onSay: (say: RoomSays) => void;
@@ -59,7 +61,8 @@ export function openLine(options: LineOptions): Line {
 		clearTimeout(next);
 		const url = new URL(`/rooms/${place}`, options.origin);
 		url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-		if (copy !== null) url.searchParams.set('copy', String(copy));
+		const back = copy ?? options.left;
+		if (back) url.searchParams.set('copy', String(back));
 		else if (options.invited) url.searchParams.set('room', String(options.invited));
 		const s = open(url.href);
 		socket = s;
