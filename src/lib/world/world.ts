@@ -26,7 +26,16 @@ import { stickToWorld, type StickInput } from './stick.js';
 import { CAFE_GROUND, type Ground } from './ground.js';
 import { atCafeExit, FOX_HOST, type Placed, type Seat } from './layout.js';
 import type { Point } from './nav.js';
-import { atCafeDoor, CAFE_STEPS, nearCafeDoor, seesIntoCafe, TOWN_GROUND } from './townplan.js';
+import type { Edition } from './news.js';
+import {
+	atCafeDoor,
+	CAFE_STEPS,
+	nearCafeDoor,
+	newsStandAt,
+	readingSpot,
+	seesIntoCafe,
+	TOWN_GROUND,
+} from './townplan.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
 import type { Others, OthersSay } from './others.js';
 import { readTap } from './tap.js';
@@ -106,6 +115,10 @@ export interface WorldOptions {
 	readonly onNearCafe?: (near: boolean) => void;
 	/** In the town: the guest came near enough to see who is in the café, or went out of sight of it. */
 	readonly onWindows?: (near: boolean) => void;
+	/** In the town: what hangs on the placard and the notice board. */
+	readonly news: Edition;
+	/** The placard or the notice board was tapped: the guest walks up to it, and the page shows the words. */
+	readonly onNews?: () => void;
 	/** The guest set off somewhere: the room is told. */
 	readonly onMove?: (move: Move) => void;
 	/** Whether a tapped seat may be taken; the page says why when not. */
@@ -137,7 +150,7 @@ export async function mountWorld(canvas: HTMLCanvasElement, options: WorldOption
 	const stage: Stage =
 		place === 'cafe'
 			? (await import('./cafe/stage.js')).createCafeStage(canvas, { reduced, preset })
-			: (await import('./town/stage.js')).createTownStage(canvas, { reduced, preset });
+			: (await import('./town/stage.js')).createTownStage(canvas, { reduced, preset, news: options.news });
 	return start(canvas, stage, options);
 }
 
@@ -301,6 +314,12 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			}
 		}
 		if (playing) return;
+		const stand = place === 'town' && point ? newsStandAt(point) : null;
+		if (stand) {
+			go(readingSpot(stand));
+			options.onNews?.();
+			return;
+		}
 		const errand = readTap(point, ground.seats);
 		if (!errand) return;
 		if (errand.to === 'seat') {

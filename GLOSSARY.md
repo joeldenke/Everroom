@@ -17,6 +17,10 @@ still open.
   where the cafés are doors. Not a real-world place (that is a **Place**).
 - **Square** – the town's cobbled middle (*torget*), with the fountain and benches; the café is on its north side.
 - **Stream** – the water (*ån*) at the end of Kyrkogatan, crossed on the stone bridge; quays run along it.
+- **Placard** – the paper in an iron stand by the café's door (*löpsedeln*) with the day's first good news.
+- **Notice board** – the board on the square (*anslagstavlan*) where the other four hang. Not a place for guests' own
+  notes.
+- **Edition** – the five good news that hang on the square together, the same for everyone.
 - **Terrace** – the café's wooden deck over the stream (*bryggan*), with tables like the ones indoors.
 - **Bench** – a seat outdoors in the town. Like an armchair it joins no talk.
 - **The fox host** – the fox who stands by the counter in every café and welcomes guests with a few written lines.

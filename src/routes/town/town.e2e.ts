@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { choose, findSeat, stayAlone } from '../alone.js';
+import { choose, findSeat, openActions, stayAlone } from '../alone.js';
 
 test.beforeEach(async ({ page }) => {
 	await stayAlone(page);
@@ -66,6 +66,38 @@ test('the map shows the town and walks the guest to a place', async ({ page }) =
 	await expect(map).toBeHidden();
 	await expect(page.getByRole('status')).toHaveText('Du går dit.', { timeout: 10_000 });
 	await expect(page.getByRole('status')).toHaveText('Du står i stan.', { timeout: 60_000 });
+});
+
+test('the good news on the square can be read from the action sheet and found on the map', async ({ page }) => {
+	await page.goto('/town');
+	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
+	await choose(page, 'Goda nyheter');
+	const news = page.getByRole('dialog', { name: 'Goda nyheter' });
+	await expect(news.getByRole('heading', { name: 'Uttern är tillbaka i ån' })).toBeInViewport();
+	await expect(news.getByRole('heading', { name: 'Goda nyheter' })).toBeInViewport();
+	await expect(news.getByRole('article')).toHaveCount(5);
+	const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+	expect(results.violations).toEqual([]);
+	await news.getByRole('button', { name: 'Stäng nyheterna' }).click();
+	await expect(news).toBeHidden();
+	await page.getByRole('button', { name: 'Karta' }).click({ timeout: 60_000 });
+	await page.getByRole('dialog', { name: 'Karta' }).getByRole('button', { name: 'Goda nyheter' }).click();
+	await expect(news).toBeVisible();
+});
+
+test('the map in the café leads out to the good news', async ({ page }) => {
+	await page.goto('/cafe');
+	await page.getByRole('button', { name: 'Karta' }).click({ timeout: 60_000 });
+	await page.getByRole('dialog', { name: 'Karta' }).getByRole('button', { name: 'Goda nyheter' }).click();
+	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });
+	await expect(page.getByRole('dialog', { name: 'Goda nyheter' })).toBeVisible({ timeout: 30_000 });
+});
+
+test("the town's action sheet fits a small phone without scrolling", async ({ page }) => {
+	await page.goto('/town');
+	const sheet = await openActions(page);
+	await expect(sheet.getByRole('button', { name: 'Goda nyheter' })).toBeInViewport({ ratio: 1 });
+	await expect(sheet.getByRole('button', { name: 'Mer' })).toBeInViewport({ ratio: 1 });
 });
 
 test('without WebGL the town is still there as a list, door included', async ({ page }) => {

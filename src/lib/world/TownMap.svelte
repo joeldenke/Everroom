@@ -13,6 +13,7 @@
 		HOUSES,
 		LAMPS,
 		LANDMARKS,
+		NOTICE_BOARD,
 		STREAM,
 		TERRACE,
 		TERRACE_TABLES,
@@ -72,8 +73,9 @@
 	const waves = [28.6, 30.2, 31.8].flatMap((z, row) =>
 		Array.from({ length: 10 }, (_, i) => ({ x: VIEW.x + 2 + i * 7.6 + row * 2.4, z })),
 	);
-	/** Where a place's mark sits: the fountain's on the fountain, the others' where the guest ends up. */
-	const markAt = (l: Landmark): { x: number; z: number } => (l.id === 'fountain' ? FOUNTAIN : l);
+	/** Where a place's mark sits: the fountain's and the notice board's on the thing itself, the others' where the guest ends up. */
+	const markAt = (l: Landmark): { x: number; z: number } =>
+		l.id === 'fountain' ? FOUNTAIN : l.id === 'news' ? NOTICE_BOARD : l;
 </script>
 
 <h2 id="map-heading">{m.map_heading()}</h2>
@@ -176,6 +178,7 @@
 			tabindex="-1"
 			class="mark"
 			class:mark-cafe={l.id === 'cafe'}
+			class:named-beside={l.id === 'news'}
 			class:named-above={l.id === 'cafe' || l.id === 'terrace'}
 			style:left={across(markAt(l).x)}
 			style:top={down(markAt(l).z)}
@@ -455,6 +458,12 @@
 		font-weight: 600;
 		line-height: 1.35;
 		white-space: nowrap;
+	}
+
+	.named-beside .label {
+		inset-block-start: 50%;
+		inset-inline-start: calc(100% + 2px);
+		translate: 0 -50%;
 	}
 
 	.named-above .label {
