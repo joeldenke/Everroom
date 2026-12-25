@@ -9,8 +9,9 @@
 		company: Company;
 		/** Laid over the 3D picture: small, and only what is needed now. Proposing and the rules are in the action sheet. */
 		over: boolean;
+		onrules: () => void;
 	}
-	let { company, over }: Props = $props();
+	let { company, over, onrules }: Props = $props();
 
 	const table = $derived(company.table);
 	const me = $derived(company.me);
@@ -100,6 +101,7 @@
 			{:else}
 				<p class="soft">{m.game_full()}</p>
 			{/if}
+			<button type="button" onclick={onrules}>{m.vandtia_rules_short()}</button>
 		</div>
 	{:else if table?.stage === 'playing' && table.view}
 		{@const view = table.view}

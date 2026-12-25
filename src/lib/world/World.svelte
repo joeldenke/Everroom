@@ -254,8 +254,39 @@
 	/** In the middle of a game: the picture gives way to the cards, and nothing walks the guest off by mistake. */
 	const playing = $derived(company?.table?.stage === 'playing');
 	$effect(() => {
-		world?.setPlaying(playing);
+		const table = company?.table;
+		if (table?.stage !== 'playing' || !table.view || view.seat === null) world?.showGame(null);
+		else {
+			const seats = new Map(table.players.map((p) => [p.id, p.seat]));
+			world?.showGame({ seat: view.seat, seats, view: table.view });
+		}
 	});
+
+	/** The card with the rules: asked for, or offered the first time a game begins. */
+	let rulesOpen: 'no' | 'shown' | 'offered' = $state('no');
+	let rulesDialog: HTMLDialogElement | undefined = $state();
+	let offered = false;
+	$effect(() => {
+		const table = company?.table;
+		if (offered || !rooms || !playing || !table?.players.some((p) => p.id === company?.me)) return;
+		offered = true;
+		if (!rooms.hasSeenRules(storage(), table.game)) openRules('offered');
+	});
+
+	function openRules(how: 'shown' | 'offered'): void {
+		rulesOpen = how;
+		queueMicrotask(() => rulesDialog?.showModal());
+	}
+	const showRules = (): void => {
+		openRules('shown');
+	};
+
+	function closeRules(): void {
+		if (rulesOpen === 'no') return;
+		rulesOpen = 'no';
+		rulesDialog?.close();
+		rooms?.saveSeenRules(storage(), 'vandtia');
+	}
 
 	// the others are drawn once both the room and the 3D view are there
 	$effect(() => {
@@ -588,7 +619,7 @@
 				</div>
 
 				{#if rooms && company?.table}
-					<div class="game"><rooms.GameTable {company} over={stage !== 'failed'} /></div>
+					<div class="game"><rooms.GameTable {company} over={stage !== 'failed'} onrules={showRules} /></div>
 				{/if}
 
 				<div class="controls">
@@ -617,6 +648,7 @@
 					{places}
 					quality={stage === 'shown' ? quality : null}
 					leave={resolve(localizeHref('/') as '/')}
+					onrules={showRules}
 					onpropose={() => company?.ask({ do: 'propose', game: 'vandtia' })}
 					onturn={world ? (radians: number) => world?.turn(radians) : null}
 					onorder={order}
@@ -646,6 +678,12 @@
 	<dialog bind:this={mapDialog} aria-labelledby="map-heading" onclose={closeMap}>
 		{#if mapOpen && TownMap}
 			<TownMap where={onMap} ongo={goTo} onclose={closeMap} />
+		{/if}
+	</dialog>
+
+	<dialog bind:this={rulesDialog} aria-labelledby="rules-card" onclose={closeRules}>
+		{#if rooms && rulesOpen !== 'no'}
+			<rooms.RulesCard asks={rulesOpen === 'offered'} onclose={closeRules} />
 		{/if}
 	</dialog>
 

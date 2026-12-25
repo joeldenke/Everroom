@@ -1,5 +1,6 @@
 // The calm camera from above and behind the guest, like looking into a dollhouse (docs/specs/world.md). Pure: the
 // frame loop eases the three.js camera to the pose it returns.
+import type { TableTop } from './cardplaces.js';
 import type { Guest } from './guest.js';
 import { seatedness } from './guest.js';
 
@@ -136,8 +137,11 @@ export function follow(
 	// the way round a wall is chosen as if nobody had turned the camera; the guest's own turn is added to it
 	const goalYaw = chooseYaw(guest, current.yaw - swing.yaw) + swing.yaw;
 	const yaw = current.yaw + turn(current.yaw, goalYaw) * kYaw;
-	const goal = poseFrom(guest, yaw, swing.lift);
 	const k = 1 - Math.exp(-dt / (blocked(current, guest) ? Math.min(HURRY, ease) : ease));
+	return closer(current, poseFrom(guest, yaw, swing.lift), k, yaw);
+}
+
+function closer(current: CameraPose, goal: CameraPose, k: number, yaw: number): CameraPose {
 	const mix = (a: number, b: number): number => a + (b - a) * k;
 	return {
 		x: mix(current.x, goal.x),
@@ -148,4 +152,52 @@ export function follow(
 		tz: mix(current.tz, goal.tz),
 		yaw,
 	};
+}
+
+/** What the camera's glass and the picture's shape let it see. */
+export interface Lens {
+	/** Vertical, in degrees. */
+	readonly fov: number;
+	/** Width over height. */
+	readonly aspect: number;
+}
+/** The table and a little round it, across, for each metre from its middle to its farthest edge. */
+const ROUND_IT = 2.6;
+/** How steeply it looks down: enough to read the cards, little enough to see the others round the table. */
+const DOWN = 1.08;
+/** The table lies this far up in the picture (0 the middle, 1 the top): one's own cards cover the lower part. */
+const HIGH = 0.45;
+
+/** Above the table while a game is played, from the guest's own side. */
+export function overTable(
+	guest: Guest,
+	table: Pick<TableTop, 'x' | 'y' | 'z' | 'hx' | 'hz'>,
+	lens: Lens,
+	swing: Swing = NO_SWING,
+): CameraPose {
+	const { view } = guest.ground;
+	const half = Math.tan((lens.fov * Math.PI) / 360);
+	// on a wide screen it is the height that decides, of which the cards leave about half
+	const away = (Math.max(table.hx, table.hz) * ROUND_IT) / 2 / (half * Math.min(lens.aspect, 0.5));
+	const down = clamp(DOWN + swing.lift * 0.3, 0.7, 1.4);
+	const yaw = Math.atan2(table.x - guest.x, table.z - guest.z) + swing.yaw;
+	const back = away * Math.cos(down);
+	const at = view.clamp(table.x - Math.sin(yaw) * back, table.z - Math.cos(yaw) * back);
+	const y = Math.min(table.y + away * Math.sin(down), view.maxY);
+	// looking a little below the table lifts it in the picture
+	const ahead = (y - table.y) / Math.tan(Math.min(down + Math.atan(HIGH * half), 1.5));
+	return {
+		x: at.x,
+		y,
+		z: at.z,
+		tx: at.x + Math.sin(yaw) * ahead,
+		ty: table.y,
+		tz: at.z + Math.cos(yaw) * ahead,
+		yaw,
+	};
+}
+
+/** One frame closer to a pose that is not behind the guest; under reduced motion, straight there. */
+export function glide(current: CameraPose, goal: CameraPose, dt: number, reduced: boolean, held: boolean): CameraPose {
+	return reduced ? goal : closer(current, goal, 1 - Math.exp(-dt / (held ? HELD_EASE : EASE)), goal.yaw);
 }

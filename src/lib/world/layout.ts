@@ -211,6 +211,26 @@ export const COFFEE_TABLES: readonly (Placed & { readonly width: number; readonl
 	{ x: -3.4, z: 3.05, ry: 0, width: 0.9, depth: 0.5 },
 ];
 
+/** What stands on the tables where guests sit, from the table's middle: cards keep clear of it. */
+export const TABLE_THINGS: readonly {
+	readonly table: PlaceId;
+	readonly kind: 'cup' | 'lantern' | 'books';
+	readonly dx: number;
+	readonly dz: number;
+	readonly r: number;
+}[] = [
+	...CAFE_TABLES.flatMap((t, i) => [
+		...(t.lantern ? [{ table: t.id, kind: 'lantern', dx: 0.08, dz: -0.06, r: 0.065 } as const] : []),
+		...(i % 2 === 0 ? [{ table: t.id, kind: 'cup', dx: -0.15, dz: 0.12, r: 0.06 } as const] : []),
+		...(i === 1 || i === 4 ? [{ table: t.id, kind: 'cup', dx: 0.1, dz: 0.2, r: 0.06 } as const] : []),
+		...(i === 3 ? [{ table: t.id, kind: 'books', dx: 0.05, dz: 0.12, r: 0.1 } as const] : []),
+	]),
+	{ table: 'sofaCorner', kind: 'books', dx: -0.15, dz: -0.35, r: 0.1 },
+	{ table: 'sofaCorner', kind: 'cup', dx: 0.15, dz: 0.35, r: 0.06 },
+	{ table: 'sofaCorner', kind: 'cup', dx: -0.05, dz: 0.5, r: 0.06 },
+	{ table: 'sofaCorner', kind: 'lantern', dx: 0.15, dz: -0.1, r: 0.07 },
+];
+
 /** Where the fox host stands: behind the counter, facing the room. */
 export const FOX_HOST: Placed = { x: -0.8, z: -3.6, ry: 0 };
 

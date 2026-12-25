@@ -314,7 +314,8 @@ export class Room {
 	#playersOf(table: Table): TableSeen['players'] {
 		return table.players.flatMap((id) => {
 			const m = this.#members.get(id);
-			return m ? [{ id, look: m.look, here: m.heldUntil === null }] : [];
+			const seat = m && seatOf(m);
+			return m && seat ? [{ id, look: m.look, seat, here: m.heldUntil === null }] : [];
 		});
 	}
 

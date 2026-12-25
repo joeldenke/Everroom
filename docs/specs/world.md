@@ -97,7 +97,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   same picker in a dialog; *Done* dresses the guest where it stands, *Cancel* or Escape leaves it as it was. Native
   radio buttons, so keyboard and screen readers get the real thing; the preview is described in words.
 - **What is kept:** `{ v: 1, animal, scarf }` under `everroom.look` in the browser's local storage, said in the
-  picker. For the rooms also a random number (`everroom.key`) and the blocked guests (`everroom.blocked`). Names from fixed lists, never colours or free text, so the same record can later live on the account
+  picker. For the rooms also a random number (`everroom.key`) and the blocked guests (`everroom.blocked`), and which
+  games' rules have been offered (`everroom.rules`). Names from fixed lists, never colours or free text, so the same record can later live on the account
   (roadmap 12) and be sent to others in a room (roadmap 8), where every client reads it through one check
   (`parseLook`) and draws the scarf in its own palette. Where storage is closed (private mode) the guest still
   chooses and is told it will not be remembered.
@@ -219,13 +220,17 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Blocking at a table:** a table where someone sits whom you blocked, or who blocked you, shows its chairs as taken.
   You cannot sit there, and they cannot sit at yours. If you block someone at your own table, you stand up and see
   them no more; they are not told why.
-- **How a game shows** (the camera above the table, dragging and the cards in 3D are still to come, roadmap 11a): on a
-  phone, the game lies in 2D over the lower part of the picture, with the world seen between the cards. The stick, taps
-  on the floor and the arrow keys rest meanwhile, so that nobody walks away from a game by mistake. Your hand fans along the bottom (each card at least 44 px wide to tap). The table's piles sit
-  in the middle, and each other player's card count shows by their chair. Tap a card, then where it goes; dragging
-  works too. On a larger screen it is the same layer, roomier. The 3D table shows what lies openly: card backs, the
-  played pile, a board and its pieces. The 2D view uses the same game layer without the 3D. Cards are buttons
-  (*Queen of hearts, play*), and others' moves are read out politely (*The badger played the queen of hearts*).
+- **How a game shows:** in 3D the cards lie on the table itself (`world/cards.ts`, places in `world/cardplaces.ts`):
+  each player's hidden and open cards in front of their chair, the stock and the pile in the middle, clear of the
+  lantern and the cups. A laid card slides from its player to the pile. The camera looks down on the table from the
+  guest's own side, the table in the upper part of the picture; dragging still turns it, and the guest's own animal is
+  not drawn meanwhile. Only the players at the table see their game; others do not see the cards yet.
+- Over the lower part of the picture lie the own hand as buttons (each at least 44 px wide), whose turn it is, and in
+  short words what lies on the table, for screen readers in full. Without 3D the same layer draws every card itself. Tap
+  a card, then *Lay*. The stick, taps on the floor and the arrow keys rest meanwhile, so that nobody walks away from a
+  game by mistake.
+- **The rules** are on a card of their own, in the action sheet at a table and on the suggestion of a game. The first time a game begins the guest is
+  asked whether to see them; the browser remembers under `everroom.rules` which games it has asked about.
 
 ### Card games
 - **Vändtia** first, two to five players; then **Spanish skitgubbe** and **finns i sjön** (two to five), one PR each.

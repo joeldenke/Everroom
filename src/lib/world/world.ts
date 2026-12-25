@@ -4,7 +4,10 @@
 import * as THREE from 'three';
 import { isGesture, type Gesture, type Move, type Sign } from '../rooms/protocol.js';
 import type { CafeStage } from './cafe/stage.js';
-import { drag, follow, framing, NO_SWING, settle, type CameraPose, type Swing } from './camera.js';
+import { layTable, type Places } from './cardplaces.js';
+import type { TableCards } from './cards.js';
+import type { VandtiaView } from '../games/vandtia/rules.js';
+import { drag, follow, framing, glide, NO_SWING, overTable, settle, type CameraPose, type Swing } from './camera.js';
 import { atCounter, cupPose, ORDER_SPOT, sipAt } from './coffee.js';
 import { lightAt } from './daylight.js';
 import { loadAnimal } from './animals/load.js';
@@ -81,11 +84,22 @@ export interface World {
 	pin(at: Spot3, element: HTMLElement): () => void;
 	/** Keeps an element over a guest's head (0 is one's own), until the returned function is called. */
 	follow(id: number, element: HTMLElement): () => void;
-	/** While a game is played, taps on the floor and the arrow keys no longer walk the guest away from it. */
-	setPlaying(playing: boolean): void;
+	/**
+	 * The game at the guest's table, or null: its cards lie on the table, the camera looks down on them, and taps on
+	 * the floor and the arrow keys no longer walk the guest away from it.
+	 */
+	showGame(game: GameShown | null): void;
 	/** Stops drawing while something covers the café (the picker's dialog), so one 3D view runs at a time. */
 	setPaused(paused: boolean): void;
 	dispose(): void;
+}
+
+export interface GameShown {
+	/** The guest's own seat, at the table where the game is. */
+	readonly seat: string;
+	/** The players' seats, by their numbers in the room. */
+	readonly seats: ReadonlyMap<number, string>;
+	readonly view: VandtiaView;
 }
 
 export interface WorldOptions {
@@ -112,6 +126,8 @@ export interface WorldOptions {
 
 /** A pin this near its spot (metres on the ground) has done its work and hides. */
 const PIN_NEAR = 5;
+/** A drawing that did not load leaves the cards on the screen, which say the same. */
+const nothingShown = (): void => undefined;
 /** Room for a pin's tip under the picture's top (CSS pixels). */
 const PIN_TOP = 12;
 
@@ -224,6 +240,16 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		options.onNearCafe?.(near);
 	};
 	let others: Others | null = null;
+	let game: GameShown | null = null;
+	let places: Places | null = null;
+	/** Who sits where when the table was laid: it is laid anew when that changes. */
+	let laidFor = '';
+	let cards: TableCards | null = null;
+	const layGame = (): void => {
+		if (!game || !places || !cards) return;
+		const { seats, view } = game;
+		cards.show(places, view, (id) => seats.get(id) ?? null);
+	};
 	let gesture: { name: Gesture; t: number } | null = null;
 	/** Elements over the picture: over a guest's head (its id) or over a spot in the world. */
 	const followers = new Map<HTMLElement, number | Spot3>();
@@ -287,7 +313,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 				return;
 			}
 		}
-		if (playing) return;
+		if (game) return;
 		const errand = readTap(point, ground.seats);
 		if (!errand) return;
 		if (errand.to === 'seat') {
@@ -296,12 +322,11 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			go(errand.point);
 		}
 	};
-	let playing = false;
 	const held = new Set<string>();
 	const typing = (t: EventTarget | null): boolean =>
 		t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName));
 	const onKeyDown = (e: KeyboardEvent): void => {
-		if (playing || !(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+		if (game || !(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
 		e.preventDefault();
 		held.add(e.key);
 	};
@@ -366,7 +391,14 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 
 		const walks = guest.x !== before.x || guest.z !== before.z;
 		swing = settle(swing, walks, dt);
-		const next = follow(pose, guest, dt, reduced, swing);
+		const overIt = game !== null && guest.mode === 'sitting';
+		// from above, the guest's own head would hide its own cards
+		if (guestFigure) guestFigure.object.visible = !(overIt && places);
+		const lens = { fov: stage.camera.fov, aspect: stage.camera.aspect };
+		const next =
+			overIt && places
+				? glide(pose, overTable(guest, places.top, lens, swing), dt, reduced, swing.held)
+				: follow(pose, guest, dt, reduced, swing);
 		// less than a millimetre is not worth drawing again for (the camera eases in ever smaller steps)
 		const cameraMoved =
 			Math.abs(next.x - pose.x) + Math.abs(next.y - pose.y) + Math.abs(next.z - pose.z) > 1e-3 ||
@@ -396,8 +428,9 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		fox?.update({ walking: false, stride: foxPhase, sitting: false, seatHeight: 0, reduced });
 
 		const othersMoved = others?.frame(now) ?? false;
+		const cardsMoved = cards?.frame(dt) ?? false;
 		const drinking = guestFigure?.settling === true || (cup !== null && !reduced && sipAt(cup).reach > 0);
-		const moving = guestMoved || cameraMoved || othersMoved || gesture !== null || drinking;
+		const moving = guestMoved || cameraMoved || cardsMoved || othersMoved || gesture !== null || drinking;
 		stage.camera.position.set(pose.x, pose.y, pose.z);
 		stage.camera.lookAt(pose.tx, pose.ty, pose.tz);
 		if (moving) stage.invalidate();
@@ -515,9 +548,32 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		setLook(next) {
 			dress(next);
 		},
-		setPlaying(next) {
-			playing = next;
+		showGame(next) {
+			if (!next !== !game) swing = NO_SWING;
+			game = next;
+			if (!next) {
+				cards?.dispose();
+				cards = null;
+				places = null;
+				laidFor = '';
+				stage.invalidate();
+				return;
+			}
 			held.clear();
+			const seats = [...next.seats.values()].sort();
+			const key = JSON.stringify([next.seat, seats]);
+			if (key !== laidFor) {
+				const place = ground.seats.find((s) => s.id === next.seat)?.place ?? '';
+				places = layTable(ground, place, seats, next.seat);
+				laidFor = key;
+			}
+			if (cards) layGame();
+			else
+				void import('./cards.js').then((drawing) => {
+					if (disposed || !game || cards) return;
+					cards = drawing.createTableCards(stage.scene, reduced);
+					layGame();
+				}, nothingShown);
 		},
 		setPaused(next) {
 			paused = next;
@@ -536,6 +592,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			removeEventListener('keyup', onKeyUp);
 			removeEventListener('blur', onBlur);
 			others?.dispose();
+			cards?.dispose();
 			guestFigure?.dispose();
 			fox?.dispose();
 			stage.dispose();

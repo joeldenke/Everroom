@@ -28,6 +28,8 @@
 		leave: string;
 		/** Suggests a game to the table. */
 		onpropose: () => void;
+		/** Shows how the game is played. */
+		onrules: () => void;
 		/** Turns the camera, or null when there is no picture. */
 		onturn: ((radians: number) => void) | null;
 		onorder: () => void;
@@ -52,6 +54,7 @@
 		quality,
 		leave,
 		onpropose,
+		onrules,
 		onturn,
 		onorder,
 		onputdown,
@@ -83,8 +86,8 @@
 	let view: View = $state('home');
 	let heading: HTMLElement | undefined = $state();
 	const here = $derived(company?.line === 'in' || company?.line === 'back');
-	/** At a table with no game under way. */
-	const mayPropose = $derived(here && company?.table === null && (rooms?.atTable(place, seat) ?? false));
+	const atTable = $derived(here && (rooms?.atTable(place, seat) ?? false));
+	const mayPropose = $derived(atTable && company?.table === null);
 	const seatName = (id: string): string => places.find((p) => p.seats.some((s) => s.id === id))?.name ?? '';
 
 	/** Turns to another page of the sheet; the reader's place moves to its heading. */
@@ -166,6 +169,11 @@
 				act(onpropose);
 			})}
 		{/if}
+		{#if atTable}
+			{@render tile('rules', m.vandtia_rules(), () => {
+				act(onrules);
+			})}
+		{/if}
 		{#if seat}
 			{@render tile('stand', m.cafe_stand_up(), () => {
 				act(onstand);
@@ -236,7 +244,6 @@
 	/>
 {:else if view === 'more'}
 	<p>{place === 'cafe' ? m.cafe_hint() : m.town_hint()}</p>
-	{#if rooms}<rooms.Rules />{/if}
 	{#if onturn}
 		<!-- For those who cannot drag the picture. -->
 		<div class="turns" role="group" aria-label={m.world_camera()}>

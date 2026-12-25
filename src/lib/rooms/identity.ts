@@ -34,6 +34,27 @@ export function guestKey(shelf: Shelf): string {
 	}
 }
 
+const RULES_KEY = 'everroom.rules';
+
+/** Whether this browser has been asked about the game's rules before; without storage it asks each visit. */
+export function hasSeenRules(shelf: Shelf, game: string): boolean {
+	try {
+		return shelf?.getItem(RULES_KEY)?.split(',').includes(game) ?? false;
+	} catch {
+		return false;
+	}
+}
+
+export function saveSeenRules(shelf: Shelf, game: string): void {
+	if (hasSeenRules(shelf, game)) return;
+	try {
+		const before = shelf?.getItem(RULES_KEY);
+		shelf?.setItem(RULES_KEY, before ? `${before},${game}` : game);
+	} catch {
+		// private mode: asked again next time
+	}
+}
+
 const LEFT_KEY = 'everroom.left';
 
 /**
