@@ -15,6 +15,10 @@ it('reads back what a guest writes', () => {
 		{ t: 'look', look },
 		{ t: 'sign', sign: 'wave' },
 		{ t: 'sign', sign: 'hi' },
+		{ t: 'ask', ask: { do: 'propose', game: 'vandtia' } },
+		{ t: 'ask', ask: { do: 'start' } },
+		{ t: 'ask', ask: { do: 'sitOut', id: 7 } },
+		{ t: 'ask', ask: { do: 'move', move: { do: 'play', cards: [5, 18] } } },
 		{ t: 'block', id: 7 },
 		{ t: 'unblock', tag: key },
 		{ t: 'report', id: 7, reason: 'signs' },
@@ -53,7 +57,7 @@ it('refuses what is not from the fixed lists, out of the room or too long', () =
 		'{"t":"move","move":{"do":"sit","from":[0,0,0],"seat":"throne"}}',
 		'{"t":"move","move":{"do":"steer","from":[0,0,0],"dir":[5,0]}}',
 		'{"t":"look","look":{"v":1,"animal":"dragon","scarf":"moss"}}',
-		`{"t":"hello","v":2,"key":"${key}","look":{"v":1,"animal":"fox","scarf":"moss"},"blocks":[]}`,
+		`{"t":"hello","v":1,"key":"${key}","look":{"v":1,"animal":"fox","scarf":"moss"},"blocks":[]}`,
 		JSON.stringify({ t: 'sign', sign: 'wave', pad: 'x'.repeat(20_000) }),
 	];
 	for (const text of bad) expect(parseGuestSays(text, 'cafe'), text.slice(0, 80)).toBeNull();

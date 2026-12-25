@@ -1,11 +1,14 @@
 // What a guest's browser and a room say to each other (ADR 0005): small JSON messages, parsed on both sides through
 // the functions here, so neither trusts the other. Guests send intentions (where to walk, which chair), never a
 // stream of positions. No free text anywhere: signs and reasons are names from fixed lists.
+import type { Outcome } from '../games/game.js';
+import { isCount, isId, isList, isRaw, type Raw } from '../games/read.js';
 import { CAFE_GROUND, type Ground } from '../world/ground.js';
 import { lookRecord, parseLook, type GuestLook } from '../world/look.js';
 import { TOWN_GROUND } from '../world/townplan.js';
+import { GAMES, isGameName, parseAsk, type Ask, type GameEvent, type GameName, type GameView } from './tables.js';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** The places that are rooms, how many guests one copy holds and the ground they walk on. */
 export const ROOMS = {
@@ -75,6 +78,32 @@ export interface GuestSeen {
 	readonly ago: number;
 }
 
+/** A player at a table's game. `here` is false while its connection is lost and its chair is kept. */
+export interface PlayerSeen {
+	readonly id: number;
+	readonly look: GuestLook;
+	readonly here: boolean;
+}
+
+/** The game at the guest's own table, as this guest may see it. */
+export interface TableSeen {
+	readonly game: GameName;
+	readonly version: number;
+	readonly stage: 'proposed' | 'playing' | 'over';
+	/** Who proposed it, and may start it. */
+	readonly by: number;
+	readonly players: readonly PlayerSeen[];
+	/** Whom the game waits for, and for how many milliseconds it has. */
+	readonly waiting: readonly number[];
+	readonly idle: number;
+	/** Only while playing. */
+	readonly view: GameView | null;
+	/** Only once it is over. */
+	readonly outcome: Outcome | null;
+	/** What the latest change was, to tell and to show. */
+	readonly events: readonly GameEvent[];
+}
+
 /** From the guest's browser to the room. */
 export type GuestSays =
 	| {
@@ -90,6 +119,8 @@ export type GuestSays =
 	| { readonly t: 'move'; readonly move: Move }
 	| { readonly t: 'look'; readonly look: GuestLook }
 	| { readonly t: 'sign'; readonly sign: Sign }
+	/** Something about the game at the guest's own table. */
+	| { readonly t: 'ask'; readonly ask: Ask }
 	| { readonly t: 'block'; readonly id: number }
 	| { readonly t: 'unblock'; readonly tag: string }
 	| { readonly t: 'report'; readonly id: number; readonly reason: Reason };
@@ -112,6 +143,8 @@ export type RoomSays =
 	| { readonly t: 'move'; readonly id: number; readonly move: Move }
 	| { readonly t: 'look'; readonly id: number; readonly look: GuestLook }
 	| { readonly t: 'sign'; readonly id: number; readonly sign: Sign | typeof DOTS }
+	/** The game at the guest's own table; null when there is none, or none any more. */
+	| { readonly t: 'table'; readonly table: TableSeen | null }
 	/** Seats that cannot be taken although nobody is seen in them (see *Blocking at a table* in the spec). */
 	| { readonly t: 'closed'; readonly seats: readonly string[] }
 	/** The seat the guest was heading for is taken: it stays where it is. */
@@ -144,9 +177,6 @@ export const MAX_BLOCKS = 200;
 
 // ------------------------------------------------------------------ reading what the other side sent
 
-type Raw = Record<string, unknown>;
-const isRaw = (x: unknown): x is Raw => typeof x === 'object' && x !== null && !Array.isArray(x);
-const isId = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0;
 const numbers = (x: unknown, n: number, max: number): x is number[] =>
 	Array.isArray(x) &&
 	x.length === n &&
@@ -209,6 +239,10 @@ export function parseGuestSays(text: string, place: RoomPlace): GuestSays | null
 		}
 		case 'sign':
 			return isGesture(x.sign) || isPhrase(x.sign) ? { t: 'sign', sign: x.sign } : null;
+		case 'ask': {
+			const ask = parseAsk(x.ask);
+			return ask && { t: 'ask', ask };
+		}
 		case 'block':
 			return isId(x.id) ? { t: 'block', id: x.id } : null;
 		case 'unblock':
@@ -225,6 +259,27 @@ function parseSeen(x: unknown, place: RoomPlace): GuestSeen | null {
 	const look = parseLook(x.look);
 	const move = parseMove(x.move, place);
 	return look && move && { id: x.id, look, move, ago: Math.max(0, x.ago) };
+}
+
+function parseOutcome(x: unknown): Outcome | null {
+	if (!isRaw(x) || !isList(x.order, isId, 10) || (x.last !== null && !isId(x.last))) return null;
+	return { order: x.order, last: x.last };
+}
+
+function parseTable(x: unknown): TableSeen | null {
+	if (!isRaw(x) || !isGameName(x.game) || !isCount(x.version) || !isId(x.by) || !isCount(x.idle)) return null;
+	const { game, version, stage, by, idle, waiting } = x;
+	if (stage !== 'proposed' && stage !== 'playing' && stage !== 'over') return null;
+	if (!Array.isArray(x.players) || !Array.isArray(x.events) || !isList(waiting, isId, 10)) return null;
+	const players = x.players.flatMap((p: unknown) => {
+		const look = isRaw(p) ? parseLook(p.look) : null;
+		return isRaw(p) && isId(p.id) && look ? [{ id: p.id, look, here: p.here === true }] : [];
+	});
+	const view = GAMES[game].parseView(x.view);
+	const outcome = parseOutcome(x.outcome);
+	if ((stage === 'playing' && !view) || (stage === 'over' && !outcome)) return null;
+	const events = x.events.map((e) => GAMES[game].parseEvent(e)).filter((e) => e !== null);
+	return { game, version, stage, by, players, waiting, idle, view, outcome, events };
 }
 
 const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s) => typeof s === 'string') : []);
@@ -260,6 +315,8 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 		case 'sign':
 			if (!isId(x.id) || !(isGesture(x.sign) || isPhrase(x.sign) || x.sign === DOTS)) return null;
 			return { t: 'sign', id: x.id, sign: x.sign };
+		case 'table':
+			return { t: 'table', table: parseTable(x.table) };
 		case 'closed':
 			return { t: 'closed', seats: strings(x.seats) };
 		case 'taken':

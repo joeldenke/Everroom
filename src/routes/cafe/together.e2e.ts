@@ -34,6 +34,9 @@ const news = (page: Page) => page.getByRole('log');
 
 const HARE = 'En hare med fjordblå halsduk';
 const FOX = 'En räv med lampgul halsduk';
+// a table each: a guest whose browser just closes keeps its chair for two minutes
+const CARD_TABLE = 'Fönsterbordet närmast disken';
+const OTHER_TABLE = 'Fönsterbordet närmast dörren';
 const TABLE = 'Fönsterbordet i mitten, vid orkidén';
 
 test('two guests meet, sit at the same table, wave and say hi', async ({ browser }) => {
@@ -63,6 +66,74 @@ test('two guests meet, sit at the same table, wave and say hi', async ({ browser
 	await expect(seat(fox, TABLE, 'Plats 1')).toBeVisible();
 	await hare.context().close();
 	await fox.context().close();
+});
+
+/** Plays one turn the way a guest would, and returns whether it was this guest's turn. */
+async function playTurn(page: Page): Promise<boolean> {
+	const game = page.getByRole('region', { name: 'Vändtia' });
+	if (!(await game.getByText(/^Din tur\./).isVisible())) return false;
+	const before = await news(page).innerText();
+	const card = game.getByRole('list', { name: 'Din hand' }).locator('button[aria-disabled="false"]').first();
+	if ((await card.count()) > 0) {
+		await card.click();
+		await game.getByRole('button', { name: 'Lägg', exact: true }).click();
+	} else await game.getByRole('button', { name: 'Ta upp högen' }).click();
+	// the room has answered
+	await expect(news(page)).not.toHaveText(before);
+	return true;
+}
+
+test('two guests play vändtia while a third watches, and one more', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'wood');
+	const fox = await comeIn(browser, 'fox', 'moss');
+	const badger = await comeIn(browser, 'badger', 'fjord');
+	const [hareName, foxName] = ['En hare med träbrun halsduk', 'En räv med mossgrön halsduk'];
+	await expect(hare.getByRole('button', { name: 'Föreslå vändtia' })).toBeHidden();
+	await seat(hare, CARD_TABLE, 'Plats 1').click();
+	await seat(fox, CARD_TABLE, 'Plats 2').click();
+	await seat(badger, CARD_TABLE, 'Plats 3').click();
+	await hare.getByRole('button', { name: 'Föreslå vändtia' }).click();
+	await expect(news(fox)).toHaveText(`${hareName} föreslår vändtia.`);
+	await fox.getByRole('button', { name: 'Var med', exact: true }).click();
+	await expect(news(hare)).toHaveText(`${foxName} är med.`);
+	await hare.getByRole('button', { name: 'Börja spela' }).click();
+
+	const hand = (page: Page) => page.getByRole('list', { name: 'Din hand' }).getByRole('button');
+	const open = (page: Page) => page.getByRole('list', { name: 'Dina öppna kort' }).getByRole('button');
+	await expect(hand(hare)).toHaveCount(3);
+	await expect(badger.getByText('Du tittar på.')).toBeVisible();
+	await expect(hand(badger)).toHaveCount(0);
+
+	// a card in the hand changes place with one on the table
+	const mine = (await hand(hare).first().getAttribute('aria-label')) ?? '';
+	await hand(hare).first().click();
+	await open(hare).first().click();
+	await expect(open(hare).and(hare.getByRole('button', { name: mine, exact: true }))).toBeVisible();
+	const axe = await new AxeBuilder({ page: hare }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+	expect(axe.violations).toEqual([]);
+	await hare.getByRole('button', { name: 'Jag är klar' }).click();
+	await fox.getByRole('button', { name: 'Jag är klar' }).click();
+	await expect(news(badger)).toContainText('har lägst kort och börjar.');
+
+	for (let turns = 0; turns < 8; turns++)
+		await expect(async () => {
+			expect((await playTurn(hare)) || (await playTurn(fox))).toBe(true);
+		}).toPass({ timeout: 10_000 });
+	await expect(news(badger)).toContainText(/(hare|räv) med/);
+
+	// the hand is there again after a reload
+	const cards = await hand(hare).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+	await hare.reload();
+	await expect(hand(hare)).toHaveCount(cards.length, { timeout: 20_000 });
+	expect(await hand(hare).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))).toEqual(cards);
+
+	await fox.getByRole('button', { name: 'Res dig' }).click();
+	await expect(hare.getByRole('heading', { name: 'Spelet är slut' })).toBeVisible();
+	await hare.getByRole('button', { name: 'En gång till?' }).first().click();
+	await badger.getByRole('button', { name: 'Var med', exact: true }).click();
+	await hare.getByRole('button', { name: 'Börja spela' }).click();
+	await expect(hand(badger)).toHaveCount(3);
+	for (const page of [hare, fox, badger]) await page.context().close();
 });
 
 test('a block hides both, holds the next time and can be undone', async ({ browser }) => {
@@ -160,6 +231,14 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await page.getByRole('button', { name: 'Vinka' }).first().click();
 	await expect(news(fox)).toContainText('vinkar');
 	await expect(page.locator('.bubble')).toHaveCount(1);
+	// a game over the 3D view: the picture gives way to the cards
+	await page.getByRole('list', { name: OTHER_TABLE }).getByRole('button', { name: 'Plats 1', exact: true }).click();
+	await seat(fox, OTHER_TABLE, 'Plats 2').click();
+	await fox.getByRole('button', { name: 'Föreslå vändtia' }).click();
+	await page.getByRole('button', { name: 'Var med', exact: true }).click();
+	await fox.getByRole('button', { name: 'Börja spela' }).click();
+	await expect(page.getByRole('list', { name: 'Din hand' }).getByRole('button')).toHaveCount(3);
+	await expect(page.locator('.stick')).toBeHidden();
 	expect(errors).toEqual([]);
 	await context.close();
 	await fox.context().close();

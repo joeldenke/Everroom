@@ -74,6 +74,8 @@ export interface World {
 	pin(at: Spot3, element: HTMLElement): () => void;
 	/** Keeps an element over a guest's head (0 is one's own), until the returned function is called. */
 	follow(id: number, element: HTMLElement): () => void;
+	/** While a game is played, taps on the floor and the arrow keys no longer walk the guest away from it. */
+	setPlaying(playing: boolean): void;
 	/** Stops drawing while something covers the café (the picker's dialog), so one 3D view runs at a time. */
 	setPaused(paused: boolean): void;
 	dispose(): void;
@@ -252,6 +254,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 				return;
 			}
 		}
+		if (playing) return;
 		const errand = readTap(point, ground.seats);
 		if (!errand) return;
 		if (errand.to === 'seat') {
@@ -260,11 +263,12 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			go(errand.point);
 		}
 	};
+	let playing = false;
 	const held = new Set<string>();
 	const typing = (t: EventTarget | null): boolean =>
 		t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName));
 	const onKeyDown = (e: KeyboardEvent): void => {
-		if (!(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+		if (playing || !(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
 		e.preventDefault();
 		held.add(e.key);
 	};
@@ -455,6 +459,10 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		},
 		setLook(next) {
 			dress(next);
+		},
+		setPlaying(next) {
+			playing = next;
+			held.clear();
 		},
 		setPaused(next) {
 			paused = next;

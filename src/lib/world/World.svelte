@@ -247,6 +247,15 @@
 			}, nothing);
 	});
 
+	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
+	/** The table the guest sits at, where there can be a game. */
+	const atTable = $derived((rooms && seated && rooms.atTable(place, view.seat)) ?? false);
+	/** In the middle of a game: the picture gives way to the cards, and nothing walks the guest off by mistake. */
+	const playing = $derived(atTable && company?.table?.stage === 'playing');
+	$effect(() => {
+		world?.setPlaying(playing);
+	});
+
 	function mayTake(seat: string): boolean {
 		if (company?.isFree(seat) ?? true) return true;
 		if (company) company.news = m.room_taken();
@@ -307,8 +316,6 @@
 		closeMap();
 		world?.go(landmark);
 	}
-
-	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
 
 	function sit(id: string): void {
 		if (!mayTake(id)) return;
@@ -414,11 +421,11 @@
 	{:else if phase === 'unknown'}
 		<div class="view" aria-hidden="true"></div>
 	{:else if stage !== 'failed'}
-		<div class="view">
+		<div class="view" class:playing>
 			<div class="picture" role="img" aria-label={text.view()}>
 				<canvas {@attach mount}></canvas>
 			</div>
-			{#if stage === 'shown'}
+			{#if stage === 'shown' && !playing}
 				<!-- Touch only: the keyboard has the arrow keys and screen readers the list of places. -->
 				<div
 					class="stick"
@@ -443,7 +450,7 @@
 					<span>{m.cafe_change_short()}</span>
 				</button>
 			{/if}
-			{#if stage === 'shown' && place === 'town' && !signsOpen}
+			{#if stage === 'shown' && place === 'town' && !signsOpen && !playing}
 				<!-- For the eye and the thumb; the map's list has the same places for the keyboard and screen readers. -->
 				<div class="bubbles" aria-hidden="true">
 					{#each signposts as l (l.id)}
@@ -469,7 +476,7 @@
 					<span>{m.map_heading()}</span>
 				</button>
 			{/if}
-			{#if stage === 'shown' && place === 'town' && !nearCafe && !signsOpen}
+			{#if stage === 'shown' && place === 'town' && !nearCafe && !signsOpen && !playing}
 				<button type="button" class="change to-cafe" onclick={() => world?.go(CAFE_DOORWAY)}>
 					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 						<path
@@ -542,6 +549,10 @@
 			<rooms.GuestMenu look={chosenLook} onblock={blockGuest} onreport={reportGuest} onclose={closeGuest} />
 		{/if}
 	</dialog>
+
+	{#if rooms && company && atTable && (company.line === 'in' || company.line === 'back')}
+		<rooms.GameTable {company} />
+	{/if}
 
 	{#if phase !== 'choosing'}
 		<div class="words">
@@ -635,6 +646,19 @@
 		block-size: min(70svh, 44rem);
 		margin-inline: calc(-1 * var(--gutter, 1rem));
 		background: var(--night-deep);
+	}
+
+	.playing {
+		block-size: min(30svh, 18rem);
+	}
+
+	.playing .signs-toggle {
+		inset-block-end: 0.75rem;
+	}
+
+	.playing .signs {
+		max-block-size: calc(100% - 48px - 3.5rem);
+		overflow-y: auto;
 	}
 
 	.picture {
