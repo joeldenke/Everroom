@@ -157,9 +157,10 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 40_000 });
 	await expect(guests(page)).toContainText('En räv med fjordblå halsduk');
 	await page.getByRole('button', { name: 'Gester' }).first().click();
-	await page.getByRole('button', { name: 'Vinka' }).first().click();
+	// the bubble lives two seconds: watch for it before the wave, or a slow machine looks when it is already gone
+	const bubble = page.locator('.bubble').waitFor();
+	await Promise.all([bubble, page.getByRole('button', { name: 'Vinka' }).first().click()]);
 	await expect(news(fox)).toContainText('vinkar');
-	await expect(page.locator('.bubble')).toHaveCount(1);
 	expect(errors).toEqual([]);
 	await context.close();
 	await fox.context().close();
