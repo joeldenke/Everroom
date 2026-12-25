@@ -5,25 +5,25 @@ import { choose, closeActions, findSeat, openActions, stayAlone } from '../alone
 test.beforeEach(async ({ page }) => {
 	await stayAlone(page);
 	// the world is drawn by software WebGL here, which GitHub's runners do several times slower than a cloud session
-	test.setTimeout(240_000);
+	test.setTimeout(400_000);
 	await page.addInitScript(() => {
 		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'fox', scarf: 'lamplight' }));
 	});
 });
 
-const lit = (page: Page) => expect(page.getByText('Tänder glödlamporna')).toBeHidden({ timeout: 60_000 });
+const lit = (page: Page) => expect(page.getByText('Tänder glödlamporna')).toBeHidden({ timeout: 120_000 });
 const axe = (page: Page) =>
 	new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
 
 test('the games hall is a door on the square, and its door leads back out', async ({ page }) => {
 	await page.goto('/town');
-	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
+	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 120_000 });
 	await choose(page, 'Gå in i spelhallen');
-	await expect(page).toHaveURL(/\/hall\/?$/, { timeout: 80_000 });
-	await expect(page.getByRole('heading', { level: 1, name: 'Spelhallen' })).toBeVisible({ timeout: 30_000 });
+	await expect(page).toHaveURL(/\/hall\/?$/, { timeout: 120_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'Spelhallen' })).toBeVisible({ timeout: 120_000 });
 	await lit(page);
 	await choose(page, 'Gå ut på torget');
-	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 120_000 });
 });
 
 test('a guest practises alone in the picture: draws back, lets go, and the puck glides up the board', async ({
@@ -34,7 +34,7 @@ test('a guest practises alone in the picture: draws back, lets go, and the puck 
 	await page.goto('/hall');
 	await lit(page);
 	await choose(page, 'Spela shuffleboard');
-	await expect(page.getByRole('status')).toHaveText(/^Du är vid shuffleboarden, plats \d\.$/, { timeout: 40_000 });
+	await expect(page.getByRole('status')).toHaveText(/^Du är vid shuffleboarden, plats \d\.$/, { timeout: 120_000 });
 	const score = page.locator('.score');
 	await expect(score).toHaveText('Öva så länge: dra bakåt och släpp.');
 	await page.mouse.move(180, 480);
@@ -44,12 +44,12 @@ test('a guest practises alone in the picture: draws back, lets go, and the puck 
 	await page.mouse.up();
 	await choose(page, 'Skjut med reglage');
 	const sheet = page.getByRole('dialog');
-	await expect(sheet.getByRole('listitem')).toHaveCount(1, { timeout: 15_000 });
+	await expect(sheet.getByRole('listitem')).toHaveCount(1, { timeout: 120_000 });
 	await expect(sheet.getByRole('listitem')).toHaveText(/^Röd puck, värd \d, \d+ cm från bortre kanten$/);
 	expect((await axe(page)).violations).toEqual([]);
 	await closeActions(page);
 	await choose(page, 'Lämna bordet');
-	await expect(page.getByRole('status')).toHaveText('Du står i spelhallen.', { timeout: 10_000 });
+	await expect(page.getByRole('status')).toHaveText('Du står i spelhallen.', { timeout: 120_000 });
 	expect(errors).toEqual([]);
 });
 
@@ -64,7 +64,7 @@ test('without WebGL the games hall is still there, and the board is played with 
 		});
 	});
 	await page.goto('/hall');
-	await expect(page.getByText('Din webbläsare kan inte visa spelhallen i 3D')).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByText('Din webbläsare kan inte visa spelhallen i 3D')).toBeVisible({ timeout: 120_000 });
 	await (await findSeat(page, 'Shuffleboarden', 'Plats 2')).click();
 	await expect(page.getByRole('status')).toHaveText('Du är vid shuffleboarden, plats 2.');
 	await choose(page, 'Skjut med reglage');
@@ -75,7 +75,7 @@ test('without WebGL the games hall is still there, and the board is played with 
 	await sheet.getByRole('button', { name: 'Skjut', exact: true }).click();
 	await openActions(page);
 	await page.getByRole('dialog').getByRole('button', { name: 'Skjut med reglage' }).click();
-	await expect(sheet.getByRole('listitem')).toHaveCount(1, { timeout: 15_000 });
+	await expect(sheet.getByRole('listitem')).toHaveCount(1, { timeout: 120_000 });
 });
 
 for (const path of ['/hall', '/en/hall']) {

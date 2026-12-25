@@ -61,8 +61,8 @@ export const roomView = (b: {
 	readonly minY: number;
 	readonly maxY: number;
 }): View => ({
-	back: 2.4,
-	up: 0.85,
+	back: 3.2,
+	up: 1.2,
 	ahead: 1.4,
 	minY: b.minY,
 	maxY: b.maxY,
