@@ -1,5 +1,5 @@
 // The Worker's front door in builds with the world: /rooms/… goes to the rooms, everything else to the site.
-import { CLOSED, COPIES, isRoomPlace, toJson, type RoomPlace } from '../lib/rooms/protocol';
+import { CLOSED, COPIES, isRoomPlace, MAX_MESSAGE, parseOnlooker, toJson, type RoomPlace } from '../lib/rooms/protocol';
 import { DESK, ownExports, type Env } from './env';
 import site from './site.js';
 
@@ -40,15 +40,37 @@ async function enter(request: Request, url: URL, place: RoomPlace, ctx: Executio
 	}
 }
 
+const PRIVATE_JSON = {
+	'content-type': 'application/json',
+	'cache-control': 'no-store',
+	'x-content-type-options': 'nosniff',
+} as const;
+
+/** Looking in through the café's windows: the guests in the copy a newcomer would step into. */
+async function lookIn(request: Request, url: URL, ctx: ExecutionContext): Promise<Response> {
+	if (request.headers.get('origin') !== url.origin) return new Response(null, { status: 403 });
+	if (Number(request.headers.get('content-length') ?? Infinity) > MAX_MESSAGE)
+		return new Response(null, { status: 413 });
+	const onlooker = parseOnlooker(await request.text());
+	if (!onlooker) return new Response(null, { status: 400 });
+	try {
+		for (let copy = 1; copy <= COPIES; copy++) {
+			const { fits, json } = await ownExports(ctx)
+				.RoomObject.getByName(`cafe-${String(copy)}`)
+				.lookIn(onlooker);
+			if (fits || copy === COPIES) return new Response(json, { headers: PRIVATE_JSON });
+		}
+	} catch {
+		// the free tier's daily share is used up: the window shows an empty room
+	}
+	return new Response(null, { status: 503 });
+}
+
 async function desk(request: Request, ctx: ExecutionContext): Promise<Response> {
 	if (Number(request.headers.get('content-length') ?? Infinity) > 1000) return new Response(null, { status: 413 });
 	const password = await request.text();
 	return new Response(toJson(await ownExports(ctx).DeskObject.getByName(DESK).read(password)), {
-		headers: {
-			'content-type': 'application/json',
-			'cache-control': 'no-store',
-			'x-content-type-options': 'nosniff',
-		},
+		headers: PRIVATE_JSON,
 	});
 }
 
@@ -59,6 +81,7 @@ export default {
 			return site.fetch(request as Parameters<typeof site.fetch>[0], env, ctx);
 		const at = url.pathname.slice('/rooms/'.length);
 		if (at === 'desk' && request.method === 'POST') return desk(request, ctx);
+		if (at === 'cafe' && request.method === 'POST') return lookIn(request, url, ctx);
 		if (isRoomPlace(at) && request.headers.get('upgrade') === 'websocket') return enter(request, url, at, ctx);
 		return new Response(null, { status: 404 });
 	},

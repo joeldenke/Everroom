@@ -275,6 +275,25 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 	}
 }
 
+/** Someone looking in through the café's windows: only so that blocks hold through the glass too. */
+export interface Onlooker {
+	readonly key: string;
+	readonly blocks: readonly string[];
+}
+
+export function parseOnlooker(text: string): Onlooker | null {
+	const x = text.length > MAX_MESSAGE ? null : readJson(text);
+	if (!x || !isHex128(x.key)) return null;
+	if (!Array.isArray(x.blocks) || x.blocks.length > MAX_BLOCKS || !x.blocks.every(isHex128)) return null;
+	return { key: x.key, blocks: x.blocks };
+}
+
+/** The guests seen through the café's windows. */
+export function parseInside(text: string): GuestSeen[] | null {
+	const x = readJson(text);
+	return x && Array.isArray(x.guests) ? x.guests.map((g) => parseSeen(g, 'cafe')).filter((g) => g !== null) : null;
+}
+
 /** Looks travel as the same versioned record that is stored, so `parseLook` is the one gate on both sides. */
 export function toJson(data: object): string {
 	return JSON.stringify(data, (key, value: unknown) => (key === 'look' ? lookRecord(value as GuestLook) : value));

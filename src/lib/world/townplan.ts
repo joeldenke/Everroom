@@ -309,6 +309,11 @@ export function nearCafeDoor(p: { readonly x: number; readonly z: number }): boo
 	return Math.hypot(p.x - CAFE_DOORWAY.x, p.z - CAFE_DOORWAY.z) < 2.5;
 }
 
+/** Whether the guest is near enough the café's windows to make out who is inside. */
+export function seesIntoCafe(p: { readonly x: number; readonly z: number }): boolean {
+	return Math.hypot(p.x - CAFE_HOUSE.x, p.z - CAFE_DOORWAY.z) < 16;
+}
+
 /** Whether a guest standing at (x, z) is at the café's door. */
 export function atCafeDoor(p: { readonly x: number; readonly z: number }): boolean {
 	return p.x >= CAFE_DOOR.minX && p.x <= CAFE_DOOR.maxX && p.z >= CAFE_DOOR.minZ && p.z <= CAFE_DOOR.maxZ;

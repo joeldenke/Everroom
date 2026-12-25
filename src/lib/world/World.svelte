@@ -7,6 +7,7 @@
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
 	import Picker from './Picker.svelte';
 	import type { Company } from '../rooms/company.svelte.js';
+	import type { LookingIn } from '../rooms/looking-in.js';
 	import type { Move, Reason, Sign } from '../rooms/protocol.js';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
@@ -99,6 +100,8 @@
 	let world: World | undefined = $state();
 	/** At the café's door already: no need to show the way there. */
 	let nearCafe = $state(false);
+	/** Near enough the café's windows to make out who is inside. */
+	let nearWindows = $state(false);
 	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
 	let quality: QualityMode = $state('auto');
 
@@ -247,6 +250,35 @@
 			}, nothing);
 	});
 
+	// in the town, who is in the café is seen through its windows; without the 3D view the list says how many
+	let inCafe: number | null = $state(null);
+	let atWindow: LookingIn | undefined = $state.raw();
+	const looking = $derived.by(() => place === 'town' && phase === 'in' && (stage === 'failed' || nearWindows));
+	$effect(() => {
+		if (!looking || !rooms) return;
+		const looks = rooms.lookIn({
+			storage: storage(),
+			onCount: (count) => {
+				inCafe = count;
+			},
+		});
+		atWindow = looks;
+		return () => {
+			atWindow = undefined;
+			looks.stop();
+		};
+	});
+	let hearWithin: Promise<Parameters<LookingIn['draw']>[0]> | undefined;
+	$effect(() => {
+		const w = world;
+		const looks = atWindow;
+		if (!w || !looks) return;
+		hearWithin ??= w.lookIn();
+		void hearWithin.then((hear) => {
+			if (atWindow === looks && world === w) looks.draw(hear);
+		}, nothing);
+	});
+
 	function mayTake(seat: string): boolean {
 		if (company?.isFree(seat) ?? true) return true;
 		if (company) company.news = m.room_taken();
@@ -380,6 +412,9 @@
 					},
 					onNearCafe: (near) => {
 						nearCafe = near;
+					},
+					onWindows: (near) => {
+						nearWindows = near;
 					},
 					onMove: told,
 					mayTake,
@@ -564,6 +599,9 @@
 			</div>
 
 			<p><button type="button" class="door" onclick={ondoor}>{text.door()}</button></p>
+			{#if inCafe !== null}
+				<p>{m.town_inside_cafe({ count: String(inCafe) })}</p>
+			{/if}
 
 			{#if rooms && company}
 				<rooms.Together

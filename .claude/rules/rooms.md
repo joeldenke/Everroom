@@ -15,6 +15,8 @@ paths:
 - A guest's fingerprint (`tag`) leaves the room only in `blocked`, to the guest who blocked. Never put it, or the key,
   in another message or a URL.
 - Hiding goes both ways and every message to others goes through `#seenBy`; never loop over all members to send.
+- `POST /rooms/cafe` (looking in from the square) carries the onlooker's key and blocks in the body, so hiding holds
+  there too; it must never wake an alarm or store anything.
 - A room object forgets its memory when it sleeps: what must survive is in the connection's attachment (16 KB at most)
   or under `held:` for two minutes. No `setTimeout` or `setInterval` there, only the alarm (free tier).
 - Reach the objects with `ctx.exports`, never a named binding: a binding would point a preview at the live rooms.

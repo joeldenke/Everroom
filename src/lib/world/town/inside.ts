@@ -1,6 +1,6 @@
 // The café's room as seen from the square through its shop windows: every table, chair, sofa and lamp stands where it
 // does inside (layout.ts, the café's own numbers), in simple shapes. Its light is worked out once per vertex from the
-// hanging lamps, so the whole room is one mesh and one draw with no lights of its own.
+// hanging lamps, so the whole room is one mesh and one draw. frost.ts shows it through the panes.
 import * as THREE from 'three';
 import {
 	BAR_STOOLS,
@@ -19,7 +19,7 @@ import { type At, type Kit, matrix, seeded, SHAPES, type Vec3 } from './kit';
 type Place = (a: At) => THREE.Matrix4;
 
 /** The room is drawn a little smaller than it is, so it stands inside the house's walls and under its upper floor. */
-const FIT: Vec3 = [0.965, 0.9, 0.95];
+export const FIT: Vec3 = [0.965, 0.9, 0.95];
 
 const OAK = '#a06d48';
 const OAK_DARK = '#4a2a17';

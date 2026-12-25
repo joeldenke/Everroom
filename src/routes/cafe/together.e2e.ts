@@ -120,6 +120,23 @@ test('a report reaches the owner, behind a password, and blocks the guest', asyn
 	await fox.context().close();
 });
 
+test('someone on the square sees who is in the café, but never a guest it has blocked', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'lamplight');
+	await expect(hare.getByRole('button', { name: 'Vinka' })).toBeVisible();
+	const fox = await comeIn(browser, 'fox', 'linen', '/town');
+	await expect(fox.getByText('Gäster inne på kaféet just nu: 1')).toBeVisible({ timeout: 15_000 });
+
+	// they meet inside, the hare blocks the fox, and the fox goes back out
+	await fox.goto('/cafe');
+	await guests(hare).getByRole('button', { name: 'En räv med linnevit halsduk' }).click({ timeout: 20_000 });
+	await hare.getByRole('button', { name: 'Blockera', exact: true }).click();
+	await expect(hare.getByRole('button', { name: /Sluta blockera/ })).toBeVisible();
+	await fox.goto('/town');
+	await expect(fox.getByText('Gäster inne på kaféet just nu: 0')).toBeVisible({ timeout: 20_000 });
+	await hare.context().close();
+	await fox.context().close();
+});
+
 test('a lost connection is said plainly, and the guest comes back by itself', async ({ browser }) => {
 	const hare = await comeIn(browser, 'hare', 'moss');
 	await expect(hare.getByRole('button', { name: 'Vinka' })).toBeVisible();

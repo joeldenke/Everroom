@@ -42,9 +42,12 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **On the square:** strings of small lamps along its west and east sides, tubs of flowers, water falling in the
   fountain and lanterns by the café's door; in the evening every light has
   a soft glow round it.
-- **Looking in:** the café's shop windows and the pane in its door are glass, by day and in the evening. Behind them
-  stands the café's room in simple shapes (`town/inside.ts`), its tables, chairs, sofas and counter where they are
-  inside (`layout.ts`), lit by its hanging lanterns. The host and the guests inside are not seen from the square.
+- **Looking in:** the café's shop windows and the pane in its door are frosted glass, by day and in the
+  evening. Behind them stands the café's room in simple shapes (`town/inside.ts`), its furniture where it is inside
+  (`layout.ts`), with the fox host at the counter and **the guests who are really there**, walking and sitting: shapes
+  and colours, no details. From the square within 16 m, the page asks the café every ten seconds who is in the copy a
+  newcomer would step into. Blocks hold through the glass, both ways. The 2D view says how many are inside, and the
+  privacy line under *Together here* says that the café can be seen into.
 - **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
   tree trunks so it never hides the guest.
@@ -271,6 +274,7 @@ written.
 | A guest walking, sitting, gesturing, talking | about 900 | about 45 |
 | A card or board table (moves, not guests) | about 250 | about 13, plus 250 rows written |
 | A billiard table | about 60 shots plus aiming | about 10 |
+| A guest near the café's windows on the square, looking in | 0 | about 360, and as many to the Worker |
 | A pinball machine while played | about 7,200 | about 360 |
 
 - Estimates: requests are the limit that binds, at about 2,000 guest-hours a day (about eighty guests round the

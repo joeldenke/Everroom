@@ -3,8 +3,10 @@
 // owns the camera's position, the canvas size, quality and when to render (on demand).
 import * as THREE from 'three';
 import type { CafeStage, LightPreset } from '../cafe/stage';
-import { CAFE_STEPS, LAMPS, STREAM } from '../townplan';
+import { CAFE_HOUSE, CAFE_STEPS, LAMPS, STREAM } from '../townplan';
+import { createFrost, type FrostLight } from './frost';
 import { buildHouses } from './houses';
+import { FIT } from './inside';
 import { disposeShapes, Kit } from './kit';
 import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
 import { buildSquare, createGlow } from './square';
@@ -22,8 +24,9 @@ interface Look {
 	readonly env: number;
 	/** Brightness of lit windows and lamp heads. */
 	readonly windows: number;
-	/** Brightness of the café's room behind its shop windows. */
+	/** The café's room behind its frosted panes: how bright it is, and what the frost catches from outside. */
 	readonly inside: number;
+	readonly milk: FrostLight['milk'];
 	readonly lamps: number;
 	readonly lampLights: number;
 }
@@ -39,7 +42,8 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		fog: [45, 150],
 		env: 0.9,
 		windows: 0.35,
-		inside: 0.85,
+		inside: 0.95,
+		milk: '#aebcc2',
 		lamps: 0.45,
 		lampLights: 0,
 	},
@@ -53,7 +57,8 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		fog: [22, 95],
 		env: 0.3,
 		windows: 1.9,
-		inside: 1.35,
+		inside: 1.4,
+		milk: '#5a4636',
 		lamps: 3.2,
 		lampLights: 22,
 	},
@@ -127,20 +132,7 @@ export function createTownStage(
 	const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 	// the café's room carries its lamplight in its vertex colours (inside.ts), so no sun or street lamp reaches it
 	const insideMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-	// a pane to see through: the reflection adds in full, the view through is dimmed only by the opacity
-	const paneMat = new THREE.MeshPhysicalMaterial({
-		color: 0x000000,
-		roughness: 0.05,
-		// denser than real glass, so a small pane on a phone still shows the sky in it
-		ior: 2.1,
-		transparent: true,
-		opacity: 0.12,
-		depthWrite: false,
-		blending: THREE.CustomBlending,
-		blendSrc: THREE.OneFactor,
-		blendDst: THREE.OneMinusSrcAlphaFactor,
-		blendEquation: THREE.AddEquation,
-	});
+	const frost = createFrost();
 	const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 	const materials: Record<string, THREE.Material> = {
 		fall: new THREE.MeshStandardMaterial({
@@ -161,7 +153,7 @@ export function createTownStage(
 		glass: new THREE.MeshStandardMaterial({ color: 0x1a2129, roughness: 0.06, metalness: 0.3 }),
 		lit: litMat,
 		inside: insideMat,
-		pane: paneMat,
+		pane: frost.material,
 		door: plain(0.5),
 		cloth: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }),
 		bloom: plain(0.7),
@@ -205,6 +197,18 @@ export function createTownStage(
 	buildSquare(kit);
 	buildStream(kit);
 	const built = kit.build(town, materials);
+	// the café's room is a scene of its own, seen only through the panes
+	const room = built.get('inside');
+	if (room) {
+		built.delete('inside');
+		room.castShadow = false;
+		frost.scene.add(room);
+	}
+	const inside = new THREE.Group();
+	inside.position.set(CAFE_HOUSE.x, 0, CAFE_HOUSE.z);
+	inside.scale.set(...FIT);
+	frost.scene.add(inside);
+	const panes = built.get('pane');
 	buildTrees(kit);
 	const trees = kit.build(town, materials);
 	const water = createWater([...built.values(), ...trees.values()]);
@@ -214,14 +218,12 @@ export function createTownStage(
 		built.get('lamp'),
 		built.get('sign'),
 		built.get('glass'),
-		built.get('inside'),
 		built.get('pane'),
 		built.get('water'),
 		built.get('fall'),
 	])
 		if (m) m.castShadow = false;
-	// a tap on a shop window lands on its pane, not on the furniture behind it
-	const pickable = [...ground.values(), ...built.values(), water.mesh].filter((m) => m !== built.get('inside'));
+	const pickable = [...ground.values(), ...built.values(), water.mesh];
 	disposeShapes();
 	disposeProps();
 	disposeStream();
@@ -331,7 +333,7 @@ export function createTownStage(
 		sun.intensity = L.sun[1];
 		sun.castShadow = id === 'day';
 		litMat.color.setScalar(L.windows);
-		insideMat.color.setScalar(L.inside);
+		frost.setLight({ inside: L.inside, milk: L.milk, sky: L.horizon, fog: L.fog });
 		lampMat.color.setScalar(L.lamps);
 		pools.visible = id === 'evening';
 		glow.object.visible = id === 'evening';
@@ -391,6 +393,7 @@ export function createTownStage(
 
 	return {
 		scene,
+		inside,
 		camera,
 		setPreset: applyPreset,
 		setQuality,
@@ -412,9 +415,10 @@ export function createTownStage(
 			sky.position.copy(camera.position);
 			// from the square the water is out of sight, so its reflection costs nothing there
 			water.mirror.visible = camera.position.z > MIRROR_FROM;
+			const within = panes ? frost.draw(renderer, camera, panes) : { calls: 0, triangles: 0 };
 			renderer.render(scene, camera);
-			info.calls = renderer.info.render.calls;
-			info.triangles = renderer.info.render.triangles;
+			info.calls = within.calls + renderer.info.render.calls;
+			info.triangles = within.triangles + renderer.info.render.triangles;
 			needsRender = false;
 			return true;
 		},
@@ -434,6 +438,8 @@ export function createTownStage(
 			});
 			for (const m of [...Object.values(materials), skyMat, poolMat]) m.dispose();
 			for (const t of Object.values(tex)) t.map.dispose();
+			room?.geometry.dispose();
+			frost.dispose();
 			water.dispose();
 			glow.dispose();
 			poolTex.dispose();
