@@ -4,8 +4,9 @@ import { choose, findSeat, stayAlone } from '../alone.js';
 
 test.beforeEach(async ({ page }) => {
 	await stayAlone(page);
-	// the world is drawn by software WebGL here: loading and walking take most of the default 30 s
-	test.slow();
+	// the world is drawn by software WebGL here, a screenful of it, and GitHub's runners need several times what a
+	// cloud session does: loading two places and walking between them took more than 90 s there
+	test.setTimeout(240_000);
 	await page.addInitScript(() => {
 		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'hare', scarf: 'fjord' }));
 	});
