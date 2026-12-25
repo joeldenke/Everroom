@@ -51,6 +51,15 @@ export function settle(swing: Swing, walking: boolean, dt: number): Swing {
 /** Seconds for the camera to close most of the gap to its goal. */
 const EASE = 0.45;
 
+/** The same when a wall or house has come between the camera and the guest. */
+const HURRY = 0.12;
+
+/** Radians the view would rather swing round than come one metre closer to the guest. */
+const SWING = 1.2;
+
+/** Metres the camera rises for each metre a wall or house keeps it from backing away, so it never sits on the neck. */
+const RISE = 0.6;
+
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const turn = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -67,16 +76,19 @@ function room(guest: Guest, yaw: number): number {
 function chooseYaw(guest: Guest, current: number): number {
 	let best = guest.facing;
 	let bestScore = Infinity;
-	for (let k = 0; k <= 12; k++)
+	for (let k = 0; k <= 12; k++) {
+		// turning further can only score worse than what is already found
+		if (k * (Math.PI / 12) >= bestScore) break;
 		for (const sign of k === 0 ? [1] : [1, -1]) {
 			const yaw = guest.facing + sign * k * (Math.PI / 12);
 			const short = guest.ground.view.back - room(guest, yaw);
-			const score = short * 4 + Math.abs(turn(guest.facing, yaw)) + 0.5 * Math.abs(turn(current, yaw));
+			const score = short * SWING + Math.abs(turn(guest.facing, yaw)) + 0.5 * Math.abs(turn(current, yaw));
 			if (score < bestScore) {
 				best = yaw;
 				bestScore = score;
 			}
 		}
+	}
 	return best;
 }
 
@@ -87,13 +99,21 @@ function poseFrom(guest: Guest, yaw: number, lift = 0): CameraPose {
 	const at = view.clamp(guest.x - Math.sin(yaw) * back, guest.z - Math.cos(yaw) * back);
 	return {
 		x: at.x,
-		y: clamp(head + view.up + lift, view.minY, view.maxY),
+		y: clamp(head + view.up + (view.back - back) * RISE + lift, view.minY, view.maxY),
 		z: at.z,
 		tx: guest.x + Math.sin(yaw) * view.ahead,
 		ty: head - 0.15,
 		tz: guest.z + Math.cos(yaw) * view.ahead,
 		yaw,
 	};
+}
+
+/** Whether something stands between the guest and the camera where it is now. */
+function blocked(pose: CameraPose, guest: Guest): boolean {
+	const dx = pose.x - guest.x;
+	const dz = pose.z - guest.z;
+	const d = Math.hypot(dx, dz);
+	return d > 0 && guest.ground.view.behind(guest.x, guest.z, dx / d, dz / d, d) < d - 0.25;
 }
 
 /** The pose the camera settles into for this guest. */
@@ -111,11 +131,13 @@ export function follow(
 ): CameraPose {
 	if (reduced) return framing(guest, swing);
 	const ease = swing.held ? HELD_EASE : EASE;
-	const k = 1 - Math.exp(-dt / ease);
 	// the yaw eases slower than the position, so walking round a table doesn't whip the view round
 	const kYaw = 1 - Math.exp(-dt / (swing.held ? ease : ease * 2.2));
-	const yaw = current.yaw + turn(current.yaw, guest.facing + swing.yaw) * kYaw;
+	// the way round a wall is chosen as if nobody had turned the camera; the guest's own turn is added to it
+	const goalYaw = chooseYaw(guest, current.yaw - swing.yaw) + swing.yaw;
+	const yaw = current.yaw + turn(current.yaw, goalYaw) * kYaw;
 	const goal = poseFrom(guest, yaw, swing.lift);
+	const k = 1 - Math.exp(-dt / (blocked(current, guest) ? Math.min(HURRY, ease) : ease));
 	const mix = (a: number, b: number): number => a + (b - a) * k;
 	return {
 		x: mix(current.x, goal.x),

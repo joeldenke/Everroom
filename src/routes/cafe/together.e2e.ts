@@ -276,8 +276,9 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	test.setTimeout(180_000);
 	const fox = await comeIn(browser, 'fox', 'fjord');
 	const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+	// software WebGL can hold a click up for longer than the ten seconds the list tests allow; the test's own limit holds
+	context.setDefaultTimeout(0);
 	const page = await context.newPage();
-	page.setDefaultTimeout(40_000);
 	const errors: string[] = [];
 	page.on('console', (msg) => {
 		if (msg.type() === 'error') errors.push(msg.text());
@@ -296,9 +297,19 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await greeting.getByText('Vinka tillbaka').click();
 	await expect(news(fox)).toContainText('vinkar');
 	await expect(greeting).toBeHidden();
+	// the bubble lives two seconds: count it as it appears, or a slow machine looks when it is already gone
+	await page.evaluate(() => {
+		document.body.dataset.bubbles = '0';
+		new MutationObserver((changes) => {
+			const added = changes
+				.flatMap((change) => [...change.addedNodes])
+				.filter((node) => node instanceof Element && node.matches('.bubble'));
+			document.body.dataset.bubbles = String(Number(document.body.dataset.bubbles) + added.length);
+		}).observe(document.body, { childList: true, subtree: true });
+	});
 	await choose(page, 'Vinka');
 	await expect(news(fox)).toContainText('vinkar');
-	await expect(page.locator('.bubble')).toHaveCount(1);
+	await expect(page.locator('body')).toHaveAttribute('data-bubbles', '1');
 	// a game over the 3D view: the picture gives way to the cards
 	await (await findSeat(page, OTHER_TABLE, 'Plats 1')).click();
 	await (await findSeat(fox, OTHER_TABLE, 'Plats 2')).click();
