@@ -8,7 +8,7 @@ export type Rgb = readonly [number, number, number];
 /** sRGB colour (0..1) of the fur at a point on the surface. */
 export type Paint = (x: number, y: number, z: number) => Rgb;
 
-export type PartName = 'body' | 'head' | 'legLeft' | 'legRight' | 'tail' | 'scarf';
+export type PartName = 'body' | 'head' | 'armLeft' | 'armRight' | 'legLeft' | 'legRight' | 'tail' | 'scarf';
 
 export interface PartSpec {
 	readonly name: PartName;
@@ -35,6 +35,8 @@ export interface AnimalSpec {
 	readonly eyes: readonly EyeSpec[];
 	/** The glossy nose: centre and radii. */
 	readonly nose: { readonly c: Vec3; readonly r: Vec3; readonly colour: Rgb };
+	/** The middle of the right paw (+x) with the arm hanging; the left is its mirror. */
+	readonly paw: Vec3;
 }
 
 // ------------------------------------------------------------------ the shared rig
@@ -91,26 +93,26 @@ function legShape(side: number, b: Build): Shape {
 /** How far down the arm a point is (0 shoulder, 1 paw), or null if it is not on the arm. */
 function onArm(b: Build, x: number, y: number, z: number): number | null {
 	const side = x < 0 ? -1 : 1;
-	const sx = b.torso[0] * side;
-	const [d, t] = toSegment([x, y, z], [sx * 0.85, 0.75, 0.03], [sx * 1.2, 0.47, 0.11]);
+	const [d, t] = toSegment([x, y, z], shoulder(b, side), paw(b, side));
 	return d < 0.075 && t > 0.25 ? t : null;
 }
 
-function torsoShape(b: Build, extra: readonly Shape[] = []): Shape {
-	const arms: Shape[] = [];
-	for (const side of [-1, 1]) {
-		const x = b.torso[0] * side;
-		arms.push(cone([x * 0.85, 0.75, 0.03], [x * 1.18, 0.51, 0.1], 0.068, 0.055));
-		arms.push(sphere([x * 1.2, 0.47, 0.11], b.paw));
-	}
+/** The shoulder joint: the arm turns about it. */
+const shoulder = (b: Build, side: number): Vec3 => [b.torso[0] * 0.85 * side, 0.75, 0.03];
+const paw = (b: Build, side: number): Vec3 => [b.torso[0] * 1.2 * side, 0.47, 0.11];
+
+function armShape(side: number, b: Build): Shape {
+	const x = b.torso[0] * side;
+	return union([cone(shoulder(b, side), [x * 1.18, 0.51, 0.1], 0.068, 0.055), sphere(paw(b, side), b.paw)], 0.03);
+}
+
+function torsoShape(b: Build): Shape {
 	return union(
 		[
 			ellipsoid([0, 0.57, 0], b.torso),
 			ellipsoid([0, 0.42, -0.01], b.hips),
 			// a little chest forward, so the profile is not an egg
 			ellipsoid([0, 0.63, 0.06], [b.torso[0] * 0.72, b.torso[1] * 0.6, b.torso[2] * 0.75]),
-			...arms,
-			...extra,
 		],
 		0.07,
 	);
@@ -294,6 +296,7 @@ function fox(): AnimalSpec {
 	return {
 		parts: [
 			...legs(b, legPaint, 0.35),
+			...arms(b, bodyPaint, 0.35),
 			{ name: 'body', pivot: [0, 0, 0], shape: torsoShape(b), paint: bodyPaint, cell: 0.018, grain: 0.35 },
 			{ name: 'head', pivot: NECK, shape: head, paint: headPaint, cell: 0.012, grain: 0.3 },
 			{
@@ -308,6 +311,7 @@ function fox(): AnimalSpec {
 		],
 		eyes,
 		nose: { c: [0, 0.918, 0.355], r: [0.032, 0.026, 0.024], colour: hex(0x1c1412) },
+		paw: paw(b, 1),
 	};
 }
 
@@ -377,6 +381,7 @@ function badger(): AnimalSpec {
 	return {
 		parts: [
 			...legs(b, legPaint, 0.25),
+			...arms(b, bodyPaint, 0.5),
 			{ name: 'body', pivot: [0, 0, 0], shape: torsoShape(b), paint: bodyPaint, cell: 0.018, grain: 0.5 },
 			{ name: 'head', pivot: NECK, shape: head, paint: headPaint, cell: 0.012, grain: 0.3 },
 			{
@@ -391,6 +396,7 @@ function badger(): AnimalSpec {
 		],
 		eyes,
 		nose: { c: [0, 0.905, 0.365], r: [0.04, 0.03, 0.026], colour: hex(0x161211) },
+		paw: paw(b, 1),
 	};
 }
 
@@ -457,6 +463,7 @@ function hare(): AnimalSpec {
 	return {
 		parts: [
 			...legs(b, legPaint, 0.4),
+			...arms(b, bodyPaint, 0.55),
 			{ name: 'body', pivot: [0, 0, 0], shape: torsoShape(b), paint: bodyPaint, cell: 0.018, grain: 0.55 },
 			{ name: 'head', pivot: NECK, shape: head, paint: headPaint, cell: 0.012, grain: 0.4 },
 			{
@@ -471,6 +478,7 @@ function hare(): AnimalSpec {
 		],
 		eyes,
 		nose: { c: [0, 0.942, 0.228], r: [0.022, 0.016, 0.014], colour: HARE.nose },
+		paw: paw(b, 1),
 	};
 }
 
@@ -479,6 +487,14 @@ function legs(b: Build, paint: Paint, grain: number): PartSpec[] {
 	return [
 		{ name: 'legLeft', pivot: [-HIP[0], HIP[1], HIP[2]], shape: legShape(-1, b), paint, cell: 0.016, grain },
 		{ name: 'legRight', pivot: HIP, shape: legShape(1, b), paint, cell: 0.016, grain },
+	];
+}
+
+/** Both arms, painted like the body they belong to. */
+function arms(b: Build, paint: Paint, grain: number): PartSpec[] {
+	return [
+		{ name: 'armLeft', pivot: shoulder(b, -1), shape: armShape(-1, b), paint, cell: 0.019, grain },
+		{ name: 'armRight', pivot: shoulder(b, 1), shape: armShape(1, b), paint, cell: 0.019, grain },
 	];
 }
 

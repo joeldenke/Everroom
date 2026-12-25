@@ -7,15 +7,17 @@
 	interface Props {
 		/** Whether the guest sits at a table, where kind phrases can be said. */
 		table: boolean;
+		/** Whether the guest has a cup to raise. */
+		cup: boolean;
 		/** The short pause between two signs. */
 		paused: boolean;
 		onsign: (sign: Sign) => void;
 	}
-	let { table, paused, onsign }: Props = $props();
+	let { table, cup, paused, onsign }: Props = $props();
 </script>
 
 <ul aria-label={m.sign_heading()}>
-	{#each GESTURES as gesture (gesture)}
+	{#each GESTURES.filter((g) => cup || g !== 'raise') as gesture (gesture)}
 		<li>
 			<button
 				type="button"

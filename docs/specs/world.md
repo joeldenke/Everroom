@@ -123,6 +123,12 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Who is who:** without names, a guest is its look in words (*A hare in a fjord blue scarf*). The page lists the
   guests here and where they sit. Tapping a guest, in 3D or in the list, opens *Block* and *Report*.
 - **Another tab:** the same guest in a second tab takes over; the first tab says so and offers to come back.
+- **Seen in the picture:** when a guest comes in, waves or raises a cup, a line at the top of the picture says so for
+  nine seconds with one tap to answer (*Wave back*). Arriving, it says who is already here, or offers an invitation.
+  It only repeats what the live region and the buttons below the picture have.
+- **Invite** shares a link to the very copy the guest is in (`/cafe?room=2`), with the phone's own sheet or by copying
+  it. Whoever opens it comes to that copy while it has a place, otherwise to another. The link says nothing about who
+  sent it, and needs no account.
 - A guest who loses the connection fades out after a few seconds; coming back within two minutes puts them back where
   they were (in their chair, with their hand of cards). A phone that goes silent counts as lost within about two
   minutes, and the place is kept from then.
@@ -132,6 +138,10 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 ## Coffee (roadmap 9)
 - A guest orders at the counter, carries the cup to a seat and drinks: a sip now and then, and the cup can be raised
   to someone. The cup stands on the table while the guest plays. It costs nothing, and nothing is counted or earned.
+- *Have a coffee* walks the guest to the counter beside the fox host, who hands it a cup (from a stool there, at once).
+  The guest holds it in a paw, sets it on the table when it sits at one or on the counter, and sips by itself.
+  *Raise your cup* is a gesture for a guest with a cup. The cup can be put down, and stays in the café when the guest
+  walks out.
 - No account is needed, and everything can be done from the 2D view too.
 
 ## The host's dialogue (roadmap 10)

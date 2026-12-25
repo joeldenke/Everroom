@@ -15,6 +15,7 @@ const SCARF: Record<Scarf, () => string> = {
 export const GESTURE: Record<Gesture, () => string> = {
 	wave: m.gesture_wave,
 	nod: m.gesture_nod,
+	raise: m.gesture_raise,
 	clap: m.gesture_clap,
 	think: m.gesture_think,
 };
@@ -35,6 +36,7 @@ export const REASON: Record<Reason, () => string> = {
 const SIGNS: Record<Gesture, (to: { guest: string }) => string> = {
 	wave: m.news_wave,
 	nod: m.news_nod,
+	raise: m.news_raise,
 	clap: m.news_clap,
 	think: m.news_think,
 };

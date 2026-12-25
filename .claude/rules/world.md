@@ -7,7 +7,7 @@ paths:
 # World (the town and the café)
 
 - Logic (`layout`, `townplan`, `fronts`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`,
-  `look`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`,
+  `look`, `coffee`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`,
   `others.ts`, `preview.ts` and the glue `world.ts` draw.
 - Walking, paths, seats and the camera take a `Ground` (`ground.ts`); never reach for the café's `FOOTPRINTS` or
   `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees, benches, the stream

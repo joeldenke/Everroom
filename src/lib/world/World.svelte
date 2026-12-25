@@ -7,7 +7,7 @@
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
 	import Picker from './Picker.svelte';
 	import type { Company } from '../rooms/company.svelte.js';
-	import type { Move, Reason, Sign } from '../rooms/protocol.js';
+	import { invitedTo, type Move, type Reason, type Sign } from '../rooms/protocol.js';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
 	import LandmarkIcon from './LandmarkIcon.svelte';
@@ -181,6 +181,7 @@
 	/** A place the room gave back before the 3D view was ready. */
 	let kept3d: Move | null = null;
 	let signsOpen = $state(false);
+	let cup = $state(false);
 	/** The guest whose menu (block, report) is open. */
 	let chosenGuest: number | null = $state(null);
 	let guestDialog: HTMLDialogElement | undefined = $state();
@@ -212,6 +213,12 @@
 				place,
 				look: look ?? STAND_IN,
 				storage: storage(),
+				invited: invitedTo(location.search),
+				cup: () => cup,
+				onCup: (has) => {
+					cup = has;
+					world?.setCup(has);
+				},
 				where: () => (acted || fromCafe ? (world?.where() ?? whereInList()) : null),
 				onPlace: (move) => {
 					acted = true;
@@ -255,6 +262,46 @@
 
 	function sign(s: Sign): void {
 		if (company?.sign(s)) world?.sign(s);
+	}
+
+	function holdCup(has: boolean): void {
+		cup = has;
+		world?.setCup(has);
+		company?.setCup(has);
+	}
+
+	function served(): void {
+		holdCup(true);
+		company?.greet({ kind: 'served' });
+	}
+
+	function order(): void {
+		if (world) world.order();
+		else served();
+	}
+
+	/** Shares a link that leads into this very room, with the phone's own sheet where there is one. */
+	async function invite(): Promise<void> {
+		const c = company;
+		if (!c) return;
+		const link = new URL(location.pathname, location.origin);
+		if (c.copy !== null) link.searchParams.set('room', String(c.copy));
+		const url = link.href;
+		if ('share' in navigator) {
+			try {
+				await navigator.share({ title: m.site_title(), text: m.invite_text(), url });
+				return;
+			} catch (e) {
+				if (e instanceof DOMException && e.name === 'AbortError') return;
+			}
+		}
+		try {
+			await navigator.clipboard.writeText(url);
+			c.news = m.invite_copied();
+		} catch {
+			c.news = m.invite_failed({ url });
+		}
+		c.greet({ kind: 'invited', text: c.news });
 	}
 
 	function openGuest(id: number): void {
@@ -382,6 +429,7 @@
 						nearCafe = near;
 					},
 					onMove: told,
+					onServed: served,
 					mayTake,
 					onOther: openGuest,
 				});
@@ -394,6 +442,7 @@
 				mounted = w;
 				world = w;
 				stage = 'shown';
+				w.setCup(cup);
 				if (kept3d) w.place(kept3d);
 				else if (chosen) w.sit(chosen);
 			})
@@ -479,7 +528,29 @@
 					<span>{m.town_to_cafe()}</span>
 				</button>
 			{/if}
+			{#if stage === 'shown' && place === 'cafe' && !cup && !signsOpen}
+				<button type="button" class="change to-cafe" onclick={order}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<path
+							d="M4 8h13v1.5h1.2a3.3 3.3 0 0 1 0 6.6h-1.6A5.5 5.5 0 0 1 12 19H9a5 5 0 0 1-5-5Zm13 3.3v2.9h1.2a1.45 1.45 0 0 0 0-2.9ZM7.5 2.5h1.6v3.6H7.5Zm4.2 0h1.6v3.6h-1.6Z"
+						/>
+					</svg>
+					<span>{m.coffee_order()}</span>
+				</button>
+			{/if}
 			{#if stage === 'shown' && rooms && company}
+				{#if company.greeting && !signsOpen}
+					<div class="greetings" class:beside-map={place === 'town'}>
+						{#key company.greeting.key}
+							<rooms.Greeting
+								greeting={company.greeting}
+								{cup}
+								onsign={sign}
+								oninvite={() => void invite()}
+							/>
+						{/key}
+					</div>
+				{/if}
 				<!-- Drawn over the heads for the eye; the live region below the picture says the same. -->
 				<div class="bubbles" aria-hidden="true">
 					{#each company.bubbles as bubble (bubble.key)}
@@ -509,6 +580,7 @@
 						<div class="signs">
 							<rooms.Signs
 								table={rooms.atTable(place, seated ? view.seat : null)}
+								{cup}
 								paused={company.paused}
 								onsign={sign}
 							/>
@@ -563,6 +635,24 @@
 				{/if}
 			</div>
 
+			{#if place === 'cafe'}
+				<div class="now">
+					{#if cup}
+						<button
+							type="button"
+							onclick={() => {
+								holdCup(false);
+							}}
+						>
+							{m.coffee_put_down()}
+						</button>
+					{:else}
+						<button type="button" onclick={order}>{m.coffee_order()}</button>
+					{/if}
+					<p aria-live="polite">{cup ? m.coffee_have() : ''}</p>
+				</div>
+			{/if}
+
 			<p><button type="button" class="door" onclick={ondoor}>{text.door()}</button></p>
 
 			{#if rooms && company}
@@ -570,6 +660,8 @@
 					{company}
 					{place}
 					seat={seated ? view.seat : null}
+					{cup}
+					oninvite={() => void invite()}
 					seatName={(id: string) => seatOf(id)?.place ?? ''}
 					onsign={sign}
 					onguest={openGuest}
@@ -742,6 +834,20 @@
 		padding: 0.6rem;
 		border-radius: 1rem;
 		background: rgb(15 24 19 / 0.85);
+	}
+
+	.greetings {
+		position: absolute;
+		inset: 0.75rem 0.75rem auto;
+		pointer-events: none;
+	}
+
+	.greetings > :global(*) {
+		pointer-events: auto;
+	}
+
+	.beside-map {
+		inset-inline-end: 8rem;
 	}
 
 	.bubbles {

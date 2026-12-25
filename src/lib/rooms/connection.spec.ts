@@ -25,7 +25,7 @@ class FakeSocket {
 	welcome(copy = 1): void {
 		this.readyState = 1;
 		this.onopen?.();
-		this.hear({ t: 'room', you: 1, copy, move: null, guests: [], closed: [] });
+		this.hear({ t: 'room', you: 1, copy, move: null, cup: false, guests: [], closed: [] });
 	}
 	drop(code = 1006): void {
 		this.onclose?.({ code });
@@ -38,8 +38,9 @@ const last = (): FakeSocket => {
 };
 
 let states: LineState[];
-const start = () =>
+const start = (invited: number | null = null) =>
 	openLine({
+		invited,
 		place: 'cafe',
 		origin: 'https://sandbox.example',
 		hello: () => ({
@@ -48,6 +49,7 @@ const start = () =>
 			look: { animal: 'fox', scarf: 'moss' },
 			blocks: [],
 			move: null,
+			cup: false,
 		}),
 		onSay: () => undefined,
 		onState: (s) => states.push(s),
@@ -80,6 +82,16 @@ it('comes back to the same copy after a lost connection', () => {
 	expect(last().url).toContain('?copy=3');
 	last().welcome(3);
 	expect(states).toEqual(['in', 'back', 'in']);
+});
+
+it('goes to the copy it is invited to, then back to the one it got', () => {
+	start(3);
+	expect(last().url).toContain('?room=3');
+	last().welcome(4);
+	last().drop();
+	vi.advanceTimersByTime(500);
+	expect(last().url).toContain('?copy=4');
+	expect(last().url).not.toContain('room=');
 });
 
 it('says the room is away after a few tries, and keeps trying slowly', () => {

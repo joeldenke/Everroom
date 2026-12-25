@@ -59,7 +59,8 @@ part (ADR 0007).
    `src/rooms/`, `src/lib/rooms/`), presence as intentions, others with a coarser mesh, gestures and kind phrases,
    block and report with the owner's page `/reports`, the 2D view, reconnecting, the calm *resting* message. The owner
    sets the secret `EVERROOM_DESK_PASSWORD` on the sandbox to open `/reports`.
-9. **Coffee** – order at the counter, carry the cup to a seat, sip, raise it to someone.
+9. ~~**Coffee**~~ – done: order at the counter, carry the cup to a seat, sip, raise it. Also arms that wave, greetings in
+   the picture with one tap to answer, and *Invite*, a link into the same room.
 10. **The host's dialogue** – the fox host greets, answers a few fixed choices, takes the coffee order and points out
     a free table. Written lines from `messages/`, no AI.
 11. **The game table** – the shared game framework in the room (ADR 0011): game box, players and watchers, turns,

@@ -54,6 +54,15 @@ test('a guest sits down from the list of places and stands up again', async ({ p
 	await expect(seat).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('a guest orders coffee, walks to the counter for it and puts the cup down', async ({ page }) => {
+	await page.goto('/cafe');
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
+	await page.getByRole('button', { name: 'Ta en kaffe' }).first().click();
+	await expect(page.getByText('Du har en kopp kaffe.', { exact: true })).toBeVisible({ timeout: 40_000 });
+	await page.getByRole('button', { name: 'Ställ ifrån dig koppen' }).click();
+	await expect(page.getByText('Du har en kopp kaffe.', { exact: true })).toBeHidden();
+});
+
 test('without WebGL the café is still there as a list', async ({ page }) => {
 	await page.addInitScript(() => {
 		const original: unknown = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value;

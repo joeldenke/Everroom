@@ -65,6 +65,37 @@ test('two guests meet, sit at the same table, wave and say hi', async ({ browser
 	await fox.context().close();
 });
 
+test('an invitation leads to the same room, and guests with coffee raise their cups', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'linen');
+	await hare.evaluate(() => {
+		Object.defineProperty(navigator, 'share', {
+			value: (data: ShareData) => {
+				document.body.dataset.shared = data.url;
+				return Promise.resolve();
+			},
+		});
+	});
+	await hare.getByRole('button', { name: 'Bjud in' }).click();
+	await expect(hare.locator('body')).toHaveAttribute('data-shared', /\/cafe\?room=1$/);
+	const link = await hare.locator('body').getAttribute('data-shared');
+
+	const fox = await comeIn(browser, 'fox', 'moss', link ?? '');
+	await expect(guests(fox)).toContainText('En hare med linnevit halsduk');
+	await expect(hare.getByRole('button', { name: 'Skåla' })).toBeHidden();
+	await hare.getByRole('button', { name: 'Ta en kaffe' }).click();
+	await expect(hare.getByText('Du har en kopp kaffe.', { exact: true })).toBeVisible();
+	await hare.getByRole('button', { name: 'Skåla' }).click();
+	await expect(news(fox)).toHaveText('En hare med linnevit halsduk skålar.');
+
+	// the cup is still there after a reload
+	await hare.reload();
+	await expect(hare.getByRole('button', { name: 'Ställ ifrån dig koppen' })).toBeVisible({ timeout: 20_000 });
+	await hare.getByRole('button', { name: 'Ställ ifrån dig koppen' }).click();
+	await expect(hare.getByRole('button', { name: 'Skåla' })).toBeHidden();
+	await hare.context().close();
+	await fox.context().close();
+});
+
 test('a block hides both, holds the next time and can be undone', async ({ browser }) => {
 	const hare = await comeIn(browser, 'hare', 'orchid');
 	const fox = await comeIn(browser, 'fox', 'wood');
@@ -156,6 +187,13 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await page.goto('/cafe');
 	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 40_000 });
 	await expect(guests(page)).toContainText('En räv med fjordblå halsduk');
+	// a wave shows in the picture, with one tap to wave back
+	await fox.getByRole('button', { name: 'Vinka' }).click();
+	const greeting = page.locator('.greeting');
+	await expect(greeting).toContainText('vinkar');
+	await greeting.getByText('Vinka tillbaka').click();
+	await expect(news(fox)).toContainText('vinkar');
+	await expect(greeting).toBeHidden();
 	await page.getByRole('button', { name: 'Gester' }).first().click();
 	await page.getByRole('button', { name: 'Vinka' }).first().click();
 	await expect(news(fox)).toContainText('vinkar');

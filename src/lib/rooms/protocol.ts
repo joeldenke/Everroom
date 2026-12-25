@@ -5,7 +5,7 @@ import { CAFE_GROUND, type Ground } from '../world/ground.js';
 import { lookRecord, parseLook, type GuestLook } from '../world/look.js';
 import { TOWN_GROUND } from '../world/townplan.js';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** The places that are rooms, how many guests one copy holds and the ground they walk on. */
 export const ROOMS = {
@@ -16,6 +16,12 @@ export type RoomPlace = keyof typeof ROOMS;
 export const isRoomPlace = (x: unknown): x is RoomPlace => typeof x === 'string' && Object.hasOwn(ROOMS, x);
 /** How many copies of a room can be open at once before the place counts as full. */
 export const COPIES = 8;
+
+/** The copy an invitation link leads to (`/cafe?room=2`), or null. It says nothing about who sent it. */
+export function invitedTo(search: string): number | null {
+	const copy = Number(new URLSearchParams(search).get('room'));
+	return Number.isInteger(copy) && copy >= 1 && copy <= COPIES ? copy : null;
+}
 
 /** Seats that share a table; benches, armchairs, the counter and the window sofa belong to none. */
 const TABLES: ReadonlySet<string> = new Set([
@@ -38,8 +44,10 @@ export function tableOf(place: RoomPlace, seatId: string | null): string | null 
 	return at !== undefined && TABLES.has(at) ? at : null;
 }
 
-export const GESTURES = ['wave', 'nod', 'clap', 'think'] as const;
+export const GESTURES = ['wave', 'nod', 'raise', 'clap', 'think'] as const;
 export type Gesture = (typeof GESTURES)[number];
+/** Where coffee is served, so where a guest can have a cup (spec, *Coffee*). */
+export const servesCoffee = (place: RoomPlace): boolean => place === 'cafe';
 export const PHRASES = ['hi', 'yourTurn', 'wellPlayed', 'oneMore', 'thanks', 'bye'] as const;
 export type Phrase = (typeof PHRASES)[number];
 export type Sign = Gesture | Phrase;
@@ -71,6 +79,8 @@ export interface GuestSeen {
 	readonly id: number;
 	readonly look: GuestLook;
 	readonly move: Move;
+	/** Whether it has a cup of coffee. */
+	readonly cup: boolean;
 	/** Milliseconds since the move began. */
 	readonly ago: number;
 }
@@ -86,8 +96,11 @@ export type GuestSays =
 			readonly blocks: readonly string[];
 			/** Where the guest already is, when it comes back after a lost connection. */
 			readonly move: Move | null;
+			readonly cup: boolean;
 	  }
 	| { readonly t: 'move'; readonly move: Move }
+	/** Took a cup at the counter, or put it down. */
+	| { readonly t: 'cup'; readonly cup: boolean }
 	| { readonly t: 'look'; readonly look: GuestLook }
 	| { readonly t: 'sign'; readonly sign: Sign }
 	| { readonly t: 'block'; readonly id: number }
@@ -103,6 +116,8 @@ export type RoomSays =
 			readonly copy: number;
 			/** Where the room kept the guest's place, if it was here moments ago. */
 			readonly move: Move | null;
+			/** Whether the guest still has the cup it had moments ago. */
+			readonly cup: boolean;
 			readonly guests: readonly GuestSeen[];
 			readonly closed: readonly string[];
 	  }
@@ -111,6 +126,7 @@ export type RoomSays =
 	| { readonly t: 'gone'; readonly id: number; readonly lost: boolean }
 	| { readonly t: 'move'; readonly id: number; readonly move: Move }
 	| { readonly t: 'look'; readonly id: number; readonly look: GuestLook }
+	| { readonly t: 'cup'; readonly id: number; readonly cup: boolean }
 	| { readonly t: 'sign'; readonly id: number; readonly sign: Sign | typeof DOTS }
 	/** Seats that cannot be taken although nobody is seen in them (see *Blocking at a table* in the spec). */
 	| { readonly t: 'closed'; readonly seats: readonly string[] }
@@ -197,7 +213,14 @@ export function parseGuestSays(text: string, place: RoomPlace): GuestSays | null
 			const look = parseLook(x.look);
 			if (x.v !== PROTOCOL || !isHex128(x.key) || !look) return null;
 			if (!Array.isArray(x.blocks) || x.blocks.length > MAX_BLOCKS || !x.blocks.every(isHex128)) return null;
-			return { t: 'hello', key: x.key, look, blocks: x.blocks, move: parseMove(x.move, place) };
+			return {
+				t: 'hello',
+				key: x.key,
+				look,
+				blocks: x.blocks,
+				move: parseMove(x.move, place),
+				cup: x.cup === true,
+			};
 		}
 		case 'move': {
 			const move = parseMove(x.move, place);
@@ -207,6 +230,8 @@ export function parseGuestSays(text: string, place: RoomPlace): GuestSays | null
 			const look = parseLook(x.look);
 			return look && { t: 'look', look };
 		}
+		case 'cup':
+			return typeof x.cup === 'boolean' ? { t: 'cup', cup: x.cup } : null;
 		case 'sign':
 			return isGesture(x.sign) || isPhrase(x.sign) ? { t: 'sign', sign: x.sign } : null;
 		case 'block':
@@ -224,7 +249,7 @@ function parseSeen(x: unknown, place: RoomPlace): GuestSeen | null {
 	if (!isRaw(x) || !isId(x.id) || typeof x.ago !== 'number' || !Number.isFinite(x.ago)) return null;
 	const look = parseLook(x.look);
 	const move = parseMove(x.move, place);
-	return look && move && { id: x.id, look, move, ago: Math.max(0, x.ago) };
+	return look && move && { id: x.id, look, move, cup: x.cup === true, ago: Math.max(0, x.ago) };
 }
 
 const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s) => typeof s === 'string') : []);
@@ -240,6 +265,7 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 				you: x.you,
 				copy: x.copy,
 				move: parseMove(x.move, place),
+				cup: x.cup === true,
 				guests: x.guests.map((g) => parseSeen(g, place)).filter((g) => g !== null),
 				closed: strings(x.closed),
 			};
@@ -257,6 +283,8 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 			const look = parseLook(x.look);
 			return isId(x.id) && look ? { t: 'look', id: x.id, look } : null;
 		}
+		case 'cup':
+			return isId(x.id) && typeof x.cup === 'boolean' ? { t: 'cup', id: x.id, cup: x.cup } : null;
 		case 'sign':
 			if (!isId(x.id) || !(isGesture(x.sign) || isPhrase(x.sign) || x.sign === DOTS)) return null;
 			return { t: 'sign', id: x.id, sign: x.sign };

@@ -10,12 +10,16 @@
 		place: RoomPlace;
 		/** The seat the guest sits on, if any. */
 		seat: string | null;
+		/** Whether the guest has a cup of coffee. */
+		cup: boolean;
 		seatName: (seat: string) => string;
 		onsign: (sign: Sign) => void;
 		/** Opens the menu with block and report for a guest. */
 		onguest: (id: number) => void;
+		/** Shares a link to this very room. */
+		oninvite: () => void;
 	}
-	let { company, place, seat, seatName, onsign, onguest }: Props = $props();
+	let { company, place, seat, cup, seatName, onsign, onguest, oninvite }: Props = $props();
 
 	// what is wrong with the line, and what to do about it; nothing while all is well
 	const TROUBLE = {
@@ -74,8 +78,10 @@
 		{:else if line === 'in'}
 			<p>{m.room_alone()}</p>
 		{/if}
+		<p><button type="button" onclick={oninvite}>{m.invite_button()}</button></p>
+		<p class="soft">{m.invite_hint()}</p>
 		<h3>{m.sign_heading()}</h3>
-		<Signs table={atTable(place, seat)} paused={company.paused} {onsign} />
+		<Signs table={atTable(place, seat)} {cup} paused={company.paused} {onsign} />
 	{/if}
 
 	{#if company.blocked.length > 0}
