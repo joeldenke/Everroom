@@ -108,9 +108,8 @@ export interface WorldOptions {
 
 /** A pin this near its spot (metres on the ground) has done its work and hides. */
 const PIN_NEAR = 5;
-/** Room for a pin's tip under the picture's top, and for the map button in its right corner (CSS pixels). */
+/** Room for a pin's tip under the picture's top (CSS pixels). */
 const PIN_TOP = 12;
-const PIN_RIGHT = 124;
 
 /** A press that moves less than this many CSS pixels is a tap, not a drag. */
 const TAP_SLOP = 10;
@@ -386,10 +385,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			if (!visible) continue;
 			// kept inside the picture: a bubble is never cut off at the edge
 			const half = element.offsetWidth / 2 + 4;
-			const x = Math.min(
-				canvas.clientWidth - half - (typeof to === 'object' ? PIN_RIGHT : 0),
-				Math.max(half, ((over.x + 1) / 2) * canvas.clientWidth),
-			);
+			const x = Math.min(canvas.clientWidth - half, Math.max(half, ((over.x + 1) / 2) * canvas.clientWidth));
 			const y = Math.max(
 				element.offsetHeight + (typeof to === 'object' ? PIN_TOP : 4),
 				((1 - over.y) / 2) * canvas.clientHeight,

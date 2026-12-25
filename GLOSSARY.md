@@ -46,6 +46,7 @@ still open.
 - **Free chair** – an empty chair at a table: the invitation to sit down.
 - **Gesture** – a small wordless sign every guest can make, with or without an account: wave, nod, raise a cup, clap,
   thinking.
+- **Action sheet** – the panel from the bottom of the picture with everything a guest can do (*Do something*).
 - **Greeting** – in code, the line in the picture that says someone came, waved or raised a cup, with one tap to answer.
 - **Invitation** – a link to the copy of a room a guest is in, so a friend ends up in the same one.
 - **Sign** – a gesture or a kind phrase, in code: what a guest can send without free text.

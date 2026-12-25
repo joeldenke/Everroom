@@ -1,8 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { choose, closeActions, findSeat, openActions } from '../alone.js';
 
-// Two guests in two browsers meet in a real room (the built Worker in workerd). They use the list instead of the 3D
-// view: it holds everything the view does, and software WebGL is slow. One test at a time: they share the café.
+// Two guests in two browsers meet in a real room (the built Worker in workerd). They use the action sheet instead of the
+// 3D view: it holds everything the view does, and software WebGL is slow. One test at a time: they share the café.
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(60_000);
 test.use({ actionTimeout: 10_000 });
@@ -24,12 +25,28 @@ async function comeIn(browser: Browser, animal: string, scarf: string, path = '/
 		{ animal, scarf },
 	);
 	await page.goto(path);
-	await expect(page.getByRole('heading', { name: 'Tillsammans här' })).toBeVisible({ timeout: 20_000 });
+	// the gestures are there once the room has let the guest in
+	const sheet = await openActions(page);
+	await expect(sheet.getByRole('button', { name: 'Vinka' })).toBeVisible({ timeout: 20_000 });
+	await closeActions(page);
 	return page;
 }
-const seat = (page: Page, table: string, name: string) =>
-	page.getByRole('list', { name: table, exact: true }).getByRole('button', { name, exact: true });
-const guests = (page: Page) => page.getByRole('list', { name: 'Gäster här' });
+/** Looks at who is here, and closes the sheet again. */
+async function expectGuest(page: Page, text: string | RegExp, there = true): Promise<void> {
+	await (await openActions(page)).getByRole('button', { name: /^Gäster/ }).click();
+	const row = page.getByRole('dialog').getByRole('listitem').filter({ hasText: text, hasNotText: 'Sluta blockera' });
+	await expect(row).toHaveCount(there ? 1 : 0);
+	await closeActions(page);
+}
+async function openGuest(page: Page, name: string): Promise<void> {
+	await (await openActions(page)).getByRole('button', { name: /^Gäster/ }).click();
+	await page.getByRole('button', { name: `${name}: blockera eller rapportera` }).click();
+}
+/** The list of guests, where a block can be undone. */
+async function unblock(page: Page, name: string): Promise<Locator> {
+	await (await openActions(page)).getByRole('button', { name: /^Gäster/ }).click();
+	return page.getByRole('button', { name: `Sluta blockera ${name}` });
+}
 const news = (page: Page) => page.getByRole('log');
 
 const HARE = 'En hare med fjordblå halsduk';
@@ -40,27 +57,28 @@ test('two guests meet, sit at the same table, wave and say hi', async ({ browser
 	const hare = await comeIn(browser, 'hare', 'fjord');
 	const fox = await comeIn(browser, 'fox', 'lamplight');
 	await expect(news(hare)).toHaveText(`${FOX} kom in.`);
-	await expect(guests(fox)).toContainText(HARE);
+	await expectGuest(fox, HARE);
 	// no phrases away from a table
-	await expect(hare.getByRole('button', { name: 'Hej!' })).toBeHidden();
+	await expect((await openActions(hare)).getByRole('button', { name: 'Hej!' })).toBeHidden();
+	await closeActions(hare);
 
-	await seat(hare, TABLE, 'Plats 1').click();
-	await expect(guests(fox)).toContainText(`sitter: ${TABLE}`);
-	await seat(fox, TABLE, 'Plats 1, upptagen').press('Enter');
+	await (await findSeat(hare, TABLE, 'Plats 1')).click();
+	await expectGuest(fox, `sitter: ${TABLE}`);
+	await (await findSeat(fox, TABLE, 'Plats 1, upptagen')).press('Enter');
 	await expect(news(fox)).toHaveText('Den platsen är upptagen.');
-	await seat(fox, TABLE, 'Plats 2').click();
+	await (await findSeat(fox, TABLE, 'Plats 2')).click();
 	await expect(fox.getByRole('status')).toHaveText(`Du sitter: ${TABLE}, plats 2.`);
 
-	await hare.getByRole('button', { name: 'Vinka' }).click();
+	await choose(hare, 'Vinka');
 	await expect(news(fox)).toHaveText(`${HARE} vinkar.`);
-	await fox.getByRole('button', { name: 'Hej!' }).click();
+	await choose(fox, 'Hej!');
 	await expect(news(hare)).toHaveText(`${FOX}: Hej!`);
 
 	// the chair is kept over a reload
 	await hare.reload();
 	await expect(hare.getByRole('status')).toHaveText(`Du sitter: ${TABLE}, plats 1.`, { timeout: 20_000 });
-	await hare.getByRole('button', { name: 'Res dig' }).click();
-	await expect(seat(fox, TABLE, 'Plats 1')).toBeVisible();
+	await choose(hare, 'Res dig');
+	await expect(await findSeat(fox, TABLE, 'Plats 1')).toBeVisible();
 	await hare.context().close();
 	await fox.context().close();
 });
@@ -75,23 +93,25 @@ test('an invitation leads to the same room, and guests with coffee raise their c
 			},
 		});
 	});
-	await hare.getByRole('button', { name: 'Bjud in' }).click();
+	await choose(hare, 'Bjud in');
 	await expect(hare.locator('body')).toHaveAttribute('data-shared', /\/cafe\?room=1$/);
 	const link = await hare.locator('body').getAttribute('data-shared');
 
 	const fox = await comeIn(browser, 'fox', 'moss', link ?? '');
-	await expect(guests(fox)).toContainText('En hare med linnevit halsduk');
-	await expect(hare.getByRole('button', { name: 'Skåla' })).toBeHidden();
-	await hare.getByRole('button', { name: 'Ta en kaffe' }).click();
+	await expectGuest(fox, 'En hare med linnevit halsduk');
+	await expect((await openActions(hare)).getByRole('button', { name: 'Skåla' })).toBeHidden();
+	await closeActions(hare);
+	await choose(hare, 'Ta en kaffe');
 	await expect(hare.getByText('Du har en kopp kaffe.', { exact: true })).toBeVisible();
-	await hare.getByRole('button', { name: 'Skåla' }).click();
+	await choose(hare, 'Skåla');
 	await expect(news(fox)).toHaveText('En hare med linnevit halsduk skålar.');
 
 	// the cup is still there after a reload
 	await hare.reload();
-	await expect(hare.getByRole('button', { name: 'Ställ ifrån dig koppen' })).toBeVisible({ timeout: 20_000 });
-	await hare.getByRole('button', { name: 'Ställ ifrån dig koppen' }).click();
-	await expect(hare.getByRole('button', { name: 'Skåla' })).toBeHidden();
+	await expect(hare.getByText('Du har en kopp kaffe.', { exact: true })).toBeVisible({ timeout: 20_000 });
+	await choose(hare, 'Ställ ifrån dig koppen');
+	await expect((await openActions(hare)).getByRole('button', { name: 'Skåla' })).toBeHidden();
+	await closeActions(hare);
 	await hare.context().close();
 	await fox.context().close();
 });
@@ -101,19 +121,23 @@ test('a block hides both, holds the next time and can be undone', async ({ brows
 	const fox = await comeIn(browser, 'fox', 'wood');
 	const hareName = 'En hare med orkidérosa halsduk';
 	const foxName = 'En räv med träbrun halsduk';
-	await guests(hare).getByRole('button', { name: foxName }).click();
+	await openGuest(hare, foxName);
 	await hare.getByRole('button', { name: 'Blockera', exact: true }).click();
-	await expect(hare.getByRole('button', { name: `Sluta blockera ${foxName}` })).toBeVisible();
-	await expect(hare.getByRole('button', { name: `${foxName}: blockera eller rapportera` })).toBeHidden();
-	await expect(fox.getByRole('button', { name: `${hareName}: blockera eller rapportera` })).toBeHidden();
+	await expect(await unblock(hare, foxName)).toBeVisible();
+	await closeActions(hare);
+	await expectGuest(hare, foxName, false);
+	await expectGuest(fox, hareName, false);
 
 	await hare.reload();
-	await expect(hare.getByRole('button', { name: `Sluta blockera ${foxName}` })).toBeVisible({ timeout: 20_000 });
-	await expect(hare.getByRole('button', { name: 'Vinka' })).toBeVisible();
-	await expect(hare.getByRole('button', { name: `${foxName}: blockera eller rapportera` })).toBeHidden();
-	await hare.getByRole('button', { name: `Sluta blockera ${foxName}` }).click();
-	await expect(guests(hare)).toContainText(foxName);
-	await expect(guests(fox)).toContainText(hareName);
+	await expect(await unblock(hare, foxName)).toBeVisible();
+	await closeActions(hare);
+	await expect((await openActions(hare)).getByRole('button', { name: 'Vinka' })).toBeVisible();
+	await closeActions(hare);
+	await expectGuest(hare, foxName, false);
+	await (await unblock(hare, foxName)).click();
+	await closeActions(hare);
+	await expectGuest(hare, foxName);
+	await expectGuest(fox, hareName);
 	await hare.context().close();
 	await fox.context().close();
 });
@@ -121,10 +145,10 @@ test('a block hides both, holds the next time and can be undone', async ({ brows
 test('a report reaches the owner, behind a password, and blocks the guest', async ({ browser }) => {
 	const badger = await comeIn(browser, 'badger', 'linen');
 	const fox = await comeIn(browser, 'fox', 'orchid');
-	await expect(guests(badger)).toContainText('En räv med orkidérosa halsduk');
-	await fox.getByRole('button', { name: 'Applådera' }).click();
+	await expectGuest(badger, 'En räv med orkidérosa halsduk');
+	await choose(fox, 'Applådera');
 	await expect(news(badger)).toContainText('applåderar');
-	await guests(badger).getByRole('button', { name: 'En räv med orkidérosa halsduk' }).click();
+	await openGuest(badger, 'En räv med orkidérosa halsduk');
 	const axe = await new AxeBuilder({ page: badger })
 		.withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
 		.analyze();
@@ -132,7 +156,7 @@ test('a report reaches the owner, behind a password, and blocks the guest', asyn
 	await badger.getByRole('radio', { name: 'Stör eller är i vägen' }).check();
 	await badger.getByRole('button', { name: 'Skicka rapporten' }).click();
 	await expect(news(badger)).toHaveText('Tack. Rapporten är mottagen.');
-	await expect(badger.getByRole('button', { name: /Sluta blockera/ })).toBeVisible();
+	await expect(await unblock(badger, 'En räv med orkidérosa halsduk')).toBeVisible();
 
 	await badger.goto('/reports');
 	await badger.getByLabel('Lösenord').fill('gissning');
@@ -153,20 +177,24 @@ test('a report reaches the owner, behind a password, and blocks the guest', asyn
 
 test('a lost connection is said plainly, and the guest comes back by itself', async ({ browser }) => {
 	const hare = await comeIn(browser, 'hare', 'moss');
-	await expect(hare.getByRole('button', { name: 'Vinka' })).toBeVisible();
+	await expect((await openActions(hare)).getByRole('button', { name: 'Vinka' })).toBeVisible();
+	await closeActions(hare);
 	let down = true;
 	await hare.routeWebSocket(/\/rooms\//, (ws) => {
 		if (down) void ws.close({ code: 4002 });
 		else ws.connectToServer();
 	});
 	await hare.reload();
-	await expect(hare.getByText('Rummen vilar i dag.')).toBeVisible({ timeout: 20_000 });
+	await expect(news(hare)).toContainText('Rummen vilar i dag.', { timeout: 20_000 });
 	// the café still works alone
-	await seat(hare, 'Fåtöljerna', 'Plats 1').click();
+	await (await findSeat(hare, 'Fåtöljerna', 'Plats 1')).click();
 	await expect(hare.getByRole('status')).toHaveText('Du sitter: Fåtöljerna, plats 1.');
 	down = false;
+	await (await openActions(hare)).getByRole('button', { name: /^Gäster/ }).click();
 	await hare.getByRole('button', { name: 'Försök igen' }).click();
-	await expect(hare.getByRole('button', { name: 'Vinka' })).toBeVisible();
+	await closeActions(hare);
+	await expect((await openActions(hare)).getByRole('button', { name: 'Vinka' })).toBeVisible();
+	await closeActions(hare);
 	await expect(hare.getByRole('status')).toHaveText('Du sitter: Fåtöljerna, plats 1.');
 	await hare.context().close();
 });
@@ -186,16 +214,15 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	});
 	await page.goto('/cafe');
 	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 40_000 });
-	await expect(guests(page)).toContainText('En räv med fjordblå halsduk');
+	await expectGuest(page, 'En räv med fjordblå halsduk');
 	// a wave shows in the picture, with one tap to wave back
-	await fox.getByRole('button', { name: 'Vinka' }).click();
+	await choose(fox, 'Vinka');
 	const greeting = page.locator('.greeting');
 	await expect(greeting).toContainText('vinkar');
 	await greeting.getByText('Vinka tillbaka').click();
 	await expect(news(fox)).toContainText('vinkar');
 	await expect(greeting).toBeHidden();
-	await page.getByRole('button', { name: 'Gester' }).first().click();
-	await page.getByRole('button', { name: 'Vinka' }).first().click();
+	await choose(page, 'Vinka');
 	await expect(news(fox)).toContainText('vinkar');
 	await expect(page.locator('.bubble')).toHaveCount(1);
 	expect(errors).toEqual([]);

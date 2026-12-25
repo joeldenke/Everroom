@@ -3,11 +3,12 @@
 	import { resolve } from '$app/paths';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { LandmarkId } from '#lib/world/townplan.js';
 	import World from '#lib/world/World.svelte';
 
 	// out through the door: onto the square, on the café's steps
-	const out = (): void => {
-		void goto(resolve(localizeHref('/town') as '/town'), { state: { fromCafe: true } });
+	const out = (goTo?: LandmarkId): void => {
+		void goto(resolve(localizeHref('/town') as '/town'), { state: { fromCafe: true, goTo } });
 	};
 </script>
 
@@ -17,18 +18,3 @@
 </svelte:head>
 
 <World place="cafe" ondoor={out} />
-
-<p class="leave"><a href={resolve(localizeHref('/') as '/')}>{m.world_leave()}</a></p>
-
-<style>
-	.leave {
-		padding-block: 2rem 4rem;
-	}
-
-	a {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: 44px;
-		color: var(--linen);
-	}
-</style>

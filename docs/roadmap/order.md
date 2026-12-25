@@ -65,6 +65,11 @@ part (ADR 0007).
     a free table. Written lines from `messages/`, no AI.
 11. **The game table** – the shared game framework in the room (ADR 0011): game box, players and watchers, turns,
     leaving, held chairs, *One more?*, the 2D game layer, and the first game, Spanish skitgubbe for two to five.
+11a. **The games hall** – (the owner's wish, 2026-12-25) a building of its own in town with a door like the café's, loud
+    in colour and light but never in tone: pinball, air hockey, shuffleboard and perhaps bowling, for guests together.
+    Starts with `/grill-with-docs`: how the hall looks, which game comes first (air hockey needs quick answers between
+    two phones, shuffleboard and bowling take turns and suit the room better), and whether items 20 (billiards) and 22
+    (pinball) move here from the café. The physics follow ADR 0012, one game per PR.
 12. **Accounts** – a name and a passkey, 18 and over (declared), its own ADR (what is kept, what happens when the key is
     lost); hosts named by the owner on their accounts (mute, move out, suspend); the privacy text says what is stored.
 13. **Table talk** – free text at a table (ADR 0010): the talk strip, bubbles over animals, the phone keyboard, the word

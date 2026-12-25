@@ -17,7 +17,7 @@ import {
 	type RoomSays,
 	type Sign,
 } from './protocol.js';
-import { describe, signName, signNews } from './words.js';
+import { describe, signName, signNews, TROUBLE } from './words.js';
 
 /** A lost guest is often back in a moment: only then do the others see it go. */
 const LOST_MS = 4000;
@@ -43,7 +43,8 @@ export interface Bubble {
 /** Something to notice in the picture itself, with one tap to answer it (Greeting.svelte). */
 export type Greeting = { readonly key: number } & (
 	| { readonly kind: 'alone' | 'served' }
-	| { readonly kind: 'invited'; readonly text: string }
+	| { readonly kind: 'note'; readonly text: string }
+	| { readonly kind: 'trouble'; readonly text: string; readonly again: string }
 	| { readonly kind: 'here'; readonly count: number; readonly look: GuestLook }
 	| { readonly kind: 'came' | 'wave' | 'raise'; readonly id: number; readonly look: GuestLook }
 );
@@ -121,6 +122,14 @@ export class Company {
 				this.line = s;
 				// alone again: nobody is left standing like a picture
 				if (s !== 'in' && s !== 'back') this.#empty();
+				if (s === 'back') this.tell(TROUBLE.back());
+				else if (s === 'in' || s === 'joining') {
+					if (this.greeting?.kind === 'trouble' || this.greeting?.kind === 'note') this.greeting = null;
+				} else {
+					this.news = TROUBLE[s]();
+					const again = s === 'elsewhere' ? m.room_here_instead() : m.room_retry();
+					this.greet({ kind: 'trouble', text: this.news, again });
+				}
 			},
 		});
 		document.addEventListener('visibilitychange', this.#wake);
@@ -164,6 +173,12 @@ export class Company {
 			this.paused = false;
 		});
 		return true;
+	}
+
+	/** Says something to the guest, in the live region and in the picture. */
+	tell(text: string): void {
+		this.news = text;
+		this.greet({ kind: 'note', text });
 	}
 
 	greet(greeting: Unkeyed<Greeting>): void {
@@ -263,7 +278,7 @@ export class Company {
 				this.closed = say.seats;
 				return;
 			case 'taken':
-				this.news = m.room_taken();
+				this.tell(m.room_taken());
 				this.#options.onTaken();
 				return;
 			case 'up':
@@ -275,7 +290,7 @@ export class Company {
 				return;
 			}
 			case 'reported':
-				this.news = say.ok ? m.room_reported() : m.room_not_reported();
+				this.tell(say.ok ? m.room_reported() : m.room_not_reported());
 		}
 	}
 

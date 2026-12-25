@@ -10,8 +10,10 @@
 		cup: boolean;
 		onsign: (sign: Sign) => void;
 		oninvite: () => void;
+		/** Tries to reach the room again. */
+		onretry: () => void;
 	}
-	let { greeting, cup, onsign, oninvite }: Props = $props();
+	let { greeting, cup, onsign, oninvite, onretry }: Props = $props();
 
 	const text = $derived.by(() => {
 		switch (greeting.kind) {
@@ -19,7 +21,8 @@
 				return m.greet_alone();
 			case 'served':
 				return m.greet_served();
-			case 'invited':
+			case 'note':
+			case 'trouble':
 				return greeting.text;
 			case 'here':
 				return greeting.count === 1
@@ -41,8 +44,10 @@
 			case 'alone':
 				return { label: m.invite_button(), act: oninvite };
 			case 'served':
-			case 'invited':
+			case 'note':
 				return null;
+			case 'trouble':
+				return { label: greeting.again, act: onretry };
 			case 'here':
 			case 'came':
 				return { label: m.gesture_wave(), act: wave };
@@ -61,8 +66,8 @@
 	});
 </script>
 
-<!-- For the eye and the thumb, and gone in a moment: the live region, the gestures and the invitation below the
-     picture say and do the same for the keyboard and screen readers. -->
+<!-- For the eye and the thumb, and gone in a moment: the live region, the gestures and the invitation in the
+     action sheet say and do the same for the keyboard and screen readers. -->
 <div class="greeting" aria-hidden="true">
 	<span>{text}</span>
 	{#if answer}
@@ -104,7 +109,6 @@
 
 	@keyframes arrive {
 		from {
-			opacity: 0;
 			transform: translateY(-0.5rem);
 		}
 	}
