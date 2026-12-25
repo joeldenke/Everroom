@@ -17,13 +17,14 @@ import {
 	type RoomSays,
 	type Sign,
 } from './protocol.js';
-import { describe, signName, signNews } from './words.js';
+import { describe, signName, signNews, TROUBLE } from './words.js';
 
 /** A lost guest is often back in a moment: only then do the others see it go. */
 const LOST_MS = 4000;
 /** The room takes one sign a second (room.ts). */
 const SIGN_MS = 1050;
 const GESTURE_MS = 2000;
+const GREETING_MS = 9000;
 
 export interface Other {
 	readonly id: number;
@@ -39,10 +40,25 @@ export interface Bubble {
 	readonly sign: Sign | typeof DOTS;
 }
 
+/** Something to notice in the picture itself, with one tap to answer it (Greeting.svelte). */
+export type Greeting = { readonly key: number } & (
+	| { readonly kind: 'alone' | 'served' }
+	| { readonly kind: 'note'; readonly text: string }
+	| { readonly kind: 'trouble'; readonly text: string; readonly again: string }
+	| { readonly kind: 'here'; readonly count: number; readonly look: GuestLook }
+	| { readonly kind: 'came' | 'wave' | 'raise'; readonly id: number; readonly look: GuestLook }
+);
+type Unkeyed<T> = T extends unknown ? Omit<T, 'key'> : never;
+
 export interface CompanyOptions {
 	readonly place: RoomPlace;
 	readonly look: GuestLook;
 	readonly storage: Storage | null;
+	/** The copy of the room an invitation leads to. */
+	readonly invited: number | null;
+	readonly cup: () => boolean;
+	/** The room says whether the guest has a cup, when it comes in. */
+	readonly onCup: (cup: boolean) => void;
 	/** What the guest is doing, or null when it has only just come in and done nothing yet. */
 	readonly where: () => Move | null;
 	/** The room kept the guest's place from moments ago. */
@@ -61,6 +77,9 @@ export class Company {
 	closed: readonly string[] = $state.raw([]);
 	bubbles: readonly Bubble[] = $state.raw([]);
 	blocked: readonly Blocked[] = $state.raw([]);
+	greeting: Greeting | null = $state.raw(null);
+	/** Which copy of the room the guest is in, for an invitation. */
+	copy: number | null = $state(null);
 	/** The latest thing that happened, for the live region. */
 	news = $state('');
 	/** A second's pause between signs. */
@@ -76,6 +95,7 @@ export class Company {
 	#look: GuestLook;
 	#draw: ((say: OthersSay) => void) | null = null;
 	#keys = 0;
+	#greeted = false;
 
 	constructor(options: CompanyOptions) {
 		this.#options = options;
@@ -86,12 +106,14 @@ export class Company {
 			place: options.place,
 			origin: location.origin,
 			open: options.open,
+			invited: options.invited,
 			hello: () => ({
 				t: 'hello',
 				key,
 				look: this.#look,
 				blocks: this.blocked.map((b) => b.tag),
 				move: options.where(),
+				cup: options.cup(),
 			}),
 			onSay: (say) => {
 				this.#hear(say);
@@ -100,6 +122,14 @@ export class Company {
 				this.line = s;
 				// alone again: nobody is left standing like a picture
 				if (s !== 'in' && s !== 'back') this.#empty();
+				if (s === 'back') this.tell(TROUBLE.back());
+				else if (s === 'in' || s === 'joining') {
+					if (this.greeting?.kind === 'trouble' || this.greeting?.kind === 'note') this.greeting = null;
+				} else {
+					this.news = TROUBLE[s]();
+					const again = s === 'elsewhere' ? m.room_here_instead() : m.room_retry();
+					this.greet({ kind: 'trouble', text: this.news, again });
+				}
 			},
 		});
 		document.addEventListener('visibilitychange', this.#wake);
@@ -122,6 +152,10 @@ export class Company {
 		this.#line.say({ t: 'move', move });
 	}
 
+	setCup(cup: boolean): void {
+		this.#line.say({ t: 'cup', cup });
+	}
+
 	setLook(look: GuestLook): void {
 		this.#look = look;
 		this.#line.say({ t: 'look', look });
@@ -130,6 +164,7 @@ export class Company {
 	/** Makes a gesture or says a kind phrase; false during the pause between two. */
 	sign(sign: Sign): boolean {
 		if (this.paused) return false;
+		this.greeting = null;
 		this.#line.say({ t: 'sign', sign });
 		this.#bubble(0, sign);
 		this.news = signNews(m.room_you(), sign);
@@ -138,6 +173,20 @@ export class Company {
 			this.paused = false;
 		});
 		return true;
+	}
+
+	/** Says something to the guest, in the live region and in the picture. */
+	tell(text: string): void {
+		this.news = text;
+		this.greet({ kind: 'note', text });
+	}
+
+	greet(greeting: Unkeyed<Greeting>): void {
+		const key = ++this.#keys;
+		this.greeting = { ...greeting, key };
+		this.#later(GREETING_MS, () => {
+			if (this.greeting?.key === key) this.greeting = null;
+		});
 	}
 
 	block(id: number): void {
@@ -181,7 +230,13 @@ export class Company {
 				for (const id of [...this.#seen.keys()]) if (!here.has(id)) this.#gone(id, false);
 				for (const g of say.guests) this.#came(g, false);
 				this.closed = say.closed;
+				this.copy = say.copy;
 				if (say.move) this.#options.onPlace(say.move);
+				this.#options.onCup(say.cup);
+				if (this.#greeted) return;
+				this.#greeted = true;
+				if (say.guests.length === 0) this.greet({ kind: 'alone' });
+				else this.greet({ kind: 'here', count: say.guests.length, look: say.guests[0].look });
 				return;
 			}
 			case 'came':
@@ -205,11 +260,17 @@ export class Company {
 				this.#change(say.id, { look: say.look });
 				this.#draw?.(say);
 				return;
+			case 'cup':
+				this.#change(say.id, { cup: say.cup });
+				this.#draw?.(say);
+				return;
 			case 'sign': {
 				const guest = this.#seen.get(say.id);
 				if (!guest) return;
 				this.#bubble(say.id, say.sign);
 				if (say.sign !== DOTS) this.news = signNews(describe(guest.look), say.sign);
+				if (say.sign === 'wave' || say.sign === 'raise')
+					this.greet({ kind: say.sign, id: say.id, look: guest.look });
 				this.#draw?.(say);
 				return;
 			}
@@ -217,7 +278,7 @@ export class Company {
 				this.closed = say.seats;
 				return;
 			case 'taken':
-				this.news = m.room_taken();
+				this.tell(m.room_taken());
 				this.#options.onTaken();
 				return;
 			case 'up':
@@ -229,7 +290,7 @@ export class Company {
 				return;
 			}
 			case 'reported':
-				this.news = say.ok ? m.room_reported() : m.room_not_reported();
+				this.tell(say.ok ? m.room_reported() : m.room_not_reported());
 		}
 	}
 
@@ -239,7 +300,10 @@ export class Company {
 		this.#lost.delete(guest.id);
 		const known = this.#seen.has(guest.id);
 		this.#seen.set(guest.id, { ...guest, at: performance.now() });
-		if (tell && !known) this.news = m.news_came({ guest: describe(guest.look) });
+		if (tell && !known) {
+			this.news = m.news_came({ guest: describe(guest.look) });
+			this.greet({ kind: 'came', id: guest.id, look: guest.look });
+		}
 		this.#draw?.({ t: 'came', guest });
 		this.#list();
 	}
@@ -251,6 +315,7 @@ export class Company {
 		this.#blocking.delete(id);
 		if (!guest) return;
 		this.#seen.delete(id);
+		if (this.greeting && 'id' in this.greeting && this.greeting.id === id) this.greeting = null;
 		this.bubbles = this.bubbles.filter((b) => b.id !== id);
 		if (tell) this.news = m.news_gone({ guest: describe(guest.look) });
 		this.#draw?.({ t: 'gone', id, lost: false });

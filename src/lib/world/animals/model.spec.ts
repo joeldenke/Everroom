@@ -7,7 +7,7 @@ describe('buildAnimal', () => {
 		it(`meshes the ${animal}: a whole, closed, guest-sized figure within the triangle budget`, () => {
 			const model = buildAnimal(animal);
 			const names = model.parts.map((p) => p.name).sort();
-			expect(names).toEqual(['body', 'head', 'legLeft', 'legRight', 'scarf', 'tail']);
+			expect(names).toEqual(['armLeft', 'armRight', 'body', 'head', 'legLeft', 'legRight', 'scarf', 'tail']);
 
 			let triangles = 0;
 			let top = -Infinity;

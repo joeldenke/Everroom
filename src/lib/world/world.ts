@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { isGesture, type Gesture, type Move, type Sign } from '../rooms/protocol.js';
 import type { CafeStage } from './cafe/stage.js';
+import { atCounter, cupPose, ORDER_SPOT, sipAt } from './coffee.js';
 import { follow, framing, type CameraPose } from './camera.js';
 import { lightAt } from './daylight.js';
 import { loadAnimal } from './animals/load.js';
@@ -57,6 +58,10 @@ export interface World {
 	stand(): void;
 	/** Walks the guest to a point on the floor, as a tap there does. */
 	go(to: Point): void;
+	/** In the café: walks to the counter for a cup of coffee, unless the guest sits at it already. */
+	order(): void;
+	/** Gives the guest a cup in its paw, or takes it away. */
+	setCup(cup: boolean): void;
 	setQuality(mode: QualityMode): void;
 	/** Dresses the guest as another animal or in another scarf, where it stands. */
 	setLook(look: GuestLook): void;
@@ -85,6 +90,8 @@ export interface WorldOptions {
 	readonly fromCafe?: boolean;
 	/** The guest walked through the door: into the café from the town, or out of it. */
 	readonly onDoor?: () => void;
+	/** The guest is at the counter for the coffee it ordered. */
+	readonly onServed?: () => void;
 	readonly reduced: boolean;
 	/** The guest's animal and scarf. */
 	readonly look: GuestLook;
@@ -101,9 +108,8 @@ export interface WorldOptions {
 
 /** A pin this near its spot (metres on the ground) has done its work and hides. */
 const PIN_NEAR = 5;
-/** Room for a pin's tip under the picture's top, and for the map button in its right corner (CSS pixels). */
+/** Room for a pin's tip under the picture's top (CSS pixels). */
 const PIN_TOP = 12;
-const PIN_RIGHT = 124;
 
 /** A press that moves less than this many CSS pixels is a tap, not a drag. */
 const TAP_SLOP = 10;
@@ -188,9 +194,14 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		const to = guest.mode === 'walking' ? guest.path.at(-1) : undefined;
 		return to ? { do: 'go', from, to: [to.x, to.z] } : { do: 'be', from };
 	};
+	/** On its way to the counter for a cup; going anywhere else forgets it. */
+	let ordering = false;
+	/** Seconds since the guest got its cup, or null without one. */
+	let cup: number | null = null;
 	/** Does something and tells the room, from where the guest was when it set off. */
 	const set = (next: Guest, move: Move): void => {
 		guest = next;
+		ordering = false;
 		options.onMove?.(move);
 		report();
 	};
@@ -309,6 +320,12 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		const steered = reins(guest, pull ?? (held.size > 0 ? heading : null), now);
 		if (steered) options.onMove?.(steered);
 		const guestMoved = guest !== before;
+		if (steered) ordering = false;
+		if (ordering && (guest.mode === 'standing' || guest.mode === 'sitting')) {
+			ordering = false;
+			if (atCounter(guest)) options.onServed?.();
+		}
+		if (cup !== null) cup += dt;
 		if (guestMoved) report();
 		reportNear();
 		// walking into the door is going through it, once
@@ -334,6 +351,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			}
 			guestFigure.update({
 				gesture,
+				cup: cup === null ? null : cupPose(guest, cup, guestMoved),
 				walking: guest.mode === 'walking' || (guestMoved && guest.mode === 'standing'),
 				stride: (guest.walked / ground.pace.stride) % 1,
 				sitting: seatedness(guest) > 0.5,
@@ -346,7 +364,8 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		fox?.update({ walking: false, stride: foxPhase, sitting: false, seatHeight: 0, reduced });
 
 		const othersMoved = others?.frame(now) ?? false;
-		const moving = guestMoved || cameraMoved || othersMoved || gesture !== null;
+		const drinking = guestFigure?.settling === true || (cup !== null && !reduced && sipAt(cup).reach > 0);
+		const moving = guestMoved || cameraMoved || othersMoved || gesture !== null || drinking;
 		stage.camera.position.set(pose.x, pose.y, pose.z);
 		stage.camera.lookAt(pose.tx, pose.ty, pose.tz);
 		if (moving) stage.invalidate();
@@ -366,10 +385,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			if (!visible) continue;
 			// kept inside the picture: a bubble is never cut off at the edge
 			const half = element.offsetWidth / 2 + 4;
-			const x = Math.min(
-				canvas.clientWidth - half - (typeof to === 'object' ? PIN_RIGHT : 0),
-				Math.max(half, ((over.x + 1) / 2) * canvas.clientWidth),
-			);
+			const x = Math.min(canvas.clientWidth - half, Math.max(half, ((over.x + 1) / 2) * canvas.clientWidth));
 			const y = Math.max(
 				element.offsetHeight + (typeof to === 'object' ? PIN_TOP : 4),
 				((1 - over.y) / 2) * canvas.clientHeight,
@@ -414,6 +430,14 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			set(standUp(guest), { do: 'be', from: spotOf(guest) });
 		},
 		go,
+		order() {
+			if (guest.mode !== 'sitting' || !atCounter(guest)) go(ORDER_SPOT);
+			ordering = true;
+		},
+		setCup(has) {
+			cup = has ? (cup ?? 0) : null;
+			stage.invalidate();
+		},
 		where,
 		place(move) {
 			// someone who was steering when the line broke stands where it was last heard of
