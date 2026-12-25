@@ -16,6 +16,38 @@ export interface CameraPose {
 	readonly yaw: number;
 }
 
+/** How the guest has turned the camera away from behind its animal, by dragging the picture. */
+export interface Swing {
+	/** Radians round the guest. */
+	readonly yaw: number;
+	/** Metres higher (or lower) than usual. */
+	readonly lift: number;
+	/** The finger is still down: the camera keeps up with it. */
+	readonly held: boolean;
+}
+export const NO_SWING: Swing = { yaw: 0, lift: 0, held: false };
+
+/** A drag as wide as this turns the camera once round. */
+const ROUND_PX = 900;
+const LIFT_PER_PX = 0.008;
+const LIFT = { min: -0.9, max: 1.6 } as const;
+/** Seconds to close most of the gap while dragging. */
+const HELD_EASE = 0.06;
+
+/** The picture follows the finger: dragging right turns the view to the left, dragging down looks from higher up. */
+export function drag(swing: Swing, dx: number, dy: number): Swing {
+	const yaw = turn(0, swing.yaw + (dx / ROUND_PX) * 2 * Math.PI);
+	return { yaw, lift: clamp(swing.lift + dy * LIFT_PER_PX, LIFT.min, LIFT.max), held: true };
+}
+
+/** While the guest walks and nobody drags, the camera comes home behind it. */
+export function settle(swing: Swing, walking: boolean, dt: number): Swing {
+	if (swing.held || !walking || (swing.yaw === 0 && swing.lift === 0)) return swing;
+	const k = Math.exp(-dt / 0.9);
+	const next = { yaw: swing.yaw * k, lift: swing.lift * k, held: false };
+	return Math.abs(next.yaw) + Math.abs(next.lift) < 0.002 ? NO_SWING : next;
+}
+
 /** Seconds for the camera to close most of the gap to its goal. */
 const EASE = 0.45;
 
@@ -26,7 +58,7 @@ const HURRY = 0.12;
 const SWING = 1.2;
 
 /** Metres the camera rises for each metre a wall or house keeps it from backing away, so it never sits on the neck. */
-const LIFT = 0.6;
+const RISE = 0.6;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const turn = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -60,14 +92,14 @@ function chooseYaw(guest: Guest, current: number): number {
 	return best;
 }
 
-function poseFrom(guest: Guest, yaw: number): CameraPose {
+function poseFrom(guest: Guest, yaw: number, lift = 0): CameraPose {
 	const { view } = guest.ground;
 	const head = 1.05 - 0.4 * seatedness(guest);
 	const back = room(guest, yaw);
 	const at = view.clamp(guest.x - Math.sin(yaw) * back, guest.z - Math.cos(yaw) * back);
 	return {
 		x: at.x,
-		y: clamp(head + view.up + (view.back - back) * LIFT, view.minY, view.maxY),
+		y: clamp(head + view.up + (view.back - back) * RISE + lift, view.minY, view.maxY),
 		z: at.z,
 		tx: guest.x + Math.sin(yaw) * view.ahead,
 		ty: head - 0.15,
@@ -85,18 +117,27 @@ function blocked(pose: CameraPose, guest: Guest): boolean {
 }
 
 /** The pose the camera settles into for this guest. */
-export function framing(guest: Guest): CameraPose {
-	return poseFrom(guest, chooseYaw(guest, guest.facing));
+export function framing(guest: Guest, swing: Swing = NO_SWING): CameraPose {
+	return poseFrom(guest, chooseYaw(guest, guest.facing) + swing.yaw, swing.lift);
 }
 
 /** One frame closer to the guest's framing; under reduced motion, straight there. */
-export function follow(current: CameraPose, guest: Guest, dt: number, reduced: boolean): CameraPose {
-	if (reduced) return framing(guest);
+export function follow(
+	current: CameraPose,
+	guest: Guest,
+	dt: number,
+	reduced: boolean,
+	swing: Swing = NO_SWING,
+): CameraPose {
+	if (reduced) return framing(guest, swing);
+	const ease = swing.held ? HELD_EASE : EASE;
 	// the yaw eases slower than the position, so walking round a table doesn't whip the view round
-	const kYaw = 1 - Math.exp(-dt / (EASE * 2.2));
-	const yaw = current.yaw + turn(current.yaw, chooseYaw(guest, current.yaw)) * kYaw;
-	const goal = poseFrom(guest, yaw);
-	const k = 1 - Math.exp(-dt / (blocked(current, guest) ? HURRY : EASE));
+	const kYaw = 1 - Math.exp(-dt / (swing.held ? ease : ease * 2.2));
+	// the way round a wall is chosen as if nobody had turned the camera; the guest's own turn is added to it
+	const goalYaw = chooseYaw(guest, current.yaw - swing.yaw) + swing.yaw;
+	const yaw = current.yaw + turn(current.yaw, goalYaw) * kYaw;
+	const goal = poseFrom(guest, yaw, swing.lift);
+	const k = 1 - Math.exp(-dt / (blocked(current, guest) ? Math.min(HURRY, ease) : ease));
 	const mix = (a: number, b: number): number => a + (b - a) * k;
 	return {
 		x: mix(current.x, goal.x),

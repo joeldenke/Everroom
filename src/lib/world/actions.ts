@@ -1,3 +1,15 @@
 // The names of the icons on the choices in the action sheet (ActionSheet.svelte) and on the picture's two buttons.
 export type ActionIconId =
-	'coffee' | 'sit' | 'stand' | 'invite' | 'guests' | 'door' | 'news' | 'animal' | 'more' | 'map' | 'back' | 'close';
+	| 'coffee'
+	| 'cards'
+	| 'sit'
+	| 'stand'
+	| 'invite'
+	| 'guests'
+	| 'door'
+	| 'news'
+	| 'animal'
+	| 'more'
+	| 'map'
+	| 'back'
+	| 'close';

@@ -33,13 +33,15 @@ still open.
   people. Anyone can take a free apron and put it down any time; it gives no power and no rank. Not a **Host**.
 - **Armchair** – a seat in a corner, at no table: a guest there joins no talk and cannot be spoken to, but sees the
   room and can make gestures.
-- **Game** – something played together at a table: a card game (Spanish skitgubbe first), patience with others
+- **Game** – something played together at a table: a card game (vändtia first), patience with others
   watching, a board game, billiards, or pinball at a machine (one at a time while others watch). Nothing is kept
   between games: no wins counted, no list of people's scores.
 - **Player** – a guest in a chair who takes part in the table's game. Leaving the chair leaves the game.
 - **Watcher** – a guest in a chair at a table who is not in its game: sees what lies openly on the table, never a
   hidden hand, and can still talk, point and give a tip. Not a spectator in a crowd; watchers sit at the table.
 - **Hand** – the cards only one player may see. Only the room knows every hand.
+- **Stock** – the face-down cards left to draw from (*leken*).
+- **Pile** – the cards laid on the table, the last on top (*högen*). To *turn* it is to put it out of the game.
 - **Queue** – the guests at a pinball machine's table waiting for their turn, in order. It ranks nobody.
 - **Room** – a space inside a café where guests are together at the same time (a reading room, a game room, a
   workshop). A room holds about twelve guests; when it is full, another copy of the same room opens, so nobody is
