@@ -11,6 +11,8 @@ declare global {
 		interface PageState {
 			/** The guest has just stepped out of the café, so in the town it stands on the café's steps. */
 			fromCafe?: boolean;
+			/** The place on the map in the café that the guest is on its way to. */
+			goTo?: import('./lib/world/townplan.js').LandmarkId | undefined;
 		}
 		// interface Platform {}
 	}

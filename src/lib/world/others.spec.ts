@@ -4,7 +4,8 @@ import { CAFE_GROUND } from './ground.js';
 import { createOthers } from './others.js';
 
 const look = { animal: 'fox', scarf: 'moss' } as const;
-const seen = (x: number, z: number) => ({ id: 7, look, move: { do: 'be', from: [x, z, 0] }, ago: 0 }) as const;
+const seen = (x: number, z: number) =>
+	({ id: 7, look, move: { do: 'be', from: [x, z, 0] }, cup: false, ago: 0 }) as const;
 
 it('draws a guest who comes, finds it under a tap, walks it on and lets it fade when it goes', async () => {
 	const scene = new THREE.Scene();

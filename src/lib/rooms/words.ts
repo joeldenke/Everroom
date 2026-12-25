@@ -15,6 +15,7 @@ const SCARF: Record<Scarf, () => string> = {
 export const GESTURE: Record<Gesture, () => string> = {
 	wave: m.gesture_wave,
 	nod: m.gesture_nod,
+	raise: m.gesture_raise,
 	clap: m.gesture_clap,
 	think: m.gesture_think,
 };
@@ -35,9 +36,19 @@ export const REASON: Record<Reason, () => string> = {
 const SIGNS: Record<Gesture, (to: { guest: string }) => string> = {
 	wave: m.news_wave,
 	nod: m.news_nod,
+	raise: m.news_raise,
 	clap: m.news_clap,
 	think: m.news_think,
 };
+
+/** What is wrong with the line to the room, and what the guest can do meanwhile. */
+export const TROUBLE = {
+	back: m.room_back,
+	full: m.room_full,
+	resting: m.room_resting,
+	elsewhere: m.room_elsewhere,
+	away: m.room_away,
+} as const;
 
 /** A guest in words, to start a sentence or a row with: "A hare in a fjord blue scarf". */
 export function describe(look: GuestLook): string {
