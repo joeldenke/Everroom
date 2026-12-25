@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { isGesture, type Gesture, type GuestSeen, type Move, type RoomSays } from '../rooms/protocol.js';
 import { loadAnimal } from './animals/load.js';
+import { cupPose, sipAt } from './coffee.js';
 import { createGuestFigure, GESTURE_S, overHead, type GuestFigure } from './figures.js';
 import type { Ground } from './ground.js';
 import { seatedness } from './guest.js';
@@ -10,7 +11,7 @@ import { scarfColour, type GuestLook } from './look.js';
 import { catchUp, heed, meet, tick, type Walker } from './walker.js';
 
 /** What the drawing needs to hear of the room. */
-export type OthersSay = Extract<RoomSays, { t: 'came' | 'gone' | 'move' | 'look' | 'sign' }>;
+export type OthersSay = Extract<RoomSays, { t: 'came' | 'gone' | 'move' | 'look' | 'cup' | 'sign' }>;
 
 export interface Others {
 	hear(say: OthersSay): void;
@@ -33,6 +34,8 @@ interface Shown {
 	opacity: number;
 	leaving: boolean;
 	gesture: { name: Gesture; t: number } | null;
+	/** Seconds since it got its cup, or null without one. */
+	cup: number | null;
 }
 
 export function createOthers(scene: THREE.Object3D, ground: Ground, reduced: boolean): Others {
@@ -58,7 +61,7 @@ export function createOthers(scene: THREE.Object3D, ground: Ground, reduced: boo
 			})
 			.catch(() => undefined);
 	};
-	const come = ({ id, look, move, ago }: GuestSeen): void => {
+	const come = ({ id, look, move, cup, ago }: GuestSeen): void => {
 		const before = shown.get(id);
 		if (before) undress(before);
 		const s: Shown = {
@@ -68,6 +71,8 @@ export function createOthers(scene: THREE.Object3D, ground: Ground, reduced: boo
 			opacity: before?.opacity ?? 0,
 			leaving: false,
 			gesture: null,
+			// not everyone lifts the cup at once
+			cup: cup ? id % 13 : null,
 		};
 		shown.set(id, s);
 		dress(id, s);
@@ -98,6 +103,11 @@ export function createOthers(scene: THREE.Object3D, ground: Ground, reduced: boo
 					s.look = say.look;
 					if (sameAnimal && s.figure) s.figure.setScarf(scarfColour(say.look.scarf));
 					else dress(say.id, s);
+					return;
+				}
+				case 'cup': {
+					const s = shown.get(say.id);
+					if (s) s.cup = say.cup ? 0 : null;
 					return;
 				}
 				case 'sign': {
@@ -137,7 +147,9 @@ export function createOthers(scene: THREE.Object3D, ground: Ground, reduced: boo
 				}
 				const { guest, glide } = s.walker;
 				const moved = guest !== before.guest;
-				changed ||= s.walker !== before;
+				if (s.cup !== null) s.cup += elapsed;
+				const sipping = s.cup !== null && !reduced && sipAt(s.cup).reach > 0;
+				changed ||= s.walker !== before || s.figure.settling || sipping;
 				s.figure.object.position.set(guest.x + glide.x, 0, guest.z + glide.z);
 				s.figure.object.rotation.y = guest.facing;
 				s.figure.update({
@@ -147,6 +159,7 @@ export function createOthers(scene: THREE.Object3D, ground: Ground, reduced: boo
 					seatHeight: guest.seat?.height ?? 0.46,
 					reduced,
 					gesture: s.gesture,
+					cup: s.cup === null ? null : cupPose(guest, s.cup, moved),
 				});
 			}
 			return changed;

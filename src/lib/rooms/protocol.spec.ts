@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { SEATS } from '../world/layout.js';
 import { TOWN_SEATS } from '../world/townplan.js';
 import {
+	invitedTo,
 	parseGuestSays,
 	parseInside,
 	parseOnlooker,
@@ -18,7 +19,9 @@ const look = { animal: 'hare', scarf: 'fjord' } as const;
 
 it('reads back what a guest writes', () => {
 	const says: GuestSays[] = [
-		{ t: 'hello', key, look, blocks: [key], move: { do: 'be', from: [0, 1, 2] } },
+		{ t: 'hello', key, look, blocks: [key], move: { do: 'be', from: [0, 1, 2] }, cup: true },
+		{ t: 'cup', cup: true },
+		{ t: 'sign', sign: 'raise' },
 		{ t: 'move', move: { do: 'go', from: [0, 0, 0], to: [1, 2] } },
 		{ t: 'move', move: { do: 'sit', from: [0, 0, 0], seat: SEATS[0].id } },
 		{ t: 'move', move: { do: 'steer', from: [0, 0, 0], dir: [0.6, -0.8] } },
@@ -33,7 +36,7 @@ it('reads back what a guest writes', () => {
 });
 
 it('reads a look through the window, and nothing that is not one', () => {
-	const guest = { id: 3, look, move: { do: 'be', from: [0, 0, 0] }, ago: 12 } as const;
+	const guest = { id: 3, look, move: { do: 'be', from: [0, 0, 0] }, cup: true, ago: 12 } as const;
 	expect(parseOnlooker(JSON.stringify({ key, blocks: [key] }))).toEqual({ key, blocks: [key] });
 	for (const bad of ['', '{}', JSON.stringify({ key, blocks: ['x'] }), JSON.stringify({ key: 'x', blocks: [] })])
 		expect(parseOnlooker(bad)).toBeNull();
@@ -42,13 +45,14 @@ it('reads a look through the window, and nothing that is not one', () => {
 });
 
 it('reads back what a room writes', () => {
-	const guest = { id: 3, look, move: { do: 'be', from: [0, 0, 0] }, ago: 12 } as const;
+	const guest = { id: 3, look, move: { do: 'be', from: [0, 0, 0] }, cup: true, ago: 12 } as const;
 	const says: RoomSays[] = [
-		{ t: 'room', you: 1, copy: 2, move: null, guests: [guest], closed: ['x'] },
+		{ t: 'room', you: 1, copy: 2, move: null, cup: true, guests: [guest], closed: ['x'] },
 		{ t: 'came', guest },
 		{ t: 'gone', id: 3, lost: true },
 		{ t: 'move', id: 3, move: guest.move },
 		{ t: 'look', id: 3, look },
+		{ t: 'cup', id: 3, cup: false },
 		{ t: 'sign', id: 3, sign: 'dots' },
 		{ t: 'closed', seats: [] },
 		{ t: 'taken', seat: 'x' },
@@ -72,7 +76,7 @@ it('refuses what is not from the fixed lists, out of the room or too long', () =
 		'{"t":"move","move":{"do":"sit","from":[0,0,0],"seat":"throne"}}',
 		'{"t":"move","move":{"do":"steer","from":[0,0,0],"dir":[5,0]}}',
 		'{"t":"look","look":{"v":1,"animal":"dragon","scarf":"moss"}}',
-		`{"t":"hello","v":2,"key":"${key}","look":{"v":1,"animal":"fox","scarf":"moss"},"blocks":[]}`,
+		`{"t":"hello","v":1,"key":"${key}","look":{"v":1,"animal":"fox","scarf":"moss"},"blocks":[]}`,
 		JSON.stringify({ t: 'sign', sign: 'wave', pad: 'x'.repeat(20_000) }),
 	];
 	for (const text of bad) expect(parseGuestSays(text, 'cafe'), text.slice(0, 80)).toBeNull();
@@ -85,4 +89,10 @@ it('knows which seats share a table', () => {
 	expect(tableOf('cafe', seat('armchairs'))).toBeNull();
 	expect(tableOf('town', seat('fountain'))).toBeNull();
 	expect(tableOf('cafe', null)).toBeNull();
+});
+
+it('reads which copy an invitation leads to', () => {
+	expect(invitedTo('?room=3')).toBe(3);
+	for (const search of ['', '?room=', '?room=0', '?room=9', '?room=1.5', '?room=x'])
+		expect(invitedTo(search)).toBeNull();
 });

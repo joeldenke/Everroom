@@ -17,18 +17,3 @@
 </svelte:head>
 
 <World place="town" ondoor={enter} />
-
-<p class="leave"><a href={resolve(localizeHref('/') as '/')}>{m.world_leave()}</a></p>
-
-<style>
-	.leave {
-		padding-block: 2rem 4rem;
-	}
-
-	a {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: 44px;
-		color: var(--linen);
-	}
-</style>

@@ -59,15 +59,29 @@ part (ADR 0007).
    `src/rooms/`, `src/lib/rooms/`), presence as intentions, others with a coarser mesh, gestures and kind phrases,
    block and report with the owner's page `/reports`, the 2D view, reconnecting, the calm *resting* message. The owner
    sets the secret `EVERROOM_DESK_PASSWORD` on the sandbox to open `/reports`.
-9. **Coffee** – order at the counter, carry the cup to a seat, sip, raise it to someone.
+9. ~~**Coffee**~~ – done: order at the counter, carry the cup to a seat, sip, raise it. Also arms that wave, greetings in
+   the picture with one tap to answer, and *Invite*, a link into the same room.
 10. **The host's dialogue** – the fox host greets, answers a few fixed choices, takes the coffee order and points out
     a free table. Written lines from `messages/`, no AI.
 11. **The game table** – the shared game framework in the room (ADR 0011): game box, players and watchers, turns,
     leaving, held chairs, *One more?*, the 2D game layer, and the first game, Spanish skitgubbe for two to five.
+11a. **The games hall** – (the owner's wish, 2026-12-25) a building of its own in town with a door like the café's, loud
+    in colour and light but never in tone: pinball, air hockey, shuffleboard and perhaps bowling, for guests together.
+    Starts with `/grill-with-docs`: how the hall looks, which game comes first (air hockey needs quick answers between
+    two phones, shuffleboard and bowling take turns and suit the room better), and whether items 20 (billiards) and 22
+    (pinball) move here from the café. The physics follow ADR 0012, one game per PR.
+11b. **The puzzle table** – a big jigsaw that stays out in the café for days: any guest lays a few pieces and walks on,
+    and the next one continues. A finished puzzle's picture hangs on the café wall. No names on who laid what.
+11c. **Conversation cards** – a deck of kind questions at a table (*Which food reminds you of childhood?*), drawn one at
+    a time, to help shy guests begin. Written cards from `messages/`, no AI. Answers in free text come with item 13.
+11d. **Fishing by the stream** – sit on the terrace or the quay beside someone and wait for a bite. Every fish goes back;
+    nothing is counted or collected.
 12. **Accounts** – a name and a passkey, 18 and over (declared), its own ADR (what is kept, what happens when the key is
     lost); hosts named by the owner on their accounts (mute, move out, suspend); the privacy text says what is stored.
 13. **Table talk** – free text at a table (ADR 0010): the talk strip, bubbles over animals, the phone keyboard, the word
     list, pace limits, report from a line, the three-reports mute and the owner's daily summary.
+13a. **The drawing cloth** – a paper tablecloth that everyone at the table draws on at once, also as a guessing game. Free
+    drawing counts as talk: it needs an account, and report, block and hosts apply from its first version.
 14. **Patience at the table** – one open hand, others watching and pointing at a card as a tip.
 15. **The race game** – the first board game, of the Ludo family, two to four, with dice from the room; board and
     pieces in 3D on the table.
@@ -78,6 +92,7 @@ part (ADR 0007).
 20. **The billiard table** – a game room in the café, eight-ball family for two, aiming on a phone, the shot decided
     in the room and replayed everywhere (ADR 0012).
 21. **The cabin** – a small house in the forest for at most six.
+21a. **The campfire** – by the cabin: put wood on the fire, grill sausages and look at the stars together.
 22. **Pinball** – one machine in the café by a high table, a queue, physics on the player's phone with the room
     checking the score, today's best with no name (ADR 0012).
 23. **Chess** – for two, no clock, no computer opponent.
@@ -88,6 +103,16 @@ part (ADR 0007).
     room's Durable Object with CPU, memory and step limits that fit the free tier; what a script says or shows counts
     as talk, so report, block and hosts apply, and a host can stop any script; blocks or templates first, since typing
     code on a phone is hard.
+
+26. **Playing music together** – a piano and a few simple instruments in the café whose notes always fit together, so
+    beginners sound good too. Quiet by default, and each guest can turn it off.
+27. **The garden** – a shared garden or greenhouse where guests water each other's plants. Nothing withers while someone
+    is away.
+28. **Seasons and holidays** – the town follows the year: snow and lights in December, Lucia, the midsummer pole, the
+    crayfish party, and a snowman built together on the square. Nothing to collect.
+29. **The flea market** – on the square, guests give away a scarf or a cup to someone. No money and nothing rare.
+30. **Quiz night** – the fox host reads written questions from `messages/` and the whole table answers as one team. No
+    table is ranked against another.
 
 ## Later
 Places and hubs on a map, private cabins for friends, friends who find each other again (both saying yes, no

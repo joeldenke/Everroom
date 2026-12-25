@@ -52,8 +52,8 @@ export const CAMERA_BOUNDS = { x: ROOM.x - 0.28, z: ROOM.z - 0.28, minY: 0.3, ma
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 const CAFE_VIEW: View = {
-	back: 2.4,
-	up: 0.85,
+	back: 3.2,
+	up: 1.2,
 	ahead: 1.4,
 	minY: CAMERA_BOUNDS.minY,
 	maxY: CAMERA_BOUNDS.maxY,

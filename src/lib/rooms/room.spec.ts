@@ -10,6 +10,7 @@ const hello = (extra: Partial<Extract<GuestSays, { t: 'hello' }>> = {}): Extract
 	look: { animal: 'fox', scarf: 'moss' },
 	blocks: [],
 	move: null,
+	cup: false,
 	...extra,
 });
 const at = (place: string, n = 0): string => {
@@ -160,6 +161,42 @@ describe('signs', () => {
 			(now) => room.hear(ids[0], sign('nod'), now).posts.length,
 		);
 		expect(sent).toEqual([1, 0, 1, 1, 1, 1, 0, 1]);
+	});
+});
+
+describe('coffee', () => {
+	const cup = (has: boolean): GuestSays => ({ t: 'cup', cup: has });
+
+	it('shows a cup to the others, and to whoever comes in later', () => {
+		const { room, ids } = cafe(2);
+		expect(room.hear(ids[0], cup(true), 0).posts).toEqual([
+			{ to: ids[1], say: { t: 'cup', id: ids[0], cup: true } },
+		]);
+		expect(room.hear(ids[0], cup(true), 0).posts).toEqual([]);
+		const { id, posts } = room.join(hello(), tag(3), 0);
+		expect(to(posts, id)).toMatchObject([{ cup: false, guests: [{ cup: true }, { cup: false }] }]);
+	});
+
+	it('is still there after a lost connection', () => {
+		const { room, ids } = cafe(1);
+		room.hear(ids[0], cup(true), 0);
+		room.leave(ids[0], true, 0);
+		const { id, posts } = room.join(hello(), tag(1), 1000);
+		expect(to(posts, id)).toMatchObject([{ t: 'room', cup: true }]);
+	});
+
+	it('can be raised only by a guest who has one', () => {
+		const { room, ids } = cafe(2);
+		expect(room.hear(ids[0], sign('raise'), 0).posts).toEqual([]);
+		room.hear(ids[0], cup(true), 0);
+		expect(to(room.hear(ids[0], sign('raise'), 0).posts, ids[1])).toMatchObject([{ sign: 'raise' }]);
+	});
+
+	it('is not served on the square', () => {
+		const room = new Room('town', 1);
+		const { id } = room.join(hello({ cup: true }), tag(1), 0);
+		room.hear(id, cup(true), 0);
+		expect(room.get(id)?.cup).toBe(false);
 	});
 });
 

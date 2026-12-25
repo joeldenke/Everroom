@@ -12,7 +12,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - The guest arrives at the south edge of the cobbled square of a small town (ADR 0009), turned so that the café's lit
   sign and door and the fountain are both in the first view, also on a phone. *Step inside* on the home page leads
   there, to `/town`.
-- *To the café*, a button in the picture, walks the guest to the café's door and in; it is hidden near the door.
+- *Into the café* in the action sheet walks the guest to the café's door and in.
 - Inside, the fox host stands by the counter: a few written lines (from `messages/`, no AI, no chat) to welcome and
   point at a free chair. Real hosts are guests.
 - Day and night follow the guest's own clock: day from 07:00 until 18:00, the lamp-lit evening the rest of the time.
@@ -37,7 +37,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **The café is one of the doors.** Walking up to its door goes in (to `/cafe`); inside, walking back out through
   the door, or *Step out onto the square*, comes out on its steps. The other houses are closed for now.
 - **Finding the way:** signs with a name float over the roofs of the café, the terrace and the forest, seen from afar
-  and past houses; one hides when the guest is near. *Map* in the picture's corner opens a paper map of the town, drawn
+  and past houses; one hides when the guest is near. *Map* in the picture opens a paper map of the town, drawn
   from `townplan.ts` (roofs, streets with their names, trees, the stream), with the guest as an arrow. Tapping a sign, or a place on the map or in its list, walks there.
 - **On the square:** strings of small lamps along its west and east sides, tubs of flowers, water falling in the
   fountain and lanterns by the café's door; in the evening every light has
@@ -46,11 +46,12 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   evening. Behind them stands the café's room in simple shapes (`town/inside.ts`), its furniture where it is inside
   (`layout.ts`), with the fox host at the counter and **the guests who are really there**, walking and sitting: shapes
   and colours, no details. From the square within 16 m, the page asks the café every ten seconds who is in the copy a
-  newcomer would step into. Blocks hold through the glass, both ways. The 2D view says how many are inside, and the
-  privacy line under *Together here* says that the café can be seen into.
+  newcomer would step into. Blocks hold through the glass, both ways. Without the 3D view the page says how many are inside, and the
+  privacy line in the action sheet says that the café can be seen into.
 - **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
-  tree trunks so it never hides the guest.
+  tree trunks so it never hides the guest. It stays well back (about 5 m in town, 3 m in the café): by a wall it
+  swings round and rises rather than closing in.
 - **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, homes' windows dark; in the
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
   cobbles (the four nearest are real lights, and the café's door while the guest is on the square). The café's
@@ -70,7 +71,17 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - Tapping a chair walks the guest to its side and sits it down; tapping anywhere else walks towards it, around the
   furniture. Tapping elsewhere while seated stands up first. Arrow keys walk and turn; the guest slides along
   furniture. Standing up leaves the guest beside the chair.
-- Picture quality (Auto, Low, Medium, High) is a choice under the list of places.
+- Picture quality (Auto, Low, Medium, High) is a choice in the action sheet, under *More*.
+
+## The action sheet
+- The picture fills the screen and nothing lies below it. It has the stick, *Map* and one main button, *Do something*.
+- *Do something* opens a sheet from the bottom with every choice as a large tile, the place still in sight above:
+  gestures (and kind phrases at a table), the place's main thing first (*Have a coffee*, *Into the café*), sit down
+  (seated: stand up or change seat), invite, guests, the way out, change animal and *More* (how to walk, picture quality, leave Everroom).
+  Seats, guests and *More* are pages of the same sheet, with a way back. The first page fits a small phone unscrolled.
+- A choice closes the sheet, so the guest sees it happen. So do Escape and a tap beside it.
+- *Map* is in the café too: choosing a place there leads out through the door and on to it.
+- The sheet is also the 2D view: without 3D, the words for what happens take the picture's place and the buttons stay.
 
 ## Moving
 - Tap where to go and the guest walks there; tap a chair to sit down. A calm camera from above and behind follows,
@@ -129,6 +140,12 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Who is who:** without names, a guest is its look in words (*A hare in a fjord blue scarf*). The page lists the
   guests here and where they sit. Tapping a guest, in 3D or in the list, opens *Block* and *Report*.
 - **Another tab:** the same guest in a second tab takes over; the first tab says so and offers to come back.
+- **Seen in the picture:** when a guest comes in, waves or raises a cup, a line at the top of the picture says so for
+  nine seconds with one tap to answer (*Wave back*). Arriving, it says who is already here, or offers an invitation.
+  It only repeats what the live region and the action sheet have.
+- **Invite** shares a link to the very copy the guest is in (`/cafe?room=2`), with the phone's own sheet or by copying
+  it. Whoever opens it comes to that copy while it has a place, otherwise to another. The link says nothing about who
+  sent it, and needs no account.
 - A guest who loses the connection fades out after a few seconds; coming back within two minutes puts them back where
   they were (in their chair, with their hand of cards). A phone that goes silent counts as lost within about two
   minutes, and the place is kept from then.
@@ -138,6 +155,10 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 ## Coffee (roadmap 9)
 - A guest orders at the counter, carries the cup to a seat and drinks: a sip now and then, and the cup can be raised
   to someone. The cup stands on the table while the guest plays. It costs nothing, and nothing is counted or earned.
+- *Have a coffee* walks the guest to the counter beside the fox host, who hands it a cup (from a stool there, at once).
+  The guest holds it in a paw, sets it on the table when it sits at one or on the counter, and sips by itself.
+  *Raise your cup* is a gesture for a guest with a cup. The cup can be put down, and stays in the café when the guest
+  walks out.
 - No account is needed, and everything can be done from the 2D view too.
 
 ## The host's dialogue (roadmap 10)

@@ -32,13 +32,14 @@ export function changes(before: ReadonlyMap<number, GuestSeen>, now: readonly Gu
 	const here = new Set(now.map((g) => g.id));
 	for (const id of before.keys()) if (!here.has(id)) says.push({ t: 'gone', id, lost: false });
 	for (const guest of now) {
-		const { id, look, move } = guest;
+		const { id, look, move, cup } = guest;
 		const old = before.get(id);
 		if (!old) {
 			says.push({ t: 'came', guest });
 			continue;
 		}
 		if (old.look.animal !== look.animal || old.look.scarf !== look.scarf) says.push({ t: 'look', id, look });
+		if (old.cup !== cup) says.push({ t: 'cup', id, cup });
 		if (JSON.stringify(old.move) !== JSON.stringify(move)) says.push({ t: 'move', id, move });
 	}
 	return says;
