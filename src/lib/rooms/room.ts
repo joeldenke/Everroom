@@ -384,14 +384,17 @@ export class Room {
 		return [{ to: me.id, say: { t: 'table', at, table, event: null } }];
 	}
 
-	/** Those who no longer have a chair at a game table leave its game; an empty table is cleared. */
+	/** Those who no longer have a chair at a game table leave its game; a table nobody plays at is cleared. */
 	#tidy(now: number): void {
 		for (const [at, table] of this.#tables) {
 			const there = this.#at(at);
 			let next = table;
 			const guests = table.phase === 'open' ? [] : table.phase === 'proposed' ? table.joined : table.players;
 			for (const g of guests) if (!there.includes(g)) next = left(next, g, now);
-			if (there.length === 0 || next.phase === 'open') this.#tables.delete(at);
+			// how a game ended is for those who played it: not for the next guest at the table
+			const here = there.filter((id) => this.#members.get(id)?.heldUntil === null);
+			const stale = next.phase === 'over' && !next.players.some((g) => here.includes(g));
+			if (there.length === 0 || next.phase === 'open' || stale) this.#tables.delete(at);
 			else this.#tables.set(at, next);
 		}
 	}

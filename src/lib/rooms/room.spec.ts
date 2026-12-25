@@ -342,6 +342,14 @@ describe('a game table', () => {
 		expect(room.tables().size).toBe(0);
 	});
 
+	it('forgets a game that is over once none of its players is there to see it', () => {
+		const { room, ids } = playing(2, 1);
+		room.hear(ids[2], place(5), 10);
+		room.hear(ids[1], up, 20);
+		expect(table(room.leave(ids[0], true, 21), ids[2])).toMatchObject({ table: { phase: 'open' } });
+		expect(room.tables().size).toBe(0);
+	});
+
 	it('waits two minutes for a player who lost the connection', () => {
 		const { room, ids } = playing();
 		expect(table(room.leave(ids[0], true, 20), ids[1])).toBeUndefined();

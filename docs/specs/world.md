@@ -271,6 +271,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - The room decides the shot, and every phone replays it. The others see the shot, not the aiming. How it stands is written at
   the top of the picture, with nothing to press.
 - Under reduced motion a shot shows where the pucks end, without the glide.
+- How a match ended is shown as long as one of its players is at the board; the next guest finds it free.
 - A player who leaves the board leaves the game. It goes on while two sides are left, otherwise it ends with no winner.
   Three minutes on one turn lets the others *let them sit out*.
 
