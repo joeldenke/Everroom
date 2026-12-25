@@ -45,6 +45,10 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
     owner's direction, 2026-12-22): low wooden houses, the stream with its bridge and the café terrace, pictures of
     the square and the stream (`npm run render:town`, `docs/art/`), and in the walkable town the pictures' climbing
     roses, flower boxes, café sign and setts in arcs.
+7g. **Good news on the square** – *started:* the placard and the notice board with five made-up examples
+    (`docs/specs/world.md`), for the owner to feel whether it belongs. Left, once the owner says yes and starting with
+    `/grill-with-docs` and an ADR: a daily job that fetches from open Swedish sources, the owner picking five on the
+    phone (no AI), sources named and linked, their terms checked, and what English guests read.
 
 **Together, talking and playing (decided by the owner 2026-12-22):** `docs/specs/world.md` (*Together in a room*, *Coffee*,
 *The host's dialogue*, *Talking*, *Games*, *Free-tier budget*), ADR 0010 (talk), 0011 (game framework), 0012 (billiards

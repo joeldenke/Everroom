@@ -71,6 +71,22 @@ test('the map shows the town and walks the guest to a place', async ({ page }) =
 	await expect(page.getByRole('status')).toHaveText('Du står i stan.', { timeout: 60_000 });
 });
 
+test('the good news on the square can be read from the page and found on the map', async ({ page }) => {
+	await page.goto('/town');
+	await page.getByRole('button', { name: 'Läs dagens goda nyheter' }).click({ timeout: 60_000 });
+	const news = page.getByRole('dialog', { name: 'Goda nyheter' });
+	await expect(news.getByRole('heading', { name: 'Uttern är tillbaka i ån' })).toBeInViewport();
+	await expect(news.getByRole('heading', { name: 'Goda nyheter' })).toBeInViewport();
+	await expect(news.getByRole('article')).toHaveCount(5);
+	const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+	expect(results.violations).toEqual([]);
+	await news.getByRole('button', { name: 'Stäng nyheterna' }).click();
+	await expect(news).toBeHidden();
+	await page.getByRole('button', { name: 'Karta' }).click({ timeout: 60_000 });
+	await page.getByRole('dialog', { name: 'Karta' }).getByRole('button', { name: 'Goda nyheter' }).click();
+	await expect(news).toBeVisible();
+});
+
 test('without WebGL the town is still there as a list, door included', async ({ page }) => {
 	await page.addInitScript(() => {
 		const original: unknown = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value;
