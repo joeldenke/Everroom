@@ -7,6 +7,7 @@ import { QUIET_MS, type Ask, type Table } from './tables.js';
 const tag = (n: number): string => String(n).padStart(32, '0');
 const hello = (blocks: string[] = []): Extract<GuestSays, { t: 'hello' }> => ({
 	t: 'hello',
+	cup: false,
 	key: tag(99),
 	look: { animal: 'fox', scarf: 'moss' },
 	blocks,
@@ -38,6 +39,7 @@ function cafe(tables: (readonly [string, Table])[] = []) {
 		look: { animal: 'fox', scarf: 'moss' },
 		move: i < 3 ? { do: 'sit', from: [0, 0, 0], seat: chairs[i] } : { do: 'be', from: [0, 0, 0] },
 		since: 0,
+		cup: false,
 		blocks: [],
 		signs: [],
 		reports: 0,

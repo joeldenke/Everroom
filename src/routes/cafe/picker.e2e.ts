@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { stayAlone } from '../alone.js';
+import { choose, stayAlone } from '../alone.js';
 
 test.beforeEach(({ page }) => stayAlone(page));
 
@@ -44,7 +44,7 @@ test('the guest changes animal from inside the café, or thinks better of it', a
 	await page.goto('/cafe');
 	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
 
-	await page.getByRole('button', { name: 'Byt djur eller halsduk' }).click();
+	await choose(page, 'Byt djur');
 	const dialog = page.getByRole('dialog', { name: 'Vem är du i dag?' });
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByRole('radio', { name: 'Räv', exact: true })).toBeChecked();
@@ -54,7 +54,7 @@ test('the guest changes animal from inside the café, or thinks better of it', a
 	await expect(dialog).toBeHidden();
 	expect(JSON.parse((await stored(page)) ?? 'null')).toMatchObject({ animal: 'fox', scarf: 'orchid' });
 
-	await page.getByRole('button', { name: 'Byt djur eller halsduk' }).click();
+	await choose(page, 'Byt djur');
 	await dialog.getByRole('radio', { name: 'Grävling' }).check();
 	await dialog.getByRole('radio', { name: 'Lampgul' }).check();
 	await dialog.getByRole('button', { name: 'Klar' }).click();
@@ -85,7 +85,7 @@ test('the English picker speaks English', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Who are you today?' })).toBeVisible();
 	await page.getByRole('radio', { name: 'Fox' }).check();
 	await page.getByRole('button', { name: 'Step inside' }).click();
-	await expect(page.getByRole('button', { name: 'Change animal or scarf' })).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByRole('button', { name: 'Do something' })).toBeVisible({ timeout: 30_000 });
 });
 
 test('a browser that keeps nothing still lets the guest choose, and says so', async ({ page }) => {
@@ -107,7 +107,7 @@ test('the picker has no accessibility violations, on the page or in its dialog (
 
 	await page.getByRole('button', { name: 'Kliv in' }).click();
 	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
-	await page.getByRole('button', { name: 'Byt djur eller halsduk' }).click();
+	await choose(page, 'Byt djur');
 	await expect(page.getByRole('dialog')).toBeVisible();
 	expect((await axe(page)).violations).toEqual([]);
 });

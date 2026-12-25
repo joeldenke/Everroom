@@ -3,12 +3,11 @@
 	// own cards or board load when it starts.
 	import { m } from '../paraglide/messages.js';
 	import type { Company } from './company.svelte.js';
-	import Rules from './Rules.svelte';
 	import { GAMES, QUIET_MS, type GameMove } from './tables.js';
 
 	interface Props {
 		company: Company;
-		/** Laid over the 3D picture: small, and only what is needed now. The rules are then in the menu. */
+		/** Laid over the 3D picture: small, and only what is needed now. Proposing and the rules are in the action sheet. */
 		over: boolean;
 	}
 	let { company, over }: Props = $props();
@@ -51,23 +50,12 @@
 </script>
 
 <section aria-labelledby="game" class:over class:playing={table?.stage === 'playing'}>
-	<h2 id="game">{table ? m.vandtia_name() : m.game_heading()}</h2>
+	<h2 id="game">{m.vandtia_name()}</h2>
 	{#if company.line === 'back'}
 		<p>{m.room_back()}</p>
 	{/if}
 
-	{#if !table}
-		{#if !over}<p>{m.game_intro()}</p>{/if}
-		<button
-			type="button"
-			class="main"
-			onclick={() => {
-				company.ask({ do: 'propose', game: 'vandtia' });
-			}}
-		>
-			{m.game_propose()}
-		</button>
-	{:else if table.stage === 'proposed'}
+	{#if table?.stage === 'proposed'}
 		<p>{table.by === me ? m.game_proposed_you() : m.game_proposed({ guest: nameOf(table.by) })}</p>
 		<h3 id="game-who">{m.game_who()}</h3>
 		<ul aria-labelledby="game-who">
@@ -113,7 +101,7 @@
 				<p class="soft">{m.game_full()}</p>
 			{/if}
 		</div>
-	{:else if table.stage === 'playing' && table.view}
+	{:else if table?.stage === 'playing' && table.view}
 		{@const view = table.view}
 		{#if !plays}<p class="soft">{m.game_watching()}</p>{/if}
 		<!-- For the eye, next to the cards; the live region (Together) says the same. -->
@@ -144,7 +132,7 @@
 				{/each}
 			</div>
 		{/if}
-	{:else if table.outcome}
+	{:else if table?.outcome}
 		{@const { order, last } = table.outcome}
 		<h3>{m.game_over()}</h3>
 		{#if last === null}
@@ -175,8 +163,6 @@
 			</button>
 		{/if}
 	{/if}
-
-	{#if !over}<Rules />{/if}
 </section>
 
 <style>
@@ -204,11 +190,6 @@
 		padding: 0.6rem 0.75rem;
 		border-radius: 1rem;
 		background: rgb(15 24 19 / 0.85);
-	}
-
-	.over:not(.playing):has(> button:only-of-type):not(:has(p, h3)) {
-		padding: 0;
-		background: none;
 	}
 
 	.over h2 {

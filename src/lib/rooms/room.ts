@@ -2,8 +2,10 @@
 // (src/rooms/room-object.ts keeps the connections and calls this): every method returns what to send to whom.
 import {
 	DOTS,
+	HELD_MS,
 	isPhrase,
 	ROOMS,
+	servesCoffee,
 	tableOf,
 	type GuestSays,
 	type GuestSeen,
@@ -18,7 +20,7 @@ import { ask, GAMES, leaveTable, waitingAt, type Ask, type Table } from './table
 import type { GuestLook } from '../world/look.js';
 
 /** How long a lost guest's place (and chair) is kept. */
-export const HELD_MS = 2 * 60_000;
+export { HELD_MS };
 /** A gesture or phrase a second, five in ten seconds (the pace of talk, spec *Talking*). */
 const SIGN_GAP = 1000;
 const SIGN_WINDOW = 10_000;
@@ -41,6 +43,7 @@ export interface Member {
 	readonly move: Move;
 	/** When the move began. */
 	readonly since: number;
+	readonly cup: boolean;
 	readonly blocks: readonly string[];
 	readonly signs: readonly SignMade[];
 	readonly reports: number;
@@ -138,6 +141,7 @@ export class Room {
 			look: hello.look,
 			move,
 			since,
+			cup: servesCoffee(this.place) && (hello.cup || earlier?.cup === true),
 			blocks: hello.blocks.filter((b) => b !== tag),
 			signs: earlier?.signs ?? [],
 			reports: earlier?.reports ?? 0,
@@ -160,6 +164,7 @@ export class Room {
 				you: id,
 				copy: this.copy,
 				move: hello.move ? null : kept && me.move,
+				cup: me.cup,
 				guests: this.#seenBy(me).map((m) => this.#seen(m, now)),
 				closed: this.closedFor(me),
 			},
@@ -183,6 +188,10 @@ export class Room {
 			case 'look':
 				this.#members.set(id, { ...me, look: say.look });
 				return { posts: this.#toSeers(me, { t: 'look', id, look: say.look }) };
+			case 'cup':
+				if (!servesCoffee(this.place) || say.cup === me.cup) return { posts: [] };
+				this.#members.set(id, { ...me, cup: say.cup });
+				return { posts: this.#toSeers(me, { t: 'cup', id, cup: say.cup }) };
 			case 'sign':
 				return { posts: this.#sign(me, say.sign, now) };
 			case 'ask':
@@ -336,7 +345,7 @@ export class Room {
 	}
 
 	#seen(m: Member, now: number): GuestSeen {
-		return { id: m.id, look: m.look, move: m.move, ago: Math.max(0, now - m.since) };
+		return { id: m.id, look: m.look, move: m.move, cup: m.cup, ago: Math.max(0, now - m.since) };
 	}
 
 	/** The guests here that `me` sees, and who see `me`: hiding always goes both ways. */
@@ -371,6 +380,7 @@ export class Room {
 	#sign(me: Member, sign: Sign, now: number): Post[] {
 		const table = tableOf(this.place, seatOf(me));
 		if (isPhrase(sign) && table === null) return [];
+		if (sign === 'raise' && !me.cup) return [];
 		const recent = me.signs.filter((s) => now - s.at < SIGN_WINDOW);
 		if (recent.length >= SIGNS_IN_WINDOW || recent.some((s) => now - s.at < SIGN_GAP)) return [];
 		this.#members.set(me.id, { ...me, signs: [...me.signs, { sign, at: now }].slice(-SIGNS_KEPT) });

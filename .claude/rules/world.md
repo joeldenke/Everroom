@@ -7,7 +7,7 @@ paths:
 # World (the town and the café)
 
 - Logic (`layout`, `townplan`, `fronts`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`,
-  `look`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`,
+  `look`, `coffee`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`,
   `others.ts`, `preview.ts` and the glue `world.ts` draw.
 - Walking, paths, seats and the camera take a `Ground` (`ground.ts`); never reach for the café's `FOOTPRINTS` or
   `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees, benches, the stream
@@ -23,9 +23,8 @@ paths:
 - Pictures of the world (`clearing/`) are taken in `clearing/studio.ts`, the one source of their sky, materials,
   exposure and bloom; a new picture is a `Still`, never its own renderer. Compare its brightness with
   `static/clearing/` before showing it.
-- Every action in the canvas also exists in the 2D list of places (`World.svelte`), the doors included; e2e tests use
-  the list, never WebGL frame rates or pixels. The list is in the menu when there is 3D (`openMenu`).
-  Walks in e2e start near their goal (software WebGL is slow). Tests of the world call `stayAlone`: every
+- Every choice lives in the action sheet (`ActionSheet.svelte`), the doors and seats included: never a new button over
+  or under the picture; only a game under way at the guest's table lies over it (`GameTable.svelte`). It is the 2D view too; e2e tests use it (`alone.ts`: `choose`, `findSeat`), never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow). Tests of the world call `stayAlone`: every
   test running at once shares the rooms; guests meet only in `together.e2e.ts`.
 - The world is built only into the sandbox and previews (`src/lib/sandbox.ts`, ADR 0008): gate anything that leads
   into it with `__EVERROOM_WORLD__`; the e2e checks build with `EVERROOM_WORLD=1`.

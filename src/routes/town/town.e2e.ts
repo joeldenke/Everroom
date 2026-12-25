@@ -1,11 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { openMenu, stayAlone } from '../alone.js';
+import { choose, findSeat, stayAlone } from '../alone.js';
 
 test.beforeEach(async ({ page }) => {
 	await stayAlone(page);
-	// the world is drawn by software WebGL here: loading and walking take most of the default 30 s
-	test.slow();
+	// the world is drawn by software WebGL here, a screenful of it, and GitHub's runners need several times what a
+	// cloud session does: loading two places and walking between them took more than 90 s there
+	test.setTimeout(240_000);
 	await page.addInitScript(() => {
 		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'hare', scarf: 'fjord' }));
 	});
@@ -16,8 +17,6 @@ test('the home page leads into the town', async ({ page }) => {
 	await page.getByRole('link', { name: 'Kliv in' }).click();
 	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });
 	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
-	await openMenu(page);
-	await expect(page.getByText('Du har kommit till torget')).toBeVisible();
 });
 
 test('the English home page leads into the English town', async ({ page }) => {
@@ -32,32 +31,27 @@ test('the town is drawn in 3D, described for screen readers', async ({ page }) =
 	await expect(page.getByRole('img', { name: /Staden i 3D/ })).toBeVisible();
 	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
 	await expect(page.locator('canvas')).toHaveAttribute('width', /\d+/);
-	await expect(page.getByRole('button', { name: 'Byt djur eller halsduk' })).toBeVisible();
 });
 
 test('a guest steps out of the café and sits down on a bench by the fountain', async ({ page }) => {
 	await page.goto('/cafe');
-	await openMenu(page);
-	await page.getByRole('button', { name: 'Gå ut på torget' }).click();
+	await choose(page, 'Gå ut på torget');
 	// leaving the café's world for the town's takes a while under software WebGL
 	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
 	// the guest stands on the café's steps, a few metres from the fountain
-	await openMenu(page);
-	await page
-		.getByRole('list', { name: 'Bänkarna runt fontänen', exact: true })
-		.getByRole('button', { name: 'Plats 1' })
-		.click();
+	await (await findSeat(page, 'Bänkarna runt fontänen', 'Plats 1')).click();
 	await expect(page.getByRole('status')).toHaveText('Du sitter: Bänkarna runt fontänen, plats 1.', {
 		timeout: 60_000,
 	});
-	await page.getByRole('button', { name: 'Res dig' }).click();
+	await choose(page, 'Res dig');
 	await expect(page.getByRole('status')).toHaveText('Du står i stan.', { timeout: 10_000 });
 });
 
-test('the button in the picture walks a guest into the café', async ({ page }) => {
+test('the action sheet walks a guest into the café', async ({ page }) => {
 	await page.goto('/town');
-	await page.getByRole('button', { name: 'Till kaféet' }).click({ timeout: 60_000 });
+	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
+	await choose(page, 'Gå in på kaféet');
 	await expect(page).toHaveURL(/\/cafe\/?$/, { timeout: 80_000 });
 });
 
@@ -86,18 +80,12 @@ test('without WebGL the town is still there as a list, door included', async ({ 
 	});
 	await page.goto('/town');
 	await expect(page.getByText('Din webbläsare kan inte visa staden i 3D')).toBeVisible({ timeout: 30_000 });
-	await page
-		.getByRole('list', { name: 'Bänkarna på Storgatan', exact: true })
-		.getByRole('button', { name: 'Plats 2' })
-		.click();
+	await (await findSeat(page, 'Bänkarna på Storgatan', 'Plats 2')).click();
 	await expect(page.getByRole('status')).toHaveText('Du sitter: Bänkarna på Storgatan, plats 2.');
 	// the terrace over the stream has tables, each its own list of chairs
-	await page
-		.getByRole('list', { name: 'Bordet mitt på bryggan', exact: true })
-		.getByRole('button', { name: 'Plats 4' })
-		.click();
+	await (await findSeat(page, 'Bordet mitt på bryggan', 'Plats 4')).click();
 	await expect(page.getByRole('status')).toHaveText('Du sitter: Bordet mitt på bryggan, plats 4.');
-	await page.getByRole('button', { name: 'Gå in på kaféet' }).click();
+	await choose(page, 'Gå in på kaféet');
 	await expect(page).toHaveURL(/\/cafe\/?$/);
 });
 

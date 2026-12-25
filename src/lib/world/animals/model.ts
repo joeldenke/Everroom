@@ -22,6 +22,7 @@ export interface AnimalModel {
 	readonly parts: readonly PartMesh[];
 	readonly eyes: readonly EyeSpec[];
 	readonly nose: AnimalSpec['nose'];
+	readonly paw: AnimalSpec['paw'];
 }
 
 /** Metres between occlusion samples along the normal. */
@@ -59,7 +60,7 @@ export function buildAnimal(animal: Animal, coarse = false): AnimalModel {
 		}
 		return { name: part.name, pivot: part.pivot, ...mesh, colors };
 	});
-	return { animal, parts, eyes: spec.eyes, nose: spec.nose };
+	return { animal, parts, eyes: spec.eyes, nose: spec.nose, paw: spec.paw };
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));

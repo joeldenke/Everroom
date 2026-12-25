@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { onMount, tick } from 'svelte';
+	import ActionIcon from './ActionIcon.svelte';
+	import ActionSheet from './ActionSheet.svelte';
+	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { ENTRANCE, PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
-	import LanguageSwitch from '../LanguageSwitch.svelte';
 	import Picker from './Picker.svelte';
 	import type { Company } from '../rooms/company.svelte.js';
-	import type { Move, Reason, Sign } from '../rooms/protocol.js';
+	import { invitedTo, type Move, type Reason, type Sign } from '../rooms/protocol.js';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
 	import LandmarkIcon from './LandmarkIcon.svelte';
@@ -23,6 +24,7 @@
 		TOWN_PLACES,
 		TOWN_SEATS,
 		type Landmark,
+		type LandmarkId,
 		type TownPlaceId,
 	} from './townplan.js';
 	import type { GuestView, World, WorldPlace } from './world.js';
@@ -30,12 +32,14 @@
 	interface Props {
 		/** Where the guest is: the town or the café. */
 		place: WorldPlace;
-		/** The guest went through the café's door (in from the town, or out of the café). */
-		ondoor: () => void;
+		/** The guest went through the café's door (in from the town, or out of the café, there perhaps on its way to a place). */
+		ondoor: (to?: LandmarkId) => void;
 	}
 	let { place, ondoor }: Props = $props();
 	// in the town, a guest who has just come out of the café stands on its steps
 	let fromCafe = false;
+	/** Where the map in the café sent the guest. */
+	let sentTo: Landmark | undefined;
 
 	const placeName: Record<PlaceId | TownPlaceId, () => string> = {
 		doorTable: m.place_doorTable,
@@ -65,20 +69,14 @@
 			view: m.cafe_view_label,
 			loading: m.cafe_loading,
 			no3d: m.cafe_no_3d,
-			hint: m.cafe_hint,
-			places: m.cafe_places_heading,
 			standing: m.cafe_status_standing,
-			door: m.cafe_go_out,
 		},
 		town: {
 			title: m.town_title,
 			view: m.town_view_label,
 			loading: m.town_loading,
 			no3d: m.town_no_3d,
-			hint: m.town_hint,
-			places: m.town_places_heading,
 			standing: m.town_status_standing,
-			door: m.town_go_in,
 		},
 	} as const;
 	// svelte-ignore state_referenced_locally
@@ -87,14 +85,9 @@
 	const seats: readonly Seat<PlaceId | TownPlaceId>[] = place === 'cafe' ? SEATS : TOWN_SEATS;
 	// svelte-ignore state_referenced_locally
 	const placeIds: readonly (PlaceId | TownPlaceId)[] = place === 'cafe' ? PLACES : TOWN_PLACES;
-	const qualities: { mode: QualityMode; label: () => string }[] = [
-		{ mode: 'auto', label: m.cafe_quality_auto },
-		{ mode: 'low', label: m.cafe_quality_low },
-		{ mode: 'medium', label: m.cafe_quality_medium },
-		{ mode: 'high', label: m.cafe_quality_high },
-	];
 	const places = placeIds.map((id) => ({
 		id,
+		name: placeName[id](),
 		seats: seats.filter((s) => s.place === id).map((s, i) => ({ id: s.id, number: i + 1 })),
 	}));
 
@@ -112,9 +105,17 @@
 	let changing = $state(false);
 	let dialog: HTMLDialogElement | undefined = $state();
 
+	/** Null where the browser keeps nothing. */
 	const storage = (): Storage | null => {
 		try {
 			return localStorage;
+		} catch {
+			return null;
+		}
+	};
+	const tab = (): Storage | null => {
+		try {
+			return sessionStorage;
 		} catch {
 			return null;
 		}
@@ -123,6 +124,7 @@
 	// only the browser knows: read once the page runs (the page itself is prerendered)
 	onMount(() => {
 		fromCafe = place === 'town' && page.state.fromCafe === true;
+		if (place === 'town') sentTo = LANDMARKS.find((l) => l.id === page.state.goTo);
 		const store = storage();
 		kept = canKeep(store);
 		look = readLook(store);
@@ -183,7 +185,9 @@
 	let acted = false;
 	/** A place the room gave back before the 3D view was ready. */
 	let kept3d: Move | null = null;
-	let signsOpen = $state(false);
+	let sheetOpen = $state(false);
+	let sheet: HTMLDialogElement | undefined = $state();
+	let cup = $state(false);
 	/** The guest whose menu (block, report) is open. */
 	let chosenGuest: number | null = $state(null);
 	let guestDialog: HTMLDialogElement | undefined = $state();
@@ -215,6 +219,13 @@
 				place,
 				look: look ?? STAND_IN,
 				storage: storage(),
+				tab: tab(),
+				invited: invitedTo(location.search),
+				cup: () => cup,
+				onCup: (has) => {
+					cup = has;
+					world?.setCup(has);
+				},
 				where: () => (acted || fromCafe ? (world?.where() ?? whereInList()) : null),
 				onPlace: (move) => {
 					acted = true;
@@ -240,6 +251,12 @@
 		};
 	});
 
+	/** In the middle of a game: the picture gives way to the cards, and nothing walks the guest off by mistake. */
+	const playing = $derived(company?.table?.stage === 'playing');
+	$effect(() => {
+		world?.setPlaying(playing);
+	});
+
 	// the others are drawn once both the room and the 3D view are there
 	$effect(() => {
 		const w = world;
@@ -250,49 +267,53 @@
 			}, nothing);
 	});
 
-	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
-	/** The table the guest sits at, where there can be a game. */
-	const atTable = $derived((rooms && seated && rooms.atTable(place, view.seat)) ?? false);
-	/** In the middle of a game: the picture gives way to the cards, and nothing walks the guest off by mistake. */
-	const playing = $derived(atTable && company?.table?.stage === 'playing');
-	$effect(() => {
-		world?.setPlaying(playing);
-	});
-
-	// ------------------------------------------------------------------ the menu: everything in words, over the picture
-	/** The picture fills the screen. Without 3D the words are the page itself. */
-	const full = $derived.by(() => phase !== 'choosing' && stage !== 'failed');
-	let menuOpen = $state(false);
-	let menu: HTMLElement | undefined = $state();
-	let menuButton: HTMLButtonElement | undefined = $state();
-
-	async function openMenu(): Promise<void> {
-		signsOpen = false;
-		menuOpen = true;
-		await tick();
-		menu?.focus();
-	}
-
-	function escape(e: KeyboardEvent): void {
-		if (e.key === 'Escape' && full && !document.querySelector('dialog[open]')) void closeMenu();
-	}
-
-	/** Back to the picture, to see what was chosen happen. */
-	async function closeMenu(): Promise<void> {
-		if (!menuOpen) return;
-		menuOpen = false;
-		await tick();
-		menuButton?.focus();
-	}
-
 	function mayTake(seat: string): boolean {
 		if (company?.isFree(seat) ?? true) return true;
-		if (company) company.news = m.room_taken();
+		company?.tell(m.room_taken());
 		return false;
 	}
 
 	function sign(s: Sign): void {
 		if (company?.sign(s)) world?.sign(s);
+	}
+
+	function holdCup(has: boolean): void {
+		cup = has;
+		world?.setCup(has);
+		company?.setCup(has);
+	}
+
+	function served(): void {
+		holdCup(true);
+		company?.greet({ kind: 'served' });
+	}
+
+	function order(): void {
+		if (world) world.order();
+		else served();
+	}
+
+	/** Shares a link that leads into this very room, with the phone's own sheet where there is one. */
+	async function invite(): Promise<void> {
+		const c = company;
+		if (!c) return;
+		const link = new URL(location.pathname, location.origin);
+		if (c.copy !== null) link.searchParams.set('room', String(c.copy));
+		const url = link.href;
+		if ('share' in navigator) {
+			try {
+				await navigator.share({ title: m.site_title(), text: m.invite_text(), url });
+				return;
+			} catch (e) {
+				if (e instanceof DOMException && e.name === 'AbortError') return;
+			}
+		}
+		try {
+			await navigator.clipboard.writeText(url);
+			c.tell(m.invite_copied());
+		} catch {
+			c.tell(m.invite_failed({ url }));
+		}
 	}
 
 	function openGuest(id: number): void {
@@ -330,6 +351,31 @@
 	let mapOpen = $state(false);
 	let mapDialog: HTMLDialogElement | undefined = $state();
 
+	function openSheet(): void {
+		sheetOpen = true;
+		queueMicrotask(() => sheet?.showModal());
+	}
+
+	function closeSheet(): void {
+		sheet?.close();
+		sheetOpen = false;
+	}
+
+	/** Into the café the guest walks, when there is a picture to walk in and some way to go. */
+	function throughDoor(): void {
+		if (place === 'town' && world && !nearCafe) world.go(CAFE_DOORWAY);
+		else ondoor();
+	}
+
+	/** A tap beside a dialog closes it. */
+	function onBeside(e: MouseEvent & { currentTarget: HTMLDialogElement }): void {
+		if (e.target === e.currentTarget) e.currentTarget.close();
+	}
+
+	/** Where the map shows the guest: in the café, at its door. */
+	const onMap = (): readonly [number, number, number] =>
+		place === 'cafe' ? [CAFE_DOORWAY.x, CAFE_DOORWAY.z, 0] : (world?.where().from ?? whereInList().from);
+
 	async function openMap(): Promise<void> {
 		TownMap = (await import('./TownMap.svelte')).default;
 		mapOpen = true;
@@ -343,12 +389,14 @@
 
 	function goTo(landmark: Landmark): void {
 		closeMap();
-		world?.go(landmark);
+		if (place === 'town') world?.go(landmark);
+		else if (landmark.id !== 'cafe') ondoor(landmark.id);
 	}
+
+	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
 
 	function sit(id: string): void {
 		if (!mayTake(id)) return;
-		void closeMenu();
 		if (world) world.sit(id);
 		else {
 			view = { mode: 'sitting', seat: id };
@@ -419,6 +467,7 @@
 						nearCafe = near;
 					},
 					onMove: told,
+					onServed: served,
 					mayTake,
 					onOther: openGuest,
 				});
@@ -431,8 +480,11 @@
 				mounted = w;
 				world = w;
 				stage = 'shown';
+				w.setCup(cup);
 				if (kept3d) w.place(kept3d);
 				else if (chosen) w.sit(chosen);
+				if (sentTo) w.go(sentTo);
+				sentTo = undefined;
 			})
 			.catch(() => {
 				stage = 'failed';
@@ -445,127 +497,145 @@
 	};
 </script>
 
-<svelte:window onkeydown={escape} />
-
-<div class="world" class:full>
-	{#if phase !== 'choosing'}
-		<h1 class:unseen={full}>{text.title()}</h1>
-	{/if}
+<div class="world">
 	{#if phase === 'choosing'}
 		<Picker look={STAND_IN} confirm={m.picker_step_in()} {kept} onchoose={choose} level={1} />
-	{:else if phase === 'unknown'}
-		<div class="view" aria-hidden="true"></div>
-	{:else if stage !== 'failed'}
-		<div class="view" class:playing inert={menuOpen}>
-			<div class="picture" role="img" aria-label={text.view()}>
-				<canvas {@attach mount}></canvas>
-			</div>
-			{#if stage === 'shown' && !playing}
-				<!-- Touch only: the keyboard has the arrow keys and screen readers the list of places. -->
-				<div
-					class="stick"
-					aria-hidden="true"
-					onpointerdown={stickDown}
-					onpointermove={stickMove}
-					onpointerup={stickUp}
-					onpointercancel={stickUp}
-				>
-					<div class="knob" style:translate={knob}></div>
-				</div>
-				<button type="button" class="change" aria-label={m.cafe_change_look()} onclick={openChange}>
-					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-						<path
-							d="M12 13.5c-2.6 0-5 2.3-5 4.6 0 1.4 1 2.1 2.3 2.1 1.1 0 1.7-.6 2.7-.6s1.6.6 2.7.6c1.3 0 2.3-.7 2.3-2.1 0-2.3-2.4-4.6-5-4.6Z"
-						/>
-						<ellipse cx="6" cy="10.5" rx="1.9" ry="2.4" />
-						<ellipse cx="18" cy="10.5" rx="1.9" ry="2.4" />
-						<ellipse cx="9.2" cy="6" rx="1.9" ry="2.5" />
-						<ellipse cx="14.8" cy="6" rx="1.9" ry="2.5" />
-					</svg>
-					<span>{m.cafe_change_short()}</span>
-				</button>
-			{/if}
-			{#if stage === 'shown' && place === 'town' && !signsOpen && !playing}
-				<!-- For the eye and the thumb; the map's list has the same places for the keyboard and screen readers. -->
-				<div class="bubbles" aria-hidden="true">
-					{#each signposts as l (l.id)}
-						<button
-							type="button"
-							tabindex="-1"
-							class="pin"
-							class:pin-cafe={l.id === 'cafe'}
-							onclick={() => {
-								goTo(l);
-							}}
-							{@attach pin(l)}
-						>
-							<LandmarkIcon id={l.id} />
-							{landmarkName(l.id)}
-						</button>
-					{/each}
-				</div>
-				<button type="button" class="change map-toggle" onclick={() => void openMap().catch(nothing)}>
-					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-						<path d="M3 5.5 9 3l6 2.5 6-2.5v15.5L15 21l-6-2.5L3 21Zm6 .1v10.8l6 2.5V8.1Z" />
-					</svg>
-					<span>{m.map_heading()}</span>
-				</button>
-			{/if}
-			{#if stage === 'shown' && place === 'town' && !nearCafe && !signsOpen && !playing}
-				<button type="button" class="change to-cafe" onclick={() => world?.go(CAFE_DOORWAY)}>
-					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-						<path
-							d="M4 8h13v1.5h1.2a3.3 3.3 0 0 1 0 6.6h-1.6A5.5 5.5 0 0 1 12 19H9a5 5 0 0 1-5-5Zm13 3.3v2.9h1.2a1.45 1.45 0 0 0 0-2.9ZM7.5 2.5h1.6v3.6H7.5Zm4.2 0h1.6v3.6h-1.6Z"
-						/>
-					</svg>
-					<span>{m.town_to_cafe()}</span>
-				</button>
-			{/if}
-			{#if stage === 'shown' && rooms && company}
-				<!-- Drawn over the heads for the eye; the live region below the picture says the same. -->
-				<div class="bubbles" aria-hidden="true">
-					{#each company.bubbles as bubble (bubble.key)}
-						<div class="bubble" {@attach follow(bubble.id)}>
-							{#if bubble.sign !== 'dots' && rooms.isPhrase(bubble.sign)}
-								{rooms.signName(bubble.sign)}
-							{:else}
-								<rooms.SignIcon sign={bubble.sign} />
-							{/if}
-						</div>
-					{/each}
-				</div>
-				{#if company.line === 'in' || company.line === 'back'}
-					<button
-						type="button"
-						class="change signs-toggle"
-						aria-expanded={signsOpen}
-						aria-label={signsOpen ? m.sign_close() : m.sign_open()}
-						onclick={() => {
-							signsOpen = !signsOpen;
-						}}
+	{:else}
+		{#if phase === 'unknown'}
+			<div class="view" aria-hidden="true"></div>
+		{:else}
+			<div class="view" class:flat={stage === 'failed'} class:playing>
+				{#if stage !== 'failed'}
+					<div class="picture" role="img" aria-label={text.view()}>
+						<canvas {@attach mount}></canvas>
+					</div>
+				{/if}
+				{#if stage === 'shown' && !playing}
+					<!-- Touch only: the keyboard has the arrow keys and screen readers the action sheet. -->
+					<div
+						class="stick"
+						aria-hidden="true"
+						onpointerdown={stickDown}
+						onpointermove={stickMove}
+						onpointerup={stickUp}
+						onpointercancel={stickUp}
 					>
-						<rooms.SignIcon sign="wave" />
-						<span>{m.sign_heading()}</span>
-					</button>
-					{#if signsOpen}
-						<div class="signs">
-							<rooms.Signs
-								table={rooms.atTable(place, seated ? view.seat : null)}
-								paused={company.paused}
-								onsign={sign}
-							/>
+						<div class="knob" style:translate={knob}></div>
+					</div>
+					{#if place === 'town'}
+						<!-- For the eye and the thumb; the map's list has the same places for the keyboard and screen readers. -->
+						<div class="bubbles" aria-hidden="true">
+							{#each signposts as l (l.id)}
+								<button
+									type="button"
+									tabindex="-1"
+									class="pin"
+									class:pin-cafe={l.id === 'cafe'}
+									onclick={() => {
+										goTo(l);
+									}}
+									{@attach pin(l)}
+								>
+									<LandmarkIcon id={l.id} />
+									{landmarkName(l.id)}
+								</button>
+							{/each}
 						</div>
 					{/if}
 				{/if}
-			{/if}
-			{#if stage === 'loading'}
-				<p class="loading">{text.loading()}</p>
-			{/if}
-		</div>
-	{:else}
-		<p class="no-3d">{text.no3d()}</p>
-		<p><button type="button" onclick={openChange}>{m.cafe_change_look()}</button></p>
+				{#if stage === 'shown'}
+					{#if rooms && company}
+						<!-- Drawn over the heads for the eye; the live region says the same. -->
+						<div class="bubbles" aria-hidden="true">
+							{#each company.bubbles as bubble (bubble.key)}
+								<div class="bubble" {@attach follow(bubble.id)}>
+									{#if bubble.sign !== 'dots' && rooms.isPhrase(bubble.sign)}
+										{rooms.signName(bubble.sign)}
+									{:else}
+										<rooms.SignIcon sign={bubble.sign} />
+									{/if}
+								</div>
+							{/each}
+						</div>
+						{#if company.greeting}
+							<div class="greetings">
+								{#key company.greeting.key}
+									<rooms.Greeting
+										greeting={company.greeting}
+										{cup}
+										onsign={sign}
+										oninvite={() => void invite()}
+										onretry={() => company?.retry()}
+									/>
+								{/key}
+							</div>
+						{/if}
+					{/if}
+				{/if}
+				{#if stage === 'loading'}
+					<p class="loading">{text.loading()}</p>
+				{/if}
+
+				<!-- What happens, in words: read out, and shown when there is no picture to see it in. -->
+				<div class:unseen={stage !== 'failed'}>
+					<h1>{text.title()}</h1>
+					{#if stage === 'failed'}
+						<p>{text.no3d()}</p>
+					{/if}
+					<p role="status">{status}</p>
+					<p role="log">{company?.news ?? ''}</p>
+					<p aria-live="polite">{cup ? m.coffee_have() : ''}</p>
+				</div>
+
+				{#if rooms && company?.table}
+					<div class="game"><rooms.GameTable {company} over={stage !== 'failed'} /></div>
+				{/if}
+
+				<div class="controls">
+					<button type="button" class="map-button" onclick={() => void openMap().catch(nothing)}>
+						<ActionIcon id="map" />
+						{m.map_heading()}
+					</button>
+					<button type="button" class="act" aria-haspopup="dialog" onclick={openSheet}>
+						<ActionIcon id="animal" />
+						{m.actions_open()}
+					</button>
+				</div>
+			</div>
+		{/if}
 	{/if}
+
+	<dialog class="sheet" bind:this={sheet} aria-labelledby="actions-heading" onclose={closeSheet} onclick={onBeside}>
+		{#if sheetOpen}
+			<div class="inside">
+				<ActionSheet
+					{place}
+					{rooms}
+					{company}
+					{cup}
+					seat={seated ? view.seat : null}
+					{places}
+					quality={stage === 'shown' ? quality : null}
+					leave={resolve(localizeHref('/') as '/')}
+					onpropose={() => company?.ask({ do: 'propose', game: 'vandtia' })}
+					onturn={world ? (radians: number) => world?.turn(radians) : null}
+					onorder={order}
+					onputdown={() => {
+						holdCup(false);
+					}}
+					onsit={sit}
+					onstand={stand}
+					ondoor={throughDoor}
+					onsign={sign}
+					oninvite={() => void invite()}
+					onguest={openGuest}
+					onlook={openChange}
+					onquality={chooseQuality}
+					onclose={closeSheet}
+				/>
+			</div>
+		{/if}
+	</dialog>
 
 	<dialog bind:this={dialog} aria-labelledby="picker-heading" onclose={closeChange}>
 		{#if changing && look}
@@ -575,7 +645,7 @@
 
 	<dialog bind:this={mapDialog} aria-labelledby="map-heading" onclose={closeMap}>
 		{#if mapOpen && TownMap}
-			<TownMap where={() => world?.where().from ?? whereInList().from} ongo={goTo} onclose={closeMap} />
+			<TownMap where={onMap} ongo={goTo} onclose={closeMap} />
 		{/if}
 	</dialog>
 
@@ -584,265 +654,39 @@
 			<rooms.GuestMenu look={chosenLook} onblock={blockGuest} onreport={reportGuest} onclose={closeGuest} />
 		{/if}
 	</dialog>
-
-	{#if phase !== 'choosing'}
-		<div class="captions" class:playing inert={full && menuOpen}>
-			{#if full}
-				<button bind:this={menuButton} type="button" class="pill" onclick={() => void openMenu()}>
-					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-						<path d="M4 6h16v2H4Zm0 5h16v2H4Zm0 5h16v2H4Z" />
-					</svg>
-					{m.world_menu()}
-				</button>
-			{/if}
-			<div class="now" class:unseen={full && (!seated || playing || signsOpen)}>
-				<p role="status">{status}</p>
-				{#if seated && !(full && playing)}
-					<button type="button" class="stand" onclick={stand}>{m.cafe_stand_up()}</button>
-				{/if}
-			</div>
-			{#if full && playing}
-				<button type="button" class="pill" onclick={stand}>{m.cafe_stand_up()}</button>
-			{/if}
-			<div class="news" class:unseen={full && (playing || signsOpen)} role="log">
-				{#key company?.news}<p>{company?.news ?? ''}</p>{/key}
-			</div>
-		</div>
-	{/if}
-
-	{#if rooms && company && atTable && (company.line === 'in' || company.line === 'back') && (playing || !full || !signsOpen)}
-		<div class="game" class:playing inert={full && menuOpen}><rooms.GameTable {company} over={full} /></div>
-	{/if}
-
-	{#if phase !== 'choosing' && (!full || menuOpen)}
-		<div
-			class="words"
-			bind:this={menu}
-			role={full ? 'region' : undefined}
-			aria-label={full ? m.world_menu() : undefined}
-			tabindex="-1"
-		>
-			{#if full}
-				<div class="menu-top">
-					<button type="button" onclick={() => void closeMenu()}>{m.world_menu_close()}</button>
-					<LanguageSwitch pathname={page.url.pathname} />
-				</div>
-			{/if}
-			{#if place === 'cafe'}
-				<figure class="welcome">
-					<figcaption>{m.cafe_fox_says()}</figcaption>
-					<blockquote><p>{m.cafe_welcome()}</p></blockquote>
-				</figure>
-			{:else}
-				<p class="intro">{m.town_intro()}</p>
-			{/if}
-			<p class="hint">{text.hint()}</p>
-
-			<p><button type="button" class="door" onclick={ondoor}>{text.door()}</button></p>
-
-			{#if rooms && company}
-				<rooms.Together
-					{company}
-					{place}
-					seat={seated ? view.seat : null}
-					seatName={(id: string) => seatOf(id)?.place ?? ''}
-					onsign={sign}
-					onguest={openGuest}
-				/>
-			{/if}
-
-			<section aria-labelledby="places">
-				<h2 id="places">{text.places()}</h2>
-				{#each places as place (place.id)}
-					<h3 id="place-{place.id}">{placeName[place.id]()}</h3>
-					<ul class="seats" aria-labelledby="place-{place.id}">
-						{#each place.seats as seat (seat.id)}
-							{@const free = company?.isFree(seat.id) ?? true}
-							<li>
-								<button
-									type="button"
-									aria-disabled={!free}
-									aria-pressed={view.seat === seat.id && seated}
-									onclick={() => {
-										if (view.seat === seat.id && seated) stand();
-										else sit(seat.id);
-									}}
-								>
-									{(free ? m.cafe_seat : m.room_seat_taken)({ number: String(seat.number) })}
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{/each}
-			</section>
-
-			{#if full && rooms}
-				<section aria-labelledby="games">
-					<h2 id="games">{m.vandtia_name()}</h2>
-					<rooms.Rules />
-				</section>
-			{/if}
-
-			{#if stage === 'shown'}
-				<!-- For those who cannot drag the picture. -->
-				<h3 id="camera">{m.world_camera()}</h3>
-				<ul class="seats" aria-labelledby="camera">
-					<li>
-						<button
-							type="button"
-							onclick={() => {
-								world?.turn(Math.PI / 6);
-							}}
-						>
-							{m.world_camera_left()}
-						</button>
-					</li>
-					<li>
-						<button
-							type="button"
-							onclick={() => {
-								world?.turn(-Math.PI / 6);
-							}}
-						>
-							{m.world_camera_right()}
-						</button>
-					</li>
-				</ul>
-				<fieldset class="quality">
-					<legend>{m.cafe_quality()}</legend>
-					{#each qualities as q (q.mode)}
-						<label>
-							<input
-								type="radio"
-								name="quality"
-								value={q.mode}
-								checked={quality === q.mode}
-								onchange={() => {
-									chooseQuality(q.mode);
-								}}
-							/>
-							{q.label()}
-						</label>
-					{/each}
-				</fieldset>
-			{/if}
-			<p><a class="leave" href={resolve(localizeHref('/') as '/')}>{m.world_leave()}</a></p>
-		</div>
-	{/if}
 </div>
 
 <style>
-	.world {
-		display: grid;
-		gap: 1.5rem;
-	}
-
+	/* the picture fills what the language switch leaves of the screen: nothing below it */
 	.view {
 		position: relative;
-		block-size: 100%;
+		block-size: calc(100svh - 4rem);
+		min-block-size: 24rem;
+		margin-inline: calc(-1 * var(--gutter, 1rem));
 		background: var(--night-deep);
 	}
 
-	/* the picture is the whole screen; the page's own header is in the menu */
-	.full {
-		position: fixed;
-		inset: 0;
-		display: block;
-		background: var(--night-deep);
-	}
-
-	:global(body:has(.world.full)) {
-		overflow: hidden;
-	}
-
-	:global(body:has(.world.full) > header),
-	:global(body:has(.world.full) #app > header) {
-		display: none;
-	}
-
-	.unseen {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
-
-	.full .captions {
-		position: absolute;
-		inset-block-start: 0.75rem;
-		inset-inline: 0.75rem;
+	/* no picture: the words take its place */
+	.flat {
 		display: grid;
-		gap: 0.5rem;
-		justify-items: start;
-		pointer-events: none;
+		align-content: space-between;
+		block-size: auto;
+		min-block-size: calc(100svh - 4rem);
+		padding: 1rem var(--gutter, 1rem);
+		box-sizing: border-box;
 	}
 
-	.full .captions.playing {
-		display: flex;
-	}
-
-	.captions button {
-		pointer-events: auto;
-	}
-
-	.pill {
-		display: inline-flex;
-		gap: 0.4rem;
-		align-items: center;
-		min-block-size: 48px;
-		border-color: rgb(239 231 216 / 0.45);
-		border-radius: 999px;
-		background: rgb(15 24 19 / 0.7);
-	}
-
-	.pill svg {
-		inline-size: 1.4rem;
-		block-size: 1.4rem;
-		fill: currentColor;
-	}
-
-	.full .now:not(.unseen),
-	.full .news p:not(:empty) {
-		padding: 0.35rem 0.75rem;
-		border-radius: 1rem;
-		background: rgb(15 24 19 / 0.8);
-	}
-
-	.news {
-		min-block-size: 1.6em;
-		color: var(--lamp);
-	}
-
-	.news p {
-		margin: 0;
-	}
-
-	/* over the picture a piece of news is there for a while and then gives way */
-	.full .news p {
-		animation: pass 7s forwards;
-	}
-
-	@keyframes pass {
-		90% {
-			opacity: 1;
-		}
-		to {
-			opacity: 0;
-		}
-	}
-
-	.full .game {
+	/* a game at the table, over the picture: above the stick and the buttons while it is proposed */
+	.view:not(.flat) .game {
 		position: absolute;
 		inset-inline: 0.75rem;
-		/* above the stick, clear of the captions at the top */
-		inset-block-end: 9.75rem;
+		inset-block-end: 10rem;
 		display: grid;
 		justify-items: start;
 		pointer-events: none;
 	}
 
-	.full .game.playing {
+	.playing:not(.flat) .game {
 		inset-block: auto 0.75rem;
 		justify-items: stretch;
 		inline-size: min(100% - 1.5rem, 34rem);
@@ -852,54 +696,17 @@
 	}
 
 	/* between the cards the picture can still be dragged */
-	.full .game :global(:is(button, li, section:not(.playing))) {
+	.game :global(:is(button, li, section:not(.playing))) {
 		pointer-events: auto;
 	}
 
-	.full .words {
+	.unseen {
 		position: absolute;
-		inset: 0;
-		padding: 0.75rem var(--gutter, 1rem) 2rem;
-		overflow-y: auto;
-		background: rgb(15 24 19 / 0.94);
-	}
-
-	.words:focus {
-		outline: none;
-	}
-
-	.menu-top {
-		position: sticky;
-		inset-block-start: 0;
-		z-index: 1;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		padding-block-end: 0.5rem;
-	}
-
-	.menu-top button {
-		background: var(--night);
-	}
-
-	.leave {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: 44px;
-		color: var(--linen);
-	}
-
-	/* the cards have the lower part of the screen */
-	.playing .signs-toggle {
-		inset-block: 0.75rem auto;
-		inset-inline-end: 0.75rem;
-	}
-
-	/* below the menu button, over the cards */
-	.full .signs {
-		z-index: 1;
-		inset-block-start: 4.25rem;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.picture {
@@ -933,28 +740,6 @@
 		border-radius: 50%;
 		background: rgb(239 231 216 / 0.8);
 		pointer-events: none;
-	}
-
-	.change {
-		position: absolute;
-		inset-block-end: 1.25rem;
-		inset-inline-end: 1.25rem;
-		display: inline-flex;
-		gap: 0.4rem;
-		align-items: center;
-		min-block-size: 48px;
-		border-color: rgb(239 231 216 / 0.45);
-		border-radius: 999px;
-		background: rgb(15 24 19 / 0.7);
-	}
-
-	.signs-toggle {
-		inset-block-end: calc(1.25rem + 48px + 0.6rem);
-	}
-
-	.map-toggle {
-		inset-block: 0.75rem auto;
-		inset-inline: auto 0.75rem;
 	}
 
 	/* a sign over the roofs, its tip where the place is */
@@ -993,20 +778,18 @@
 		border-block-start-color: var(--orchid);
 	}
 
-	.to-cafe {
-		inset-block-end: calc(1.25rem + 2 * (48px + 0.6rem));
-		border-color: var(--orchid);
-		background: var(--orchid);
-		color: var(--night-deep);
-		font-weight: 600;
-	}
-
-	.signs {
+	.greetings {
 		position: absolute;
 		inset: 0.75rem 0.75rem auto;
-		padding: 0.6rem;
-		border-radius: 1rem;
-		background: rgb(15 24 19 / 0.85);
+		pointer-events: none;
+	}
+
+	.playing .greetings {
+		inset-block-start: 4.5rem;
+	}
+
+	.greetings > :global(*) {
+		pointer-events: auto;
 	}
 
 	.bubbles {
@@ -1028,6 +811,61 @@
 		line-height: 1.3;
 	}
 
+	.controls {
+		position: absolute;
+		inset-block-end: 1.25rem;
+		inset-inline-end: 1.25rem;
+		display: grid;
+		gap: 0.75rem;
+		justify-items: end;
+	}
+
+	.controls button {
+		display: inline-flex;
+		gap: 0.5rem;
+		align-items: center;
+		min-block-size: 48px;
+		padding: 0.5rem 1.1rem;
+		border: 0;
+		border-radius: 999px;
+		background: rgb(15 24 19 / 0.8);
+		color: var(--linen);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.controls .act {
+		min-block-size: 60px;
+		padding-inline: 1.4rem;
+		background: var(--orchid);
+		color: var(--night-deep);
+		font-weight: 600;
+		box-shadow: 0 0.3rem 1rem rgb(8 12 10 / 0.45);
+	}
+
+	/* the cards have the lower part: the way to every choice moves to the top */
+	.playing:not(.flat) .controls {
+		inset-block: 0.75rem auto;
+		inset-inline-end: 0.75rem;
+	}
+
+	.playing:not(.flat) .controls .act {
+		min-block-size: 48px;
+	}
+
+	.playing .map-button {
+		display: none;
+	}
+
+	.flat .game {
+		margin-block: 1rem;
+	}
+
+	.flat .controls {
+		position: static;
+		justify-self: end;
+	}
+
 	@media (prefers-reduced-motion: no-preference) {
 		.bubble {
 			animation: rise 0.2s ease-out;
@@ -1039,16 +877,6 @@
 			opacity: 0;
 			transform: translateY(0.4rem);
 		}
-	}
-
-	.change svg {
-		inline-size: 1.4rem;
-		block-size: 1.4rem;
-		fill: var(--linen);
-	}
-
-	.to-cafe svg {
-		fill: currentColor;
 	}
 
 	dialog {
@@ -1065,6 +893,39 @@
 		background: rgb(8 12 10 / 0.7);
 	}
 
+	/* from the bottom, within the thumb's reach, with the place still in sight above */
+	.sheet {
+		box-sizing: border-box;
+		inline-size: min(100%, 32rem);
+		max-inline-size: none;
+		max-block-size: 85dvh;
+		margin-block-end: 0;
+		padding: 0;
+		border-block-end: 0;
+		border-end-start-radius: 0;
+		border-end-end-radius: 0;
+	}
+
+	.sheet::backdrop {
+		background: rgb(8 12 10 / 0.35);
+	}
+
+	.inside {
+		padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.sheet[open] {
+			animation: slide 0.22s ease-out;
+		}
+	}
+
+	@keyframes slide {
+		from {
+			transform: translateY(2rem);
+		}
+	}
+
 	.loading {
 		position: absolute;
 		inset: auto 0 1rem;
@@ -1073,116 +934,8 @@
 		color: var(--linen-soft);
 	}
 
-	.no-3d {
-		margin: 0;
-		color: var(--linen-soft);
-	}
-
 	h1 {
 		font-size: clamp(2.5rem, 10vw, 4rem);
 		color: var(--linen);
-	}
-
-	.welcome {
-		margin: 0.75rem 0 0;
-	}
-
-	figcaption {
-		color: var(--linen-soft);
-	}
-
-	blockquote {
-		margin: 0.25rem 0 0;
-		padding-inline-start: 1rem;
-		border-inline-start: 3px solid var(--moss);
-		font-style: italic;
-	}
-
-	blockquote p {
-		margin: 0;
-	}
-
-	.intro {
-		margin: 0.75rem 0 0;
-	}
-
-	.door {
-		border-color: var(--orchid);
-		background: var(--orchid);
-		color: var(--night-deep);
-		font-weight: 600;
-	}
-
-	.hint {
-		color: var(--linen-soft);
-	}
-
-	.now {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-		align-items: center;
-	}
-
-	.now p {
-		margin: 0;
-	}
-
-	h2 {
-		font-size: clamp(1.75rem, 6vw, 2.5rem);
-	}
-
-	h3 {
-		margin-block: 1.25rem 0.5rem;
-		font-size: 1.15rem;
-	}
-
-	.seats {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	button {
-		min-block-size: 44px;
-		min-inline-size: 44px;
-		padding: 0.5rem 0.9rem;
-		border: 1px solid var(--linen-soft);
-		border-radius: 0.5rem;
-		background: transparent;
-		color: var(--linen);
-		font: inherit;
-		cursor: pointer;
-	}
-
-	button[aria-disabled='true'] {
-		border-style: dashed;
-		color: var(--linen-soft);
-	}
-
-	button[aria-pressed='true'],
-	.stand {
-		border-color: var(--moss-night);
-		background: var(--moss);
-	}
-
-	.quality {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem 1rem;
-		margin: 1rem 0 0;
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--linen-soft);
-		border-radius: 0.5rem;
-	}
-
-	.quality label {
-		display: inline-flex;
-		gap: 0.4rem;
-		align-items: center;
-		min-block-size: 44px;
 	}
 </style>
