@@ -80,6 +80,11 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 ## Moving
 - Tap where to go and the guest walks there; tap a chair to sit down. A calm camera from above and behind follows,
   like a dollhouse. One thumb is enough.
+- **Turning the camera:** drag across the picture to look round the guest, up or down to look from lower or higher. The
+  camera stays there while the guest stands or sits, and comes home behind it as it walks. With one thumb on the stick
+  and another finger on the picture, ahead is where the camera looks. The action sheet has buttons that turn it too (*More*).
+- **A game** at the guest's table lies over the lower part of the picture while it is proposed and played. Proposing one
+  and the rules are in the action sheet, whose button moves to the top meanwhile.
 - Walking is brisker in the town (2.6 m/s) than in the café (1.6 m/s): `pace` on each ground, for others too.
 - Keyboard: arrow keys move, Tab steps through chairs and doors, Enter sits down or stands up.
 - Reduced motion: no camera sway, no idle animation; the guest moves in short steps.
@@ -129,7 +134,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - Others are drawn with a coarser mesh than one's own guest (about a sixth of the triangles). Their look arrives
   through `parseLook`, as for one's own.
 - **Meeting:** a guest gets the first copy of the room with a place free, so two guests at the same time meet. The café
-  holds twelve and the square twenty-four, in at most eight copies each.
+  holds twelve and the square twenty-four, in at most eight copies each. A page loaded again within the two minutes a
+  place is held goes back to the same copy, also when it is otherwise full: the tab remembers it (`everroom.left`).
 - **Chairs:** the room gives a chair to whoever asks first; the other is told it is taken and stays standing.
 - **Who is who:** without names, a guest is its look in words (*A hare in a fjord blue scarf*). The page lists the
   guests here and where they sit. Tapping a guest, in 3D or in the list, opens *Block* and *Report*.
@@ -198,9 +204,9 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Players and watchers:** in a game, a guest is a *player* (in a chair, in the game) or a *watcher* (in a chair at
   the table but not in the game). Watchers see what the table shows openly, never a hidden hand. Guests standing
   nearby see only the 3D table.
-- **Starting:** a seated guest opens the table's game box and picks a game that suits the number of guests at the
-  table. The others at the table see *Skitgubbe? Join or watch*. The one who proposed starts it once enough players
-  have joined. Anyone who sits down later watches and is in from the next round.
+- **Starting:** a seated guest suggests a game from the panel under the picture, also while alone at the table. The
+  others at the table see who suggests what and can join. The one who suggested it starts it once enough players have
+  joined; if they leave, the next one in may. Anyone who sits down later watches and can join the next round.
 - **Turns:** no clocks by default. After a minute on someone's turn their hand pulses gently. After three minutes the
   others may choose *Let them sit out*, and the quiet player becomes a watcher.
 - **Leaving:** standing up leaves the game. Each game decides what happens to the seat (in a card game the hand leaves
@@ -208,21 +214,30 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   no winner.
 - **Lost connection:** the chair and the hand are held for two minutes. Coming back gets the whole view again.
   After that, the guest leaves as if they stood up.
-- **Over:** the end says who went out first, or who is left holding cards, kindly. *One more?* starts the same game
-  with the same players. Nothing is kept between games: no wins counted, no lists, no ranking (belief 4).
+- **Over:** the end says who went out first, or who is left holding cards, kindly. *One more?* suggests the same
+  game again with the same players already in, so that watchers can join before it starts. Nothing is kept between games: no wins counted, no lists, no ranking (belief 4).
 - **Blocking at a table:** a table where someone sits whom you blocked, or who blocked you, shows its chairs as taken.
   You cannot sit there, and they cannot sit at yours. If you block someone at your own table, you stand up and see
   them no more; they are not told why.
-- **How a game shows:** on a phone, seated, the camera moves above the table and the game lies in 2D over the lower
-  part of the screen. Your hand fans along the bottom (each card at least 44 px wide to tap). The table's piles sit
+- **How a game shows** (the camera above the table, dragging and the cards in 3D are still to come, roadmap 11a): on a
+  phone, the game lies in 2D over the lower part of the picture, with the world seen between the cards. The stick, taps
+  on the floor and the arrow keys rest meanwhile, so that nobody walks away from a game by mistake. Your hand fans along the bottom (each card at least 44 px wide to tap). The table's piles sit
   in the middle, and each other player's card count shows by their chair. Tap a card, then where it goes; dragging
   works too. On a larger screen it is the same layer, roomier. The 3D table shows what lies openly: card backs, the
   played pile, a board and its pieces. The 2D view uses the same game layer without the 3D. Cards are buttons
   (*Queen of hearts, play*), and others' moves are read out politely (*The badger played the queen of hearts*).
 
 ### Card games
-- **Spanish skitgubbe** first, two to five players; then **vändtia** and **finns i sjön** (two to five), one PR each.
+- **Vändtia** first, two to five players; then **Spanish skitgubbe** and **finns i sjön** (two to five), one PR each.
   Our own deck: four suits drawn in code in the brand's palette, big indices for a small phone.
+- **Vändtia's rules here** (`src/lib/games/vandtia/`; they vary from home to home):
+  - One deck. Each player gets three cards face down, three face up on them and three in the hand. Before the first
+    turn everyone may swap between the hand and the open cards. The lowest card in a hand, twos and tens aside, begins.
+  - Lay one or more cards of the same rank, as high as the pile's top card or higher. A two goes on anything. A ten goes
+    on anything and turns the pile away, and so do four of a kind on top; the same player then goes on.
+  - The hand is filled up to three while the stock lasts. Then come the open cards, and last the hidden ones, blind.
+  - Only when nothing fits: take the pile, or chance the stock's top card; if that does not fit, take both.
+  - Whoever gets rid of all cards is out, and the game goes on until one is left.
 - **Patience** at a café table: the one playing has an open hand that everyone at the table sees. Watchers give a tip
   by pointing at a card (the player sees it glow), with or without an account, and with words if they have one.
 

@@ -2,6 +2,7 @@
 // (src/rooms/room-object.ts keeps the connections and calls this): every method returns what to send to whom.
 import {
 	DOTS,
+	HELD_MS,
 	isPhrase,
 	ROOMS,
 	servesCoffee,
@@ -13,11 +14,13 @@ import {
 	type RoomPlace,
 	type RoomSays,
 	type Sign,
+	type TableSeen,
 } from './protocol.js';
+import { ask, GAMES, leaveTable, waitingAt, type Ask, type Table } from './tables.js';
 import type { GuestLook } from '../world/look.js';
 
 /** How long a lost guest's place (and chair) is kept. */
-export const HELD_MS = 2 * 60_000;
+export { HELD_MS };
 /** A gesture or phrase a second, five in ten seconds (the pace of talk, spec *Talking*). */
 const SIGN_GAP = 1000;
 const SIGN_WINDOW = 10_000;
@@ -68,14 +71,31 @@ const hidden = (a: Member, b: Member): boolean => a.blocks.includes(b.tag) || b.
 
 export class Room {
 	readonly #members = new Map<number, Member>();
+	/** The tables with a game on them. */
+	readonly #tables = new Map<string, Table>();
+	readonly #unsaved = new Set<string>();
 
 	constructor(
 		readonly place: RoomPlace,
 		readonly copy: number,
 		members: Iterable<Member> = [],
 		private readonly random: () => number = Math.random,
+		tables: Iterable<readonly [string, Table]> = [],
 	) {
 		for (const m of members) this.#members.set(m.id, m);
+		for (const [id, table] of tables) this.#tables.set(id, table);
+	}
+
+	/** Tables whose game changed since last asked, to be stored; null means there is no game there any more. */
+	unsaved(): (readonly [string, Table | null])[] {
+		const all = [...this.#unsaved].map((id) => [id, this.#tables.get(id) ?? null] as const);
+		this.#unsaved.clear();
+		return all;
+	}
+
+	/** Lets players go who are no longer at their table, as after a restart. */
+	tidy(now: number): Post[] {
+		return this.#atTables(now, () => ({ posts: [] })).posts;
 	}
 
 	get(id: number): Member | undefined {
@@ -97,6 +117,14 @@ export class Room {
 
 	/** A guest says hello. `replaced` is the same guest's earlier connection, to be closed. */
 	join(
+		hello: Extract<GuestSays, { t: 'hello' }>,
+		tag: string,
+		now: number,
+	): { id: number; replaced: number | null; posts: Post[] } {
+		return this.#atTables(now, () => this.#join(hello, tag, now), tag);
+	}
+
+	#join(
 		hello: Extract<GuestSays, { t: 'hello' }>,
 		tag: string,
 		now: number,
@@ -148,6 +176,10 @@ export class Room {
 
 	/** Anything a guest says once it is in. A report is handed back for the desk to keep. */
 	hear(id: number, say: GuestSays, now: number): { posts: Post[]; report?: Report } {
+		return this.#atTables(now, () => this.#hear(id, say, now));
+	}
+
+	#hear(id: number, say: GuestSays, now: number): { posts: Post[]; report?: Report } {
 		const me = this.#members.get(id);
 		if (me?.heldUntil !== null) return { posts: [] };
 		switch (say.t) {
@@ -162,6 +194,9 @@ export class Room {
 				return { posts: this.#toSeers(me, { t: 'cup', id, cup: say.cup }) };
 			case 'sign':
 				return { posts: this.#sign(me, say.sign, now) };
+			case 'ask':
+				this.#ask(me, say.ask, now);
+				return { posts: [] };
 			case 'block':
 				return { posts: this.#block(me, say.id) };
 			case 'unblock':
@@ -175,6 +210,10 @@ export class Room {
 
 	/** The guest left (nothing is kept) or lost its connection (its place is kept a while). */
 	leave(id: number, lost: boolean, now: number): Post[] {
+		return this.#atTables(now, () => ({ posts: this.#leave(id, lost, now) })).posts;
+	}
+
+	#leave(id: number, lost: boolean, now: number): Post[] {
 		const me = this.#members.get(id);
 		if (me?.heldUntil !== null) return [];
 		const posts = this.#toSeers(me, { t: 'gone', id, lost });
@@ -186,6 +225,10 @@ export class Room {
 
 	/** Lets go of the places whose two minutes are over; returns the fingerprints that were let go. */
 	expire(now: number): { tags: string[]; posts: Post[] } {
+		return this.#atTables(now, () => this.#expire(now));
+	}
+
+	#expire(now: number): { tags: string[]; posts: Post[] } {
 		const before = this.#closedForAll();
 		const tags: string[] = [];
 		for (const m of [...this.#members.values()])
@@ -212,6 +255,86 @@ export class Room {
 			} else if (m.heldUntil !== null) closed.add(seat);
 		}
 		return [...closed].sort();
+	}
+
+	// ------------------------------------------------------------------ games at the tables (tables.ts)
+
+	/** The guests at a table in the order they sit, those whose chair is kept included. */
+	#seated(table: string): Member[] {
+		const seats = ROOMS[this.place].ground.seats;
+		const order = (m: Member): number => seats.findIndex((s) => s.id === seatOf(m));
+		return [...this.#members.values()]
+			.filter((m) => tableOf(this.place, seatOf(m)) === table)
+			.sort((a, b) => order(a) - order(b));
+	}
+
+	#ask(me: Member, what: Ask, now: number): void {
+		const at = tableOf(this.place, seatOf(me));
+		if (at === null) return;
+		const present = this.#seated(at).flatMap((m) => (m.heldUntil === null ? [m.id] : []));
+		this.#setTable(at, ask(this.#tables.get(at), me.id, what, present, now, this.random));
+	}
+
+	#setTable(id: string, table: Table | undefined): void {
+		if (this.#tables.get(id) === table) return;
+		if (table) this.#tables.set(id, table);
+		else this.#tables.delete(id);
+		this.#unsaved.add(id);
+	}
+
+	/**
+	 * Does something that may move guests or change a game: afterwards players who left their table leave its game, and
+	 * every guest whose table looks different is told. `fresh` has just said hello and knows of no table yet.
+	 */
+	#atTables<T extends { posts: Post[] }>(now: number, act: () => T, fresh?: string): T {
+		const before = new Map<number, string>();
+		for (const m of this.#members.values()) if (m.tag !== fresh) before.set(m.id, this.#tableMark(m));
+		const done = act();
+		for (const [id, table] of [...this.#tables]) {
+			const seated = this.#seated(id).map((m) => m.id);
+			let next: Table | undefined = seated.length > 0 ? table : undefined;
+			for (const p of table.players) if (next && !seated.includes(p)) next = leaveTable(next, p, now);
+			this.#setTable(id, next);
+		}
+		const posts = [...done.posts];
+		for (const m of this.#members.values())
+			if (m.heldUntil === null && this.#tableMark(m) !== (before.get(m.id) ?? ''))
+				posts.push({ to: m.id, say: { t: 'table', table: this.#tableFor(m, now) } });
+		return { ...done, posts };
+	}
+
+	/** Differs whenever the guest's table would look different; empty without a game. */
+	#tableMark(me: Member): string {
+		const at = tableOf(this.place, seatOf(me));
+		const table = at === null ? undefined : this.#tables.get(at);
+		if (at === null || !table) return '';
+		return JSON.stringify([at, table.version, this.#playersOf(table)]);
+	}
+
+	#playersOf(table: Table): TableSeen['players'] {
+		return table.players.flatMap((id) => {
+			const m = this.#members.get(id);
+			return m ? [{ id, look: m.look, here: m.heldUntil === null }] : [];
+		});
+	}
+
+	#tableFor(me: Member, now: number): TableSeen | null {
+		const table = this.#tables.get(tableOf(this.place, seatOf(me)) ?? '');
+		if (!table) return null;
+		const { game, version, by, stage, events } = table;
+		const player = table.players.includes(me.id) ? me.id : null;
+		return {
+			game,
+			version,
+			stage: stage.at,
+			by,
+			players: this.#playersOf(table),
+			waiting: waitingAt(table),
+			idle: Math.max(0, now - table.since),
+			view: stage.at === 'playing' ? GAMES[game].view(stage.state, player) : null,
+			outcome: stage.at === 'over' ? stage.outcome : null,
+			events,
+		};
 	}
 
 	#newId(): number {

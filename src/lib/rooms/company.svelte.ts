@@ -3,9 +3,10 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { m } from '../paraglide/messages.js';
 import type { GuestLook } from '../world/look.js';
+import { vandtiaNews } from '../games/vandtia/words.js';
 import type { OthersSay } from '../world/others.js';
 import { openLine, type Line, type LineState } from './connection.js';
-import { guestKey, readBlocked, saveBlocked, type Blocked } from './identity.js';
+import { guestKey, readBlocked, saveBlocked, type Blocked, readLeft, saveLeft } from './identity.js';
 import {
 	DOTS,
 	isPhrase,
@@ -16,7 +17,9 @@ import {
 	type RoomPlace,
 	type RoomSays,
 	type Sign,
+	type TableSeen,
 } from './protocol.js';
+import type { Ask } from './tables.js';
 import { describe, signName, signNews, TROUBLE } from './words.js';
 
 /** A lost guest is often back in a moment: only then do the others see it go. */
@@ -54,6 +57,8 @@ export interface CompanyOptions {
 	readonly place: RoomPlace;
 	readonly look: GuestLook;
 	readonly storage: Storage | null;
+	/** Kept only as long as the tab. */
+	readonly tab: Storage | null;
 	/** The copy of the room an invitation leads to. */
 	readonly invited: number | null;
 	readonly cup: () => boolean;
@@ -82,6 +87,12 @@ export class Company {
 	copy: number | null = $state(null);
 	/** The latest thing that happened, for the live region. */
 	news = $state('');
+	/** The guest's own number in this room; 0 before the room has answered. */
+	me = $state(0);
+	/** The game at the guest's own table. */
+	table: TableSeen | null = $state.raw(null);
+	/** The latest thing that happened in it. */
+	told = $state('');
 	/** A second's pause between signs. */
 	paused = $state(false);
 
@@ -107,6 +118,7 @@ export class Company {
 			origin: location.origin,
 			open: options.open,
 			invited: options.invited,
+			left: readLeft(options.tab, options.place, options.invited, Date.now()),
 			hello: () => ({
 				t: 'hello',
 				key,
@@ -134,6 +146,7 @@ export class Company {
 		});
 		document.addEventListener('visibilitychange', this.#wake);
 		addEventListener('online', this.#wake);
+		addEventListener('pagehide', this.#leaving);
 	}
 
 	/** Lets the 3D view show the others: everyone here now, then all that happens. */
@@ -159,6 +172,18 @@ export class Company {
 	setLook(look: GuestLook): void {
 		this.#look = look;
 		this.#line.say({ t: 'look', look });
+	}
+
+	/** Asks something of the game at the guest's table; the room answers with the table as it then is, or not at all. */
+	ask(ask: Ask): void {
+		this.#line.say({ t: 'ask', ask });
+	}
+
+	/** A player in words. One who has left the table is no longer known. */
+	nameOf(id: number): string {
+		if (id === this.me) return m.game_you();
+		const look = this.table?.players.find((p) => p.id === id)?.look ?? this.#seen.get(id)?.look;
+		return look ? describe(look) : m.game_someone();
 	}
 
 	/** Makes a gesture or says a kind phrase; false during the pause between two. */
@@ -214,6 +239,7 @@ export class Company {
 	leave(): void {
 		document.removeEventListener('visibilitychange', this.#wake);
 		removeEventListener('online', this.#wake);
+		removeEventListener('pagehide', this.#leaving);
 		for (const t of [...this.#timers, ...this.#lost.values()]) clearTimeout(t);
 		this.#line.leave();
 	}
@@ -223,6 +249,11 @@ export class Company {
 		if (document.visibilityState === 'visible' && this.line !== 'elsewhere') this.#line.retry();
 	};
 
+	readonly #leaving = (): void => {
+		const { tab, place, invited } = this.#options;
+		if (this.copy !== null) saveLeft(tab, place, this.copy, invited, Date.now());
+	};
+
 	#hear(say: RoomSays): void {
 		switch (say.t) {
 			case 'room': {
@@ -230,6 +261,9 @@ export class Company {
 				for (const id of [...this.#seen.keys()]) if (!here.has(id)) this.#gone(id, false);
 				for (const g of say.guests) this.#came(g, false);
 				this.closed = say.closed;
+				this.me = say.you;
+				// the table's game follows, if there is one
+				this.table = null;
 				this.copy = say.copy;
 				if (say.move) this.#options.onPlace(say.move);
 				this.#options.onCup(say.cup);
@@ -274,6 +308,9 @@ export class Company {
 				this.#draw?.(say);
 				return;
 			}
+			case 'table':
+				this.#atTable(say.table);
+				return;
 			case 'closed':
 				this.closed = say.seats;
 				return;
@@ -292,6 +329,35 @@ export class Company {
 			case 'reported':
 				this.tell(say.ok ? m.room_reported() : m.room_not_reported());
 		}
+	}
+
+	#atTable(table: TableSeen | null): void {
+		const before = this.table;
+		this.table = table;
+		// the same change again: only someone's look or connection is new
+		if (!table || (before?.version === table.version && before.stage === table.stage)) return;
+		const news: string[] = [];
+		// someone who has just left the game is still known from the table as it was
+		const nameOf = (id: number): string => {
+			const look = before?.players.find((p) => p.id === id)?.look;
+			return look && id !== this.me ? describe(look) : this.nameOf(id);
+		};
+		if (table.stage === 'proposed') {
+			const joined = before?.stage === 'proposed' ? table.players.filter((p) => !isPlayer(before, p.id)) : [];
+			if (before?.stage !== 'proposed')
+				news.push(
+					table.by === this.me ? m.game_proposed_you() : m.game_proposed({ guest: this.nameOf(table.by) }),
+				);
+			for (const p of joined) if (p.id !== this.me) news.push(m.game_joined({ guest: this.nameOf(p.id) }));
+		} else {
+			if (table.stage === 'playing' && before?.stage === 'proposed') news.push(m.game_begins());
+			news.push(...table.events.map((e) => vandtiaNews(e, nameOf)));
+			if (table.stage === 'over') news.push(m.game_over());
+			else if (table.view?.turn === this.me) news.push(m.vandtia_your_turn());
+		}
+		if (news.length === 0) return;
+		this.told = news.join(' ');
+		this.news = this.told;
 	}
 
 	#came(guest: GuestSeen, tell: boolean): void {
@@ -325,6 +391,7 @@ export class Company {
 	#empty(): void {
 		for (const id of [...this.#seen.keys()]) this.#gone(id, false);
 		this.closed = [];
+		this.table = null;
 	}
 
 	#change(id: number, change: Partial<GuestSeen & { at: number }>): void {
@@ -365,6 +432,8 @@ export class Company {
 		this.#timers.add(timer);
 	}
 }
+
+const isPlayer = (table: TableSeen, id: number): boolean => table.players.some((p) => p.id === id);
 
 /** The table the guest sits at, where kind phrases can be said. */
 export const atTable = (place: RoomPlace, seat: string | null): boolean => tableOf(place, seat) !== null;

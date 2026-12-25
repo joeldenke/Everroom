@@ -105,9 +105,17 @@
 	let changing = $state(false);
 	let dialog: HTMLDialogElement | undefined = $state();
 
+	/** Null where the browser keeps nothing. */
 	const storage = (): Storage | null => {
 		try {
 			return localStorage;
+		} catch {
+			return null;
+		}
+	};
+	const tab = (): Storage | null => {
+		try {
+			return sessionStorage;
 		} catch {
 			return null;
 		}
@@ -211,6 +219,7 @@
 				place,
 				look: look ?? STAND_IN,
 				storage: storage(),
+				tab: tab(),
 				invited: invitedTo(location.search),
 				cup: () => cup,
 				onCup: (has) => {
@@ -240,6 +249,12 @@
 			joined?.leave();
 			company = undefined;
 		};
+	});
+
+	/** In the middle of a game: the picture gives way to the cards, and nothing walks the guest off by mistake. */
+	const playing = $derived(company?.table?.stage === 'playing');
+	$effect(() => {
+		world?.setPlaying(playing);
 	});
 
 	// the others are drawn once both the room and the 3D view are there
@@ -489,13 +504,13 @@
 		{#if phase === 'unknown'}
 			<div class="view" aria-hidden="true"></div>
 		{:else}
-			<div class="view" class:flat={stage === 'failed'}>
+			<div class="view" class:flat={stage === 'failed'} class:playing>
 				{#if stage !== 'failed'}
 					<div class="picture" role="img" aria-label={text.view()}>
 						<canvas {@attach mount}></canvas>
 					</div>
 				{/if}
-				{#if stage === 'shown'}
+				{#if stage === 'shown' && !playing}
 					<!-- Touch only: the keyboard has the arrow keys and screen readers the action sheet. -->
 					<div
 						class="stick"
@@ -527,6 +542,8 @@
 							{/each}
 						</div>
 					{/if}
+				{/if}
+				{#if stage === 'shown'}
 					{#if rooms && company}
 						<!-- Drawn over the heads for the eye; the live region says the same. -->
 						<div class="bubbles" aria-hidden="true">
@@ -570,6 +587,10 @@
 					<p aria-live="polite">{cup ? m.coffee_have() : ''}</p>
 				</div>
 
+				{#if rooms && company?.table}
+					<div class="game"><rooms.GameTable {company} over={stage !== 'failed'} /></div>
+				{/if}
+
 				<div class="controls">
 					<button type="button" class="map-button" onclick={() => void openMap().catch(nothing)}>
 						<ActionIcon id="map" />
@@ -596,6 +617,8 @@
 					{places}
 					quality={stage === 'shown' ? quality : null}
 					leave={resolve(localizeHref('/') as '/')}
+					onpropose={() => company?.ask({ do: 'propose', game: 'vandtia' })}
+					onturn={world ? (radians: number) => world?.turn(radians) : null}
 					onorder={order}
 					onputdown={() => {
 						holdCup(false);
@@ -647,8 +670,34 @@
 	.flat {
 		display: grid;
 		align-content: space-between;
+		block-size: auto;
+		min-block-size: calc(100svh - 4rem);
 		padding: 1rem var(--gutter, 1rem);
 		box-sizing: border-box;
+	}
+
+	/* a game at the table, over the picture: above the stick and the buttons while it is proposed */
+	.view:not(.flat) .game {
+		position: absolute;
+		inset-inline: 0.75rem;
+		inset-block-end: 10rem;
+		display: grid;
+		justify-items: start;
+		pointer-events: none;
+	}
+
+	.playing:not(.flat) .game {
+		inset-block: auto 0.75rem;
+		justify-items: stretch;
+		inline-size: min(100% - 1.5rem, 34rem);
+		max-block-size: calc(100% - 5rem);
+		margin-inline: auto;
+		overflow-y: auto;
+	}
+
+	/* between the cards the picture can still be dragged */
+	.game :global(:is(button, li, section:not(.playing))) {
+		pointer-events: auto;
 	}
 
 	.unseen {
@@ -735,6 +784,10 @@
 		pointer-events: none;
 	}
 
+	.playing .greetings {
+		inset-block-start: 4.5rem;
+	}
+
 	.greetings > :global(*) {
 		pointer-events: auto;
 	}
@@ -788,6 +841,29 @@
 		color: var(--night-deep);
 		font-weight: 600;
 		box-shadow: 0 0.3rem 1rem rgb(8 12 10 / 0.45);
+	}
+
+	/* the cards have the lower part: the way to every choice moves to the top */
+	.playing:not(.flat) .controls {
+		inset-block: 0.75rem auto;
+		inset-inline-end: 0.75rem;
+	}
+
+	.playing:not(.flat) .controls .act {
+		min-block-size: 48px;
+	}
+
+	.playing .map-button {
+		display: none;
+	}
+
+	.flat .game {
+		margin-block: 1rem;
+	}
+
+	.flat .controls {
+		position: static;
+		justify-self: end;
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
