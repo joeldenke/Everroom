@@ -2,9 +2,11 @@
 export { default as Aimer } from './Aimer.svelte';
 export { atTable, Company } from './company.svelte.js';
 export { gameChoices } from './choices.js';
+export { default as GameTable } from './GameTable.svelte';
 export { default as Greeting } from './Greeting.svelte';
 export { default as GuestMenu } from './GuestMenu.svelte';
 export { isPhrase } from './protocol.js';
+export { default as Rules } from './Rules.svelte';
 export { default as Score } from './Score.svelte';
 export { default as ShotForm } from './ShotForm.svelte';
 export { default as SignIcon } from './SignIcon.svelte';

@@ -306,6 +306,18 @@ describe('a game table', () => {
 		return { room, ids };
 	}
 
+	it('has no card game at the board, but one at a high table in the same room', () => {
+		const { room, ids } = hall(1);
+		const propose: GuestSays = { t: 'ask', ask: { do: 'propose', game: 'vandtia' } };
+		expect(room.hear(ids[0], propose, 0).posts).toEqual([]);
+		expect(room.unsaved()).toEqual([]);
+		room.hear(ids[0], { t: 'move', move: { do: 'sit', from: [0, 2, 0], seat: 'highEast-1' } }, 0);
+		expect(room.hear(ids[0], propose, 0).posts).toMatchObject([
+			{ say: { t: 'table', table: { stage: 'proposed' } } },
+		]);
+		expect(room.boards().size).toBe(0);
+	});
+
 	it('is played by those who have a place at it, and seen by everyone in the room', () => {
 		const { room, ids } = hall(3, 2);
 		const [a, b, c] = ids;
@@ -364,7 +376,7 @@ describe('a game table', () => {
 		room.hear(ids[0], shot, 10);
 		const members = ids.map((id) => room.get(id)).filter((m) => m !== undefined);
 		const tables = structuredClone([...room.boards()]);
-		const woken = new Room('hall', 1, structuredClone(members), Math.random, tables);
+		const woken = new Room('hall', 1, structuredClone(members), Math.random, [], tables);
 		expect(table(woken.hear(ids[1], shot, 20).posts, ids[0])).toMatchObject({ event: { player: 1 } });
 	});
 

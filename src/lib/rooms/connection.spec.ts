@@ -38,9 +38,10 @@ const last = (): FakeSocket => {
 };
 
 let states: LineState[];
-const start = (invited: number | null = null) =>
+const start = (invited: number | null = null, left: number | null = null) =>
 	openLine({
 		invited,
+		left,
 		place: 'cafe',
 		origin: 'https://sandbox.example',
 		hello: () => ({
@@ -92,6 +93,13 @@ it('goes to the copy it is invited to, then back to the one it got', () => {
 	vi.advanceTimersByTime(500);
 	expect(last().url).toContain('?copy=4');
 	expect(last().url).not.toContain('room=');
+});
+
+it('goes back to the copy it left when the page was loaded again', () => {
+	start(2, 3);
+	expect(last().url).toContain('?copy=3');
+	last().welcome(3);
+	expect(states).toEqual(['in']);
 });
 
 it('says the room is away after a few tries, and keeps trying slowly', () => {

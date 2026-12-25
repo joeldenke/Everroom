@@ -63,3 +63,15 @@ rooms.
   400 table-hours of play a day (spec, *Free-tier budget*).
 - The privacy text says plainly that a running game (its cards and pieces) is kept while it is played and deleted
   when it ends.
+
+## Addition, 2026-12-25 (roadmap 11)
+- Vändtia became the first game instead of skitgubbe, by the owner's choice.
+- There is no seed in the state. The room draws from `crypto` when it shuffles or rolls, and the shuffled deck lies in
+  the stored state, so nothing has to be drawn again after a sleep.
+- Players are known by the guests' numbers in the room, not by a separate seat number: a guest who comes back within
+  two minutes has the same number.
+- A game says whom it waits for (`waiting`), so that several can be waited for at once (swapping cards). Each game also
+  reads its own moves, views and events from the other side (`parseMove`, `parseView`, `parseEvent`).
+- A row is stored from the proposal on. When the game is over the cards are dropped from it at once, and only the order
+  the players went out in stays until the table empties.
+- A new version of the site restarts the rooms, and a running game is then lost.

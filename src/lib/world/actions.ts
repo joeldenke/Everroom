@@ -3,6 +3,7 @@ export type ActionIconId =
 	| 'game'
 	| 'aim'
 	| 'coffee'
+	| 'cards'
 	| 'sit'
 	| 'stand'
 	| 'invite'

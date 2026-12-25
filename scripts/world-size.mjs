@@ -10,7 +10,12 @@ const LATER_BUDGET = 30 * 1024;
 const FIRST = ['src/lib/world/world.ts', 'src/lib/world/preview.ts'];
 const PLACES = ['src/lib/world/cafe/stage.ts', 'src/lib/world/town/stage.ts', 'src/lib/world/hall/stage.ts'];
 /** Loaded by the page itself once the guest has stepped in. */
-const LATER = ['src/lib/rooms/lazy.ts', 'src/lib/world/TownMap.svelte'];
+const LATER = [
+	'src/lib/rooms/lazy.ts',
+	'src/lib/world/ActionSheet.svelte',
+	'src/lib/world/TownMap.svelte',
+	'src/lib/games/vandtia/Vandtia.svelte',
+];
 const dir = '.svelte-kit/output/client';
 /** @type {unknown} */
 const raw = JSON.parse(readFileSync(`${dir}/.vite/manifest.json`, 'utf8'));

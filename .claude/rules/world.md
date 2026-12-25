@@ -26,7 +26,7 @@ paths:
   exposure and bloom; a new picture is a `Still`, never its own renderer. Compare its brightness with
   `static/clearing/` before showing it.
 - Every choice lives in the action sheet (`ActionSheet.svelte`), the doors and seats included: never a new button over
-  or under the picture. It is the 2D view too; e2e tests use it (`alone.ts`: `choose`, `findSeat`), never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow). Tests of the world call `stayAlone`: every
+  or under the picture; only a game under way at the guest's table lies over it (`GameTable.svelte`). It is the 2D view too; e2e tests use it (`alone.ts`: `choose`, `findSeat`), never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow). Tests of the world call `stayAlone`: every
   test running at once shares the rooms; guests meet only in `together.e2e.ts`.
 - The world is built only into the sandbox and previews (`src/lib/sandbox.ts`, ADR 0008): gate anything that leads
   into it with `__EVERROOM_WORLD__`; the e2e checks build with `EVERROOM_WORLD=1`.
