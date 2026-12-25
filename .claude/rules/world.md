@@ -17,6 +17,8 @@ paths:
   `parseLook`. A new stored shape gets a new `v` and a migration.
 - `layout.ts` is the one source of where furniture and seats stand; `cafe/scene.ts` places pieces from it and still
   draws the study's `rnd()` calls in the same order, so the seeded jitter elsewhere stays the same.
+- `town/inside.ts` is the café seen through its shop windows: furniture from `layout.ts`, lamps and colours copied
+  from `cafe/scene.ts` (importing it would break the town's budget); change both together.
 - `world.ts` and `preview.ts` are imported only lazily (`Cafe.svelte`, `Picker.svelte`); `npm run build` fails if
   they, the animal worker and one place pass 250 KB gzip, or a part that loads later 30 KB (`scripts/world-size.mjs`,
   ADR 0007). The other guests (`others.ts`) load only once the room has answered.

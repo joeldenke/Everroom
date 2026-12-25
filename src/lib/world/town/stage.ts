@@ -22,6 +22,8 @@ interface Look {
 	readonly env: number;
 	/** Brightness of lit windows and lamp heads. */
 	readonly windows: number;
+	/** Brightness of the café's room behind its shop windows. */
+	readonly inside: number;
 	readonly lamps: number;
 	readonly lampLights: number;
 }
@@ -37,6 +39,7 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		fog: [45, 150],
 		env: 0.9,
 		windows: 0.35,
+		inside: 0.85,
 		lamps: 0.45,
 		lampLights: 0,
 	},
@@ -50,6 +53,7 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		fog: [22, 95],
 		env: 0.3,
 		windows: 1.9,
+		inside: 1.35,
 		lamps: 3.2,
 		lampLights: 22,
 	},
@@ -121,6 +125,22 @@ export function createTownStage(
 	const plain = (rough: number, metal = 0): THREE.MeshStandardMaterial =>
 		new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
 	const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+	// the café's room carries its lamplight in its vertex colours (inside.ts), so no sun or street lamp reaches it
+	const insideMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+	// a pane to see through: the reflection adds in full, the view through is dimmed only by the opacity
+	const paneMat = new THREE.MeshPhysicalMaterial({
+		color: 0x000000,
+		roughness: 0.05,
+		// denser than real glass, so a small pane on a phone still shows the sky in it
+		ior: 2.1,
+		transparent: true,
+		opacity: 0.12,
+		depthWrite: false,
+		blending: THREE.CustomBlending,
+		blendSrc: THREE.OneFactor,
+		blendDst: THREE.OneMinusSrcAlphaFactor,
+		blendEquation: THREE.AddEquation,
+	});
 	const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 	const materials: Record<string, THREE.Material> = {
 		fall: new THREE.MeshStandardMaterial({
@@ -140,6 +160,8 @@ export function createTownStage(
 		slate: surface(tex.tiles, 1.5, 0.55),
 		glass: new THREE.MeshStandardMaterial({ color: 0x1a2129, roughness: 0.06, metalness: 0.3 }),
 		lit: litMat,
+		inside: insideMat,
+		pane: paneMat,
 		door: plain(0.5),
 		cloth: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }),
 		bloom: plain(0.7),
@@ -192,11 +214,14 @@ export function createTownStage(
 		built.get('lamp'),
 		built.get('sign'),
 		built.get('glass'),
+		built.get('inside'),
+		built.get('pane'),
 		built.get('water'),
 		built.get('fall'),
 	])
 		if (m) m.castShadow = false;
-	const pickable = [...ground.values(), ...built.values(), water.mesh];
+	// a tap on a shop window lands on its pane, not on the furniture behind it
+	const pickable = [...ground.values(), ...built.values(), water.mesh].filter((m) => m !== built.get('inside'));
 	disposeShapes();
 	disposeProps();
 	disposeStream();
@@ -306,6 +331,7 @@ export function createTownStage(
 		sun.intensity = L.sun[1];
 		sun.castShadow = id === 'day';
 		litMat.color.setScalar(L.windows);
+		insideMat.color.setScalar(L.inside);
 		lampMat.color.setScalar(L.lamps);
 		pools.visible = id === 'evening';
 		glow.object.visible = id === 'evening';

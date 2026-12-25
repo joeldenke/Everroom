@@ -51,3 +51,37 @@ export function frontWindows(h: House): FrontWindow[] {
 		}
 	return out;
 }
+
+/** A rectangle on a façade: from (x0, y0) to (x1, y1), x along the façade from its centre, y above the ground. */
+export interface Rect {
+	readonly x0: number;
+	readonly y0: number;
+	readonly x1: number;
+	readonly y1: number;
+}
+
+/** The café's shop windows, either side of its door: openings through the wall into the room (`town/inside.ts`). */
+export const SHOP_WINDOWS: readonly Rect[] = [
+	{ x0: -5.4, y0: 0.6, x1: -1.2, y1: 2.5 },
+	{ x0: 3, y0: 0.6, x1: 5.4, y1: 2.5 },
+];
+
+const CAFE_DOOR_X = CAFE_HOUSE.door ?? 0;
+/** The pane in the café's door. */
+export const DOOR_PANE: Rect = { x0: CAFE_DOOR_X - 0.375, y0: 1, x1: CAFE_DOOR_X + 0.375, y1: 2.2 };
+
+/** `area` cut into rectangles that cover all of it but the `holes`, which stand side by side along x. */
+export function around(area: Rect, holes: readonly Rect[]): Rect[] {
+	const out: Rect[] = [];
+	let x = area.x0;
+	for (const h of [...holes].sort((a, b) => a.x0 - b.x0)) {
+		out.push(
+			{ x0: x, y0: area.y0, x1: h.x0, y1: area.y1 },
+			{ x0: h.x0, y0: area.y0, x1: h.x1, y1: h.y0 },
+			{ x0: h.x0, y0: h.y1, x1: h.x1, y1: area.y1 },
+		);
+		x = h.x1;
+	}
+	out.push({ x0: x, y0: area.y0, x1: area.x1, y1: area.y1 });
+	return out.filter((r) => r.x1 - r.x0 > 1e-6 && r.y1 - r.y0 > 1e-6);
+}

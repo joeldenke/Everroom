@@ -40,12 +40,15 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   and past houses; one hides when the guest is near. *Map* in the picture's corner opens a paper map of the town, drawn
   from `townplan.ts` (roofs, streets with their names, trees, the stream), with the guest as an arrow. Tapping a sign, or a place on the map or in its list, walks there.
 - **On the square:** strings of small lamps along its west and east sides, tubs of flowers, water falling in the
-  fountain, lanterns by the café's door and the café's room seen through its windows; in the evening every light has
+  fountain and lanterns by the café's door; in the evening every light has
   a soft glow round it.
+- **Looking in:** the café's shop windows and the pane in its door are glass, by day and in the evening. Behind them
+  stands the café's room in simple shapes (`town/inside.ts`), its tables, chairs, sofas and counter where they are
+  inside (`layout.ts`), lit by its hanging lanterns. The host and the guests inside are not seen from the square.
 - **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
   tree trunks so it never hides the guest.
-- **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, windows dark; in the
+- **Day and evening** by the guest's clock, as in the café: by day a blue sky, sun and shadows, homes' windows dark; in the
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
   cobbles (the four nearest are real lights, and the café's door while the guest is on the square). The café's
   windows are the brightest in town; other houses' are dimmer.
