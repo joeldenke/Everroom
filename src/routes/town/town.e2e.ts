@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { stayAlone } from '../alone.js';
+import { openMenu, stayAlone } from '../alone.js';
 
 test.beforeEach(async ({ page }) => {
 	await stayAlone(page);
@@ -16,6 +16,7 @@ test('the home page leads into the town', async ({ page }) => {
 	await page.getByRole('link', { name: 'Kliv in' }).click();
 	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });
 	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
+	await openMenu(page);
 	await expect(page.getByText('Du har kommit till torget')).toBeVisible();
 });
 
@@ -36,11 +37,13 @@ test('the town is drawn in 3D, described for screen readers', async ({ page }) =
 
 test('a guest steps out of the café and sits down on a bench by the fountain', async ({ page }) => {
 	await page.goto('/cafe');
+	await openMenu(page);
 	await page.getByRole('button', { name: 'Gå ut på torget' }).click();
 	// leaving the café's world for the town's takes a while under software WebGL
 	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
 	// the guest stands on the café's steps, a few metres from the fountain
+	await openMenu(page);
 	await page
 		.getByRole('list', { name: 'Bänkarna runt fontänen', exact: true })
 		.getByRole('button', { name: 'Plats 1' })

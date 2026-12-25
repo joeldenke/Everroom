@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { onMount, tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { ENTRANCE, PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
+	import LanguageSwitch from '../LanguageSwitch.svelte';
 	import Picker from './Picker.svelte';
 	import type { Company } from '../rooms/company.svelte.js';
 	import type { Move, Reason, Sign } from '../rooms/protocol.js';
@@ -256,6 +259,32 @@
 		world?.setPlaying(playing);
 	});
 
+	// ------------------------------------------------------------------ the menu: everything in words, over the picture
+	/** The picture fills the screen. Without 3D the words are the page itself. */
+	const full = $derived.by(() => phase !== 'choosing' && stage !== 'failed');
+	let menuOpen = $state(false);
+	let menu: HTMLElement | undefined = $state();
+	let menuButton: HTMLButtonElement | undefined = $state();
+
+	async function openMenu(): Promise<void> {
+		signsOpen = false;
+		menuOpen = true;
+		await tick();
+		menu?.focus();
+	}
+
+	function escape(e: KeyboardEvent): void {
+		if (e.key === 'Escape' && full && !document.querySelector('dialog[open]')) void closeMenu();
+	}
+
+	/** Back to the picture, to see what was chosen happen. */
+	async function closeMenu(): Promise<void> {
+		if (!menuOpen) return;
+		menuOpen = false;
+		await tick();
+		menuButton?.focus();
+	}
+
 	function mayTake(seat: string): boolean {
 		if (company?.isFree(seat) ?? true) return true;
 		if (company) company.news = m.room_taken();
@@ -319,6 +348,7 @@
 
 	function sit(id: string): void {
 		if (!mayTake(id)) return;
+		void closeMenu();
 		if (world) world.sit(id);
 		else {
 			view = { mode: 'sitting', seat: id };
@@ -415,13 +445,18 @@
 	};
 </script>
 
-<div class="world">
+<svelte:window onkeydown={escape} />
+
+<div class="world" class:full>
+	{#if phase !== 'choosing'}
+		<h1 class:unseen={full}>{text.title()}</h1>
+	{/if}
 	{#if phase === 'choosing'}
 		<Picker look={STAND_IN} confirm={m.picker_step_in()} {kept} onchoose={choose} level={1} />
 	{:else if phase === 'unknown'}
 		<div class="view" aria-hidden="true"></div>
 	{:else if stage !== 'failed'}
-		<div class="view" class:playing>
+		<div class="view" class:playing inert={menuOpen}>
 			<div class="picture" role="img" aria-label={text.view()}>
 				<canvas {@attach mount}></canvas>
 			</div>
@@ -550,13 +585,49 @@
 		{/if}
 	</dialog>
 
-	{#if rooms && company && atTable && (company.line === 'in' || company.line === 'back')}
-		<rooms.GameTable {company} />
+	{#if phase !== 'choosing'}
+		<div class="captions" class:playing inert={full && menuOpen}>
+			{#if full}
+				<button bind:this={menuButton} type="button" class="pill" onclick={() => void openMenu()}>
+					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<path d="M4 6h16v2H4Zm0 5h16v2H4Zm0 5h16v2H4Z" />
+					</svg>
+					{m.world_menu()}
+				</button>
+			{/if}
+			<div class="now" class:unseen={full && (!seated || playing || signsOpen)}>
+				<p role="status">{status}</p>
+				{#if seated && !(full && playing)}
+					<button type="button" class="stand" onclick={stand}>{m.cafe_stand_up()}</button>
+				{/if}
+			</div>
+			{#if full && playing}
+				<button type="button" class="pill" onclick={stand}>{m.cafe_stand_up()}</button>
+			{/if}
+			<div class="news" class:unseen={full && (playing || signsOpen)} role="log">
+				{#key company?.news}<p>{company?.news ?? ''}</p>{/key}
+			</div>
+		</div>
 	{/if}
 
-	{#if phase !== 'choosing'}
-		<div class="words">
-			<h1>{text.title()}</h1>
+	{#if rooms && company && atTable && (company.line === 'in' || company.line === 'back') && (playing || !full || !signsOpen)}
+		<div class="game" class:playing inert={full && menuOpen}><rooms.GameTable {company} over={full} /></div>
+	{/if}
+
+	{#if phase !== 'choosing' && (!full || menuOpen)}
+		<div
+			class="words"
+			bind:this={menu}
+			role={full ? 'region' : undefined}
+			aria-label={full ? m.world_menu() : undefined}
+			tabindex="-1"
+		>
+			{#if full}
+				<div class="menu-top">
+					<button type="button" onclick={() => void closeMenu()}>{m.world_menu_close()}</button>
+					<LanguageSwitch pathname={page.url.pathname} />
+				</div>
+			{/if}
 			{#if place === 'cafe'}
 				<figure class="welcome">
 					<figcaption>{m.cafe_fox_says()}</figcaption>
@@ -566,13 +637,6 @@
 				<p class="intro">{m.town_intro()}</p>
 			{/if}
 			<p class="hint">{text.hint()}</p>
-
-			<div class="now">
-				<p role="status">{status}</p>
-				{#if seated}
-					<button type="button" class="stand" onclick={stand}>{m.cafe_stand_up()}</button>
-				{/if}
-			</div>
 
 			<p><button type="button" class="door" onclick={ondoor}>{text.door()}</button></p>
 
@@ -612,7 +676,38 @@
 				{/each}
 			</section>
 
+			{#if full && rooms}
+				<section aria-labelledby="games">
+					<h2 id="games">{m.vandtia_name()}</h2>
+					<rooms.Rules />
+				</section>
+			{/if}
+
 			{#if stage === 'shown'}
+				<!-- For those who cannot drag the picture. -->
+				<h3 id="camera">{m.world_camera()}</h3>
+				<ul class="seats" aria-labelledby="camera">
+					<li>
+						<button
+							type="button"
+							onclick={() => {
+								world?.turn(Math.PI / 6);
+							}}
+						>
+							{m.world_camera_left()}
+						</button>
+					</li>
+					<li>
+						<button
+							type="button"
+							onclick={() => {
+								world?.turn(-Math.PI / 6);
+							}}
+						>
+							{m.world_camera_right()}
+						</button>
+					</li>
+				</ul>
 				<fieldset class="quality">
 					<legend>{m.cafe_quality()}</legend>
 					{#each qualities as q (q.mode)}
@@ -631,6 +726,7 @@
 					{/each}
 				</fieldset>
 			{/if}
+			<p><a class="leave" href={resolve(localizeHref('/') as '/')}>{m.world_leave()}</a></p>
 		</div>
 	{/if}
 </div>
@@ -643,22 +739,167 @@
 
 	.view {
 		position: relative;
-		block-size: min(70svh, 44rem);
-		margin-inline: calc(-1 * var(--gutter, 1rem));
+		block-size: 100%;
 		background: var(--night-deep);
 	}
 
-	.playing {
-		block-size: min(30svh, 18rem);
+	/* the picture is the whole screen; the page's own header is in the menu */
+	.full {
+		position: fixed;
+		inset: 0;
+		display: block;
+		background: var(--night-deep);
 	}
 
-	.playing .signs-toggle {
-		inset-block-end: 0.75rem;
+	:global(body:has(.world.full)) {
+		overflow: hidden;
 	}
 
-	.playing .signs {
-		max-block-size: calc(100% - 48px - 3.5rem);
+	:global(body:has(.world.full) > header),
+	:global(body:has(.world.full) #app > header) {
+		display: none;
+	}
+
+	.unseen {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.full .captions {
+		position: absolute;
+		inset-block-start: 0.75rem;
+		inset-inline: 0.75rem;
+		display: grid;
+		gap: 0.5rem;
+		justify-items: start;
+		pointer-events: none;
+	}
+
+	.full .captions.playing {
+		display: flex;
+	}
+
+	.captions button {
+		pointer-events: auto;
+	}
+
+	.pill {
+		display: inline-flex;
+		gap: 0.4rem;
+		align-items: center;
+		min-block-size: 48px;
+		border-color: rgb(239 231 216 / 0.45);
+		border-radius: 999px;
+		background: rgb(15 24 19 / 0.7);
+	}
+
+	.pill svg {
+		inline-size: 1.4rem;
+		block-size: 1.4rem;
+		fill: currentColor;
+	}
+
+	.full .now:not(.unseen),
+	.full .news p:not(:empty) {
+		padding: 0.35rem 0.75rem;
+		border-radius: 1rem;
+		background: rgb(15 24 19 / 0.8);
+	}
+
+	.news {
+		min-block-size: 1.6em;
+		color: var(--lamp);
+	}
+
+	.news p {
+		margin: 0;
+	}
+
+	/* over the picture a piece of news is there for a while and then gives way */
+	.full .news p {
+		animation: pass 7s forwards;
+	}
+
+	@keyframes pass {
+		90% {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+
+	.full .game {
+		position: absolute;
+		inset-inline: 0.75rem;
+		/* above the stick, clear of the captions at the top */
+		inset-block-end: 9.75rem;
+		display: grid;
+		justify-items: start;
+		pointer-events: none;
+	}
+
+	.full .game.playing {
+		inset-block: auto 0.75rem;
+		justify-items: stretch;
+		inline-size: min(100% - 1.5rem, 34rem);
+		max-block-size: calc(100% - 5rem);
+		margin-inline: auto;
 		overflow-y: auto;
+	}
+
+	/* between the cards the picture can still be dragged */
+	.full .game :global(:is(button, li, section:not(.playing))) {
+		pointer-events: auto;
+	}
+
+	.full .words {
+		position: absolute;
+		inset: 0;
+		padding: 0.75rem var(--gutter, 1rem) 2rem;
+		overflow-y: auto;
+		background: rgb(15 24 19 / 0.94);
+	}
+
+	.words:focus {
+		outline: none;
+	}
+
+	.menu-top {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-block-end: 0.5rem;
+	}
+
+	.menu-top button {
+		background: var(--night);
+	}
+
+	.leave {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: 44px;
+		color: var(--linen);
+	}
+
+	/* the cards have the lower part of the screen */
+	.playing .signs-toggle {
+		inset-block: 0.75rem auto;
+		inset-inline-end: 0.75rem;
+	}
+
+	/* below the menu button, over the cards */
+	.full .signs {
+		z-index: 1;
+		inset-block-start: 4.25rem;
 	}
 
 	.picture {

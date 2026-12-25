@@ -32,6 +32,14 @@ export const REASON: Record<Reason, () => string> = {
 	signs: m.reason_signs,
 	other: m.reason_other,
 };
+/** What is wrong with the line to the room, and what to do about it. */
+export const TROUBLE = {
+	back: m.room_back,
+	full: m.room_full,
+	resting: m.room_resting,
+	elsewhere: m.room_elsewhere,
+	away: m.room_away,
+} as const;
 const SIGNS: Record<Gesture, (to: { guest: string }) => string> = {
 	wave: m.news_wave,
 	nod: m.news_nod,

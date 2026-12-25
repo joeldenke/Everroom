@@ -24,7 +24,8 @@ paths:
   exposure and bloom; a new picture is a `Still`, never its own renderer. Compare its brightness with
   `static/clearing/` before showing it.
 - Every action in the canvas also exists in the 2D list of places (`World.svelte`), the doors included; e2e tests use
-  the list, never WebGL frame rates or pixels. Walks in e2e start near their goal (software WebGL is slow). Tests of the world call `stayAlone`: every
+  the list, never WebGL frame rates or pixels. The list is in the menu when there is 3D (`openMenu`).
+  Walks in e2e start near their goal (software WebGL is slow). Tests of the world call `stayAlone`: every
   test running at once shares the rooms; guests meet only in `together.e2e.ts`.
 - The world is built only into the sandbox and previews (`src/lib/sandbox.ts`, ADR 0008): gate anything that leads
   into it with `__EVERROOM_WORLD__`; the e2e checks build with `EVERROOM_WORLD=1`.

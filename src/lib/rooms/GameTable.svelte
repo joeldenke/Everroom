@@ -3,12 +3,15 @@
 	// own cards or board load when it starts.
 	import { m } from '../paraglide/messages.js';
 	import type { Company } from './company.svelte.js';
+	import Rules from './Rules.svelte';
 	import { GAMES, QUIET_MS, type GameMove } from './tables.js';
 
 	interface Props {
 		company: Company;
+		/** Laid over the 3D picture: small, and only what is needed now. The rules are then in the menu. */
+		over: boolean;
 	}
-	let { company }: Props = $props();
+	let { company, over }: Props = $props();
 
 	const table = $derived(company.table);
 	const me = $derived(company.me);
@@ -47,14 +50,14 @@
 	});
 </script>
 
-<section aria-labelledby="game">
+<section aria-labelledby="game" class:over class:playing={table?.stage === 'playing'}>
 	<h2 id="game">{table ? m.vandtia_name() : m.game_heading()}</h2>
 	{#if company.line === 'back'}
 		<p>{m.room_back()}</p>
 	{/if}
 
 	{#if !table}
-		<p>{m.game_intro()}</p>
+		{#if !over}<p>{m.game_intro()}</p>{/if}
 		<button
 			type="button"
 			class="main"
@@ -118,6 +121,7 @@
 		{#if Vandtia}
 			<Vandtia
 				{view}
+				{over}
 				{me}
 				{nameOf}
 				{isHere}
@@ -172,16 +176,7 @@
 		{/if}
 	{/if}
 
-	<details>
-		<summary>{m.vandtia_rules()}</summary>
-		<ul class="rules">
-			<li>{m.vandtia_rule_goal()}</li>
-			<li>{m.vandtia_rule_lay()}</li>
-			<li>{m.vandtia_rule_special()}</li>
-			<li>{m.vandtia_rule_stuck()}</li>
-			<li>{m.vandtia_rule_end()}</li>
-		</ul>
-	</details>
+	{#if !over}<Rules />{/if}
 </section>
 
 <style>
@@ -202,6 +197,48 @@
 	ul {
 		margin: 0 0 0.6rem;
 		padding-inline-start: 1.2rem;
+	}
+
+	/* over the picture: a small card, or while playing just the cards themselves, with the world seen between them */
+	.over:not(.playing) {
+		padding: 0.6rem 0.75rem;
+		border-radius: 1rem;
+		background: rgb(15 24 19 / 0.85);
+	}
+
+	.over:not(.playing):has(> button:only-of-type):not(:has(p, h3)) {
+		padding: 0;
+		background: none;
+	}
+
+	.over h2 {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.over h3:first-of-type {
+		margin-block-start: 0;
+	}
+
+	.over .told {
+		inline-size: fit-content;
+		min-block-size: 0;
+		margin-block-end: 0.4rem;
+		padding: 0.2rem 0.6rem;
+		border-radius: 0.6rem;
+		background: rgb(15 24 19 / 0.8);
+		color: var(--linen);
+	}
+
+	.over .told:empty {
+		display: none;
+	}
+
+	.over.playing button {
+		background: var(--night);
 	}
 
 	.soft {
@@ -237,16 +274,5 @@
 	.main {
 		border-color: var(--moss-night);
 		background: var(--moss);
-	}
-
-	summary {
-		display: list-item;
-		padding-block: 0.6rem;
-		min-block-size: 24px;
-		cursor: pointer;
-	}
-
-	.rules li {
-		margin-block-end: 0.4rem;
 	}
 </style>

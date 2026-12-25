@@ -69,6 +69,12 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 ## Moving
 - Tap where to go and the guest walks there; tap a chair to sit down. A calm camera from above and behind follows,
   like a dollhouse. One thumb is enough.
+- **Turning the camera:** drag across the picture to look round the guest, up or down to look from lower or higher. The
+  camera stays there while the guest stands or sits, and comes home behind it as it walks. With one thumb on the stick
+  and another finger on the picture, ahead is where the camera looks. The menu has buttons that turn it too.
+- **The picture fills the screen.** Nothing lies under it: the words, the list of places, the guests, the rules, the
+  quality and the way out are in a menu that opens over it (*Meny*) and closes when a seat is chosen. Without 3D the
+  same words are the page itself. News shows for a few seconds over the picture.
 - Walking is brisker in the town (2.6 m/s) than in the café (1.6 m/s): `pace` on each ground, for others too.
 - Keyboard: arrow keys move, Tab steps through chairs and doors, Enter sits down or stands up.
 - Reduced motion: no camera sway, no idle animation; the guest moves in short steps.
@@ -192,9 +198,9 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Blocking at a table:** a table where someone sits whom you blocked, or who blocked you, shows its chairs as taken.
   You cannot sit there, and they cannot sit at yours. If you block someone at your own table, you stand up and see
   them no more; they are not told why.
-- **How a game shows** (the camera, dragging and the cards in 3D are still to come, roadmap 11a): on a phone, seated,
-  the camera moves above the table. While a game is played the 3D picture shrinks to a strip and the game lies in 2D
-  below it; the stick, taps on the floor and the arrow keys rest, so that nobody walks away from a game by mistake. Your hand fans along the bottom (each card at least 44 px wide to tap). The table's piles sit
+- **How a game shows** (the camera above the table, dragging and the cards in 3D are still to come, roadmap 11a): on a
+  phone, the game lies in 2D over the lower part of the picture, with the world seen between the cards. The stick, taps
+  on the floor and the arrow keys rest meanwhile, so that nobody walks away from a game by mistake. Your hand fans along the bottom (each card at least 44 px wide to tap). The table's piles sit
   in the middle, and each other player's card count shows by their chair. Tap a card, then where it goes; dragging
   works too. On a larger screen it is the same layer, roomier. The 3D table shows what lies openly: card backs, the
   played pile, a board and its pieces. The 2D view uses the same game layer without the 3D. Cards are buttons

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { follow, framing } from './camera.js';
+import { drag, follow, framing, NO_SWING, settle } from './camera.js';
 import { CAMERA_BOUNDS } from './ground.js';
 import { arrive, type Guest } from './guest.js';
 
@@ -41,6 +41,30 @@ describe('the follow camera', () => {
 		let c = start;
 		for (let i = 0; i < 240; i++) c = follow(c, g, 1 / 60, false);
 		expect(c.z).toBeCloseTo(goal.z, 2);
+	});
+
+	it('turns round the guest with a drag, stays while it stands and comes home when it walks', () => {
+		const g = at(0, 0, Math.PI);
+		const start = framing(g);
+		let swing = drag(NO_SWING, 225, 0);
+		expect(swing.yaw).toBeCloseTo(Math.PI / 2);
+		let c = start;
+		for (let i = 0; i < 30; i++) c = follow(c, g, 1 / 60, false, swing);
+		// a quarter round: beside the guest instead of behind it, still looking at it
+		expect(Math.abs(c.x - g.x)).toBeGreaterThan(1.5);
+		expect(Math.abs(c.z - g.z)).toBeLessThan(0.3);
+		swing = settle({ ...swing, held: false }, false, 1);
+		expect(swing.yaw).toBeCloseTo(Math.PI / 2);
+		for (let i = 0; i < 600; i++) swing = settle(swing, true, 1 / 60);
+		expect(swing).toEqual(NO_SWING);
+	});
+
+	it('goes higher with a drag down, but never through the ceiling, and turns more than once round', () => {
+		const g = at(0, 0, Math.PI);
+		const high = framing(g, drag(NO_SWING, 0, 5000));
+		expect(high.y).toBeGreaterThan(framing(g).y + 0.5);
+		expect(high.y).toBeLessThanOrEqual(CAMERA_BOUNDS.maxY);
+		expect(Math.abs(drag(NO_SWING, 5000, 0).yaw)).toBeLessThanOrEqual(Math.PI);
 	});
 
 	it('jumps straight there under reduced motion', () => {

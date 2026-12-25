@@ -3,7 +3,7 @@
 	import { atTable, type Company } from './company.svelte.js';
 	import type { RoomPlace, Sign } from './protocol.js';
 	import Signs from './Signs.svelte';
-	import { describe } from './words.js';
+	import { describe, TROUBLE } from './words.js';
 
 	interface Props {
 		company: Company;
@@ -17,20 +17,11 @@
 	}
 	let { company, place, seat, seatName, onsign, onguest }: Props = $props();
 
-	// what is wrong with the line, and what to do about it; nothing while all is well
-	const TROUBLE = {
-		back: m.room_back,
-		full: m.room_full,
-		resting: m.room_resting,
-		elsewhere: m.room_elsewhere,
-		away: m.room_away,
-	} as const;
 	const line = $derived(company.line);
 </script>
 
 <section aria-labelledby="together">
 	<h2 id="together">{m.room_heading()}</h2>
-	<p class="news" role="log">{company.news}</p>
 
 	{#if line === 'joining'}
 		<p>{m.room_joining()}</p>
@@ -107,12 +98,6 @@
 	h3 {
 		margin-block: 1.25rem 0.5rem;
 		font-size: 1.15rem;
-	}
-
-	.news {
-		min-block-size: 1.6em;
-		margin-block: 0.5rem;
-		color: var(--lamp);
 	}
 
 	.soft {

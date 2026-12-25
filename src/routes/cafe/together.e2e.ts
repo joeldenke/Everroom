@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { openMenu } from '../alone.js';
 
 // Two guests in two browsers meet in a real room (the built Worker in workerd). They use the list instead of the 3D
 // view: it holds everything the view does, and software WebGL is slow. One test at a time: they share the café.
@@ -200,7 +201,7 @@ test('a lost connection is said plainly, and the guest comes back by itself', as
 		else ws.connectToServer();
 	});
 	await hare.reload();
-	await expect(hare.getByText('Rummen vilar i dag.')).toBeVisible({ timeout: 20_000 });
+	await expect(hare.getByRole('log')).toContainText('Rummen vilar i dag.', { timeout: 20_000 });
 	// the café still works alone
 	await seat(hare, 'Fåtöljerna', 'Plats 1').click();
 	await expect(hare.getByRole('status')).toHaveText('Du sitter: Fåtöljerna, plats 1.');
@@ -213,9 +214,12 @@ test('a lost connection is said plainly, and the guest comes back by itself', as
 
 test('two guests see each other in the 3D café', async ({ browser }) => {
 	test.slow();
+	// software WebGL keeps the page busy, above all on CI: a click can take long to land
+	test.setTimeout(180_000);
 	const fox = await comeIn(browser, 'fox', 'fjord');
 	const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
 	const page = await context.newPage();
+	page.setDefaultTimeout(40_000);
 	const errors: string[] = [];
 	page.on('console', (msg) => {
 		if (msg.type() === 'error') errors.push(msg.text());
@@ -226,12 +230,15 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	});
 	await page.goto('/cafe');
 	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 40_000 });
+	await openMenu(page);
 	await expect(guests(page)).toContainText('En räv med fjordblå halsduk');
+	await page.getByRole('button', { name: 'Stäng menyn' }).click();
 	await page.getByRole('button', { name: 'Gester' }).first().click();
 	await page.getByRole('button', { name: 'Vinka' }).first().click();
 	await expect(news(fox)).toContainText('vinkar');
 	await expect(page.locator('.bubble')).toHaveCount(1);
 	// a game over the 3D view: the picture gives way to the cards
+	await openMenu(page);
 	await page.getByRole('list', { name: OTHER_TABLE }).getByRole('button', { name: 'Plats 1', exact: true }).click();
 	await seat(fox, OTHER_TABLE, 'Plats 2').click();
 	await fox.getByRole('button', { name: 'Föreslå vändtia' }).click();

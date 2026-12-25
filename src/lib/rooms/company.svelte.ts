@@ -20,7 +20,7 @@ import {
 	type TableSeen,
 } from './protocol.js';
 import type { Ask } from './tables.js';
-import { describe, signName, signNews } from './words.js';
+import { describe, signName, signNews, TROUBLE } from './words.js';
 
 /** A lost guest is often back in a moment: only then do the others see it go. */
 const LOST_MS = 4000;
@@ -107,6 +107,7 @@ export class Company {
 			},
 			onState: (s) => {
 				this.line = s;
+				if (s !== 'in' && s !== 'joining') this.news = TROUBLE[s]();
 				// alone again: nobody is left standing like a picture
 				if (s !== 'in' && s !== 'back') this.#empty();
 			},
