@@ -247,7 +247,7 @@ async function shootOnTurn(page: Page, power: string): Promise<void> {
 }
 
 test('two guests play a match of shuffleboard in the games hall', async ({ browser }) => {
-	test.setTimeout(120_000);
+	test.setTimeout(240_000);
 	const hare = await comeIn(browser, 'hare', 'fjord', '/hall');
 	const fox = await comeIn(browser, 'fox', 'lamplight', '/hall');
 	await choose(hare, 'Spela shuffleboard');
