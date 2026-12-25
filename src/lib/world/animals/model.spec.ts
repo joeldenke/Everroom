@@ -19,17 +19,21 @@ describe('buildAnimal', () => {
 				expect(colors.length).toBe(P.length);
 				expect(N.length).toBe(P.length);
 				triangles += indices.length / 3;
-				for (const i of indices) expect(i).toBeLessThan(P.length / 3);
+				// counted, then expected once: an `expect` for every vertex takes longer than building the animal
+				let strayIndices = 0;
+				for (const i of indices) if (!(i < P.length / 3)) strayIndices++;
+				expect(strayIndices, `${part.name} indices past the last vertex`).toBe(0);
+				let badNormals = 0;
 				for (let i = 0; i < P.length; i += 3) {
 					top = Math.max(top, P[i + 1]);
 					bottom = Math.min(bottom, P[i + 1]);
 					back = Math.min(back, P[i + 2]);
-					expect(Math.hypot(N[i], N[i + 1], N[i + 2])).toBeCloseTo(1, 3);
+					if (!(Math.abs(Math.hypot(N[i], N[i + 1], N[i + 2]) - 1) < 0.0005)) badNormals++;
 				}
-				for (const c of colors) {
-					expect(c).toBeGreaterThanOrEqual(0);
-					expect(c).toBeLessThanOrEqual(1);
-				}
+				expect(badNormals, `${part.name} normals not of length 1`).toBe(0);
+				let badColors = 0;
+				for (const c of colors) if (!(c >= 0 && c <= 1)) badColors++;
+				expect(badColors, `${part.name} colours outside 0 to 1`).toBe(0);
 				// closed: every edge is shared by exactly two triangles
 				const edges = new Map<string, number>();
 				for (let t = 0; t < indices.length; t += 3)
