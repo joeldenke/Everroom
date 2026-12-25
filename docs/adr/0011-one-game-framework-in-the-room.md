@@ -42,6 +42,11 @@ rooms.
 - **One protocol module** (`src/lib/rooms/protocol.ts`, versioned) is shared by the client and the room. Each game
   adds only its own `move` and `view` types.
 
+- **Addition 2026-12-25, first built** with shuffleboard in the games hall: `src/lib/games/game.ts` (the rules' interface),
+  `table.ts` (the shared lifecycle) and `Room` (the tables, one stored row `table:<id>` per game). Nothing in
+  shuffleboard is hidden or random, so `view` and `rng` come with the first card game, and the end of a game is a state
+  of the rules instead of `outcome`. A table with one fixed game has no game box.
+
 ## Considered options
 - *Clients run the game and the room relays moves*: cheaper to write, but every client would hold every hand and
   could cheat. Ruled out by ADR 0005.

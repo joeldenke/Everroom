@@ -1,10 +1,12 @@
 // The town's houses from townplan.ts: plinth, plastered or boarded walls, a cornice, a tiled or slate gable roof
 // with a chimney, and on the street front windows with white frames, cross bars and sills, and a door with its step.
-// Some windows are lit in the evening; roses, flower boxes and the sign come from dressing.ts. The café's house has shop windows, an awning, a lamp, a sign and the orchid.
+// Some windows are lit in the evening; roses, flower boxes and the sign come from dressing.ts. The café's house has
+// shop windows, an awning, a lamp, a sign and the orchid; the games hall's front is in hallfront.ts.
 import * as THREE from 'three';
 import { frontWindows, roseOf } from '../fronts';
-import { CAFE_HOUSE, HOUSES, type House } from '../townplan';
+import { CAFE_HOUSE, HALL_HOUSE, HOUSES, type House } from '../townplan';
 import { climbingRose, cupSign, flowerBox, litSign } from './dressing';
+import { hallFront } from './hallfront';
 import { type At, Kit, matrix, seeded, SHAPES } from './kit';
 
 const STOREY = 2.9;
@@ -142,6 +144,7 @@ export function buildHouses(kit: Kit, glassFaces: { dark: number; lit: number })
 		}
 
 		if (cafe) cafeFront(kit, at, h, glassFaces, lit);
+		else if (h === HALL_HOUSE) hallFront(kit, facade, h);
 		else if (h.door !== null) door(kit, at, h.door, front, DOORS[Math.floor(rnd() * DOORS.length)], h.trim);
 	}
 }

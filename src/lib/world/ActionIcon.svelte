@@ -4,6 +4,8 @@
 	/** A line icon for a choice in the action sheet or a button in the picture. Always beside words. */
 	let { id }: { id: ActionIconId } = $props();
 	const PATHS: Record<ActionIconId, string> = {
+		game: 'M7 21V3h10v18ZM7 8h10M12 11.5a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600ZM12 18.500v.01',
+		aim: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM12 2v5M12 17v5M2 12h5M17 12h5',
 		coffee: 'M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM16 10.5h1.500a2.500 2.500 0 0 1 0 5H16M8 3v3M12 3v3',
 		sit: 'M7 3v10h10M17 13v8M7 13v8M7 17h10',
 		stand: 'M12 20V5M6 11l6-6 6 6',

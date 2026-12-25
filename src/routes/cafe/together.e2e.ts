@@ -9,7 +9,13 @@ test.setTimeout(60_000);
 test.use({ actionTimeout: 10_000 });
 
 async function comeIn(browser: Browser, animal: string, scarf: string, path = '/cafe'): Promise<Page> {
-	const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+	const context = await browser.newContext({
+		viewport: { width: 360, height: 740 },
+		isMobile: true,
+		hasTouch: true,
+		// in the hall shots are shown by where they end, so that a whole match takes seconds
+		reducedMotion: path === '/hall' ? 'reduce' : null,
+	});
 	const page = await context.newPage();
 	await page.addInitScript(
 		(look) => {
@@ -227,5 +233,49 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await expect(page.locator('.bubble')).toHaveCount(1);
 	expect(errors).toEqual([]);
 	await context.close();
+	await fox.context().close();
+});
+
+/** Shoots when it is this guest's turn, with the sliders in the action sheet. */
+async function shootOnTurn(page: Page, power: string): Promise<void> {
+	await expect(page.locator('.score')).toContainText('Din tur', { timeout: 15_000 });
+	await choose(page, 'Skjut med reglage');
+	const sheet = page.getByRole('dialog');
+	await sheet.getByRole('slider', { name: /^Kraft/ }).fill(power);
+	await sheet.getByRole('button', { name: 'Skjut', exact: true }).click();
+	await expect(sheet).toBeHidden();
+}
+
+test('two guests play a match of shuffleboard in the games hall', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const hare = await comeIn(browser, 'hare', 'fjord', '/hall');
+	const fox = await comeIn(browser, 'fox', 'lamplight', '/hall');
+	await choose(hare, 'Spela shuffleboard');
+	await choose(fox, 'Spela shuffleboard');
+	await expect(hare.getByRole('status')).toHaveText('Du är vid shuffleboarden, plats 1.');
+	await expect(fox.getByRole('status')).toHaveText('Du är vid shuffleboarden, plats 2.');
+
+	// one proposes, the other joins, the first starts
+	await choose(hare, 'Föreslå en match');
+	await expect(hare.locator('.score')).toHaveText('Väntar på fler: 1 med.');
+	await expect(news(fox)).toContainText('En hare med fjordblå halsduk vill spela shuffleboard.');
+	await choose(fox, 'Var med');
+	await expect(news(hare)).toContainText(`${FOX} är med.`);
+	await choose(hare, 'Starta matchen');
+	await expect(fox.locator('.score')).toContainText('En hare med fjordblå halsduk skjuter.');
+
+	// three rounds of four pucks each, the second round started by the other
+	const guests = [hare, fox];
+	for (let round = 0; round < 3; round++)
+		for (let shot = 0; shot < 8; shot++) await shootOnTurn(guests[(shot + round) % 2], shot % 2 ? '520' : '560');
+	for (const page of guests) await expect(page.locator('.score')).toContainText(/vann!|lika!/, { timeout: 15_000 });
+	expect(await hare.locator('.score p').textContent()).toBe(await fox.locator('.score p').textContent());
+
+	// one more, and a game ends when someone leaves the board
+	await choose(fox, 'En gång till');
+	await expect(hare.locator('.score')).toContainText('Omgång 1 av 3');
+	await choose(hare, 'Lämna bordet');
+	await expect(fox.locator('.score')).toContainText('Matchen är slut. Någon gick från bordet.');
+	await hare.context().close();
 	await fox.context().close();
 });

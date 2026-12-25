@@ -1,5 +1,7 @@
 // The rooms' fixed names (animals, gestures, phrases, reasons) in the guest's own language.
 import { m } from '../paraglide/messages.js';
+import type { Puck } from '../games/shuffleboard/board.js';
+import { scoreOf } from '../games/shuffleboard/rules.js';
 import type { Animal, GuestLook, Scarf } from '../world/look.js';
 import { isPhrase, type Gesture, type Phrase, type Reason, type Sign } from './protocol.js';
 
@@ -40,6 +42,15 @@ const SIGNS: Record<Gesture, (to: { guest: string }) => string> = {
 	clap: m.news_clap,
 	think: m.news_think,
 };
+
+/** The sides of a game, by the colour of their pucks. */
+export const SIDE = [m.game_side_red, m.game_side_white, m.game_side_blue] as const;
+
+/** Points by side: "Red 4, White 2". */
+export const scoreText = (points: readonly number[]): string =>
+	points.map((p, i) => m.game_side_points({ side: SIDE[i](), points: String(p) })).join(', ');
+/** What lies on the board now, by side. */
+export const boardScore = (pucks: readonly Puck[], sides: number): string => scoreText(scoreOf(pucks, sides));
 
 /** What is wrong with the line to the room, and what the guest can do meanwhile. */
 export const TROUBLE = {

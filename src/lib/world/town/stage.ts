@@ -3,7 +3,7 @@
 // owns the camera's position, the canvas size, quality and when to render (on demand).
 import * as THREE from 'three';
 import type { CafeStage, LightPreset } from '../cafe/stage';
-import { CAFE_STEPS, LAMPS, STREAM } from '../townplan';
+import { CAFE_STEPS, LAMPS, stepsOf, STREAM } from '../townplan';
 import { buildHouses } from './houses';
 import { disposeShapes, Kit } from './kit';
 import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
@@ -63,7 +63,11 @@ const NEAR_LAMPS = 4;
 const REAL_LIGHTS = NEAR_LAMPS + 1;
 /** Light from the café's door and sign; a real light of its own while the guest is on the square. */
 const CAFE_LIGHT = { x: CAFE_STEPS.x, y: 3.1, z: CAFE_STEPS.z + 0.7, intensity: 34, reach: 24 } as const;
-const POOLS: readonly { readonly x: number; readonly z: number }[] = [...LAMPS, { x: CAFE_LIGHT.x, z: CAFE_LIGHT.z }];
+const POOLS: readonly { readonly x: number; readonly z: number }[] = [
+	...LAMPS,
+	{ x: CAFE_LIGHT.x, z: CAFE_LIGHT.z },
+	{ x: stepsOf('hall').x, z: CAFE_LIGHT.z },
+];
 /** The stream mirrors the town once the camera is this far south (z): on Kyrkogatan and the quays. */
 const MIRROR_FROM = 9;
 

@@ -65,6 +65,9 @@ export function seatedness(guest: Guest): number {
 	return 0;
 }
 
+/** Whether the guest really sits: at a table played standing it has its place on its feet. */
+export const sits = (g: Guest): boolean => seatedness(g) > 0.5 && g.seat?.kind !== 'standing';
+
 export const isSeated = (g: Guest): boolean => g.mode === 'sitting' || g.mode === 'sittingDown';
 
 function getUp(guest: Guest, then: Errand | null): Guest {

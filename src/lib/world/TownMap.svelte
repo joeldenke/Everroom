@@ -176,7 +176,9 @@
 			tabindex="-1"
 			class="mark"
 			class:mark-cafe={l.id === 'cafe'}
-			class:named-above={l.id === 'cafe' || l.id === 'terrace'}
+			class:named-above={l.id === 'cafe' || l.id === 'hall' || l.id === 'terrace'}
+			class:named-west={l.id === 'cafe'}
+			class:named-east={l.id === 'hall'}
 			style:left={across(markAt(l).x)}
 			style:top={down(markAt(l).z)}
 			onclick={() => {
@@ -459,6 +461,15 @@
 
 	.named-above .label {
 		inset-block: auto calc(50% + 1.05rem);
+	}
+
+	/* neighbours on the square: their names go apart */
+	.named-west .label {
+		inset-inline-end: 0.35rem;
+	}
+
+	.named-east .label {
+		inset-inline-start: 0.35rem;
 	}
 
 	.me {

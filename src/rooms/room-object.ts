@@ -1,8 +1,20 @@
 // One copy of a room as a Durable Object (ADR 0005): keeps the connections and lets the pure rules in
 // lib/rooms/room.ts decide. It may sleep between messages (WebSocket hibernation), so what it knows about a guest
-// lives in that guest's connection, and only a lost guest's place is stored, for at most two minutes.
+// lives in that guest's connection. Stored are only a lost guest's place, for at most two minutes, and a running game,
+// one row a table, until it is over and its table empty (ADR 0011).
 import { DurableObject } from 'cloudflare:workers';
-import { CLOSED, isRoomPlace, parseGuestSays, PING, PONG, write, type RoomPlace } from '../lib/rooms/protocol';
+import type { Table } from '../lib/games/table';
+import {
+	CLOSED,
+	GAME_TABLES,
+	isRoomPlace,
+	parseGuestSays,
+	PING,
+	PONG,
+	write,
+	type GameTable,
+	type RoomPlace,
+} from '../lib/rooms/protocol';
 import { Room, type Member, type Post } from '../lib/rooms/room';
 import { DESK, fingerprint, ownExports, type Env } from './env';
 
@@ -24,6 +36,8 @@ const attached = (ws: WebSocket): Attached | null => ws.deserializeAttachment() 
 
 export class RoomObject extends DurableObject<Env> {
 	#room: Room | null = null;
+	/** The game tables as they were last stored. */
+	readonly #kept = new Map<GameTable, Table>();
 	/** Only while awake: a room that sleeps is not being flooded. */
 	readonly #pace = new WeakMap<WebSocket, { from: number; count: number }>();
 
@@ -44,7 +58,11 @@ export class RoomObject extends DurableObject<Env> {
 				where ??= a;
 				if (a.member) members.push(a.member);
 			}
-			if (where) this.#room = new Room(where.place, where.copy, members);
+			for (const at of GAME_TABLES) {
+				const table = await ctx.storage.get<Table>(`table:${at}`);
+				if (table) this.#kept.set(at, table);
+			}
+			if (where) this.#room = new Room(where.place, where.copy, members, Math.random, this.#kept);
 		});
 	}
 
@@ -92,11 +110,13 @@ export class RoomObject extends DurableObject<Env> {
 			this.#attach(ws, a, room.get(id) ?? null);
 			this.#send(posts);
 			await this.ctx.storage.delete(`held:${tag}`);
+			await this.#keep(room);
 			return;
 		}
 		const { posts, report } = room.hear(a.member.id, say, now);
 		this.#attach(ws, a, room.get(a.member.id) ?? null);
 		this.#send(posts);
+		await this.#keep(room);
 		if (report) {
 			const ok = await ownExports(this.ctx)
 				.DeskObject.getByName(DESK)
@@ -136,6 +156,23 @@ export class RoomObject extends DurableObject<Env> {
 		const { tags, posts } = room.expire(now);
 		this.#send(posts);
 		if (tags.length > 0) await this.ctx.storage.delete(tags.map((t) => `held:${t}`));
+		await this.#keep(room);
+	}
+
+	/** Stores the game tables that changed, so a game survives the room's sleep. */
+	async #keep(room: Room): Promise<void> {
+		const tables = room.tables();
+		for (const at of GAME_TABLES) {
+			const table = tables.get(at);
+			if (table === this.#kept.get(at)) continue;
+			if (table) {
+				this.#kept.set(at, table);
+				await this.ctx.storage.put(`table:${at}`, table);
+			} else {
+				this.#kept.delete(at);
+				await this.ctx.storage.delete(`table:${at}`);
+			}
+		}
 	}
 
 	async #gone(ws: WebSocket, lost: boolean): Promise<void> {
@@ -144,6 +181,7 @@ export class RoomObject extends DurableObject<Env> {
 		ws.serializeAttachment(null);
 		if (!a?.member || !this.#room) return;
 		this.#send(this.#room.leave(a.member.id, lost, Date.now()));
+		await this.#keep(this.#room);
 		const member = this.#room.get(a.member.id);
 		if (!member) return;
 		const held: Attached = { ...a, member };

@@ -6,7 +6,7 @@ import { loadAnimal } from './animals/load.js';
 import { cupPose, sipAt } from './coffee.js';
 import { createGuestFigure, GESTURE_S, overHead, type GuestFigure } from './figures.js';
 import type { Ground } from './ground.js';
-import { seatedness } from './guest.js';
+import { sits } from './guest.js';
 import { scarfColour, type GuestLook } from './look.js';
 import { catchUp, heed, meet, tick, type Walker } from './walker.js';
 
@@ -155,7 +155,7 @@ export function createOthers(scene: THREE.Scene, ground: Ground, reduced: boolea
 				s.figure.update({
 					walking: guest.mode === 'walking' || (moved && guest.mode === 'standing'),
 					stride: (guest.walked / ground.pace.stride) % 1,
-					sitting: seatedness(guest) > 0.5,
+					sitting: sits(guest),
 					seatHeight: guest.seat?.height ?? 0.46,
 					reduced,
 					gesture: s.gesture,
