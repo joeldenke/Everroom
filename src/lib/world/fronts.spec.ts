@@ -10,7 +10,7 @@ import {
 	TRELLIS_HALF,
 	WINDOW_HALF,
 } from './fronts';
-import { CAFE_HOUSE, HOUSES } from './townplan';
+import { CAFE_HOUSE, HALL_HOUSE, HOUSES } from './townplan';
 
 const name = (h: { x: number; z: number }): string => `${String(h.x)},${String(h.z)}`;
 
@@ -53,5 +53,11 @@ describe('the house fronts', () => {
 				const open = holes.some((h) => covers(h, x, y));
 				expect(pieces.filter((r) => covers(r, x, y)).length, `${String(x)},${String(y)}`).toBe(open ? 0 : 1);
 			}
+	});
+
+	it("leaves room for the games hall's show windows and the sign over its door", () => {
+		const windows = frontWindows(HALL_HOUSE);
+		expect(windows.every((w) => w.storey > 0)).toBe(true);
+		expect(windows.every((w) => Math.abs(w.x - (HALL_HOUSE.door ?? 0)) >= 1 + WINDOW_HALF)).toBe(true);
 	});
 });

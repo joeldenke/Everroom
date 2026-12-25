@@ -35,8 +35,10 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   it built in code
   (`src/lib/world/town/`), no model or image files.
 - **The café is one of the doors.** Walking up to its door goes in (to `/cafe`); inside, walking back out through
-  the door, or *Step out onto the square*, comes out on its steps. The other houses are closed for now.
-- **Finding the way:** signs with a name float over the roofs of the café, the terrace and the forest, seen from afar
+  the door, or *Step out onto the square*, comes out on its steps. **The games hall** next door (east of it) works the
+  same way: an old fairground's front with a striped awning, rows of bulbs, show windows behind red curtains and a
+  carousel's round sign over red double doors. The other houses are closed for now.
+- **Finding the way:** signs with a name float over the roofs of the café, the games hall, the terrace and the forest, seen from afar
   and past houses; one hides when the guest is near. *Map* in the picture opens a paper map of the town, drawn
   from `townplan.ts` (roofs, streets with their names, trees, the stream), with the guest as an arrow. Tapping a sign, or a place on the map or in its list, walks there.
 - **On the square:** strings of small lamps along its west and east sides, tubs of flowers, water falling in the
@@ -61,7 +63,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   evening a deep blue sky with the last light in the west, lit windows, lamps that glow and pool light on the
   cobbles (the four nearest are real lights, and the café's door while the guest is on the square). The café's
   windows are the brightest in town; other houses' are dimmer.
-- **The 2D view** has the same actions: the benches and terrace tables by place, sit and stand, and *Go into the café*.
+- **The 2D view** has the same actions: the benches and terrace tables by place, sit and stand, and *Go into the café*
+  and *the games hall*.
 - **In pieces:** the town and the café are separate pages; each loads only its own drawing. The world's code counts
   both places, the picker and the animal worker together against the budget (`scripts/world-size.mjs`).
 
@@ -78,12 +81,25 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   furniture. Standing up leaves the guest beside the chair.
 - Picture quality (Auto, Low, Medium, High) is a choice in the action sheet, under *More*.
 
+## The games hall (roadmap 11a, decided with the owner 2026-12-25)
+- A house of its own next to the café, at `/hall`: one room of 12 × 9 m that holds twelve guests, for games played
+  standing. Loud in colour and light, never in tone.
+- **Look:** an old-fashioned fairground. Painted wood in red, cream and green, a tent of striped cloth for a ceiling,
+  rows of warm bulbs, mirrors in gilded frames, a carousel's canopy over the board, a high striker and a shelf of
+  prizes (for the eye only). No neon, no machines that flash for attention.
+- **Places:** the shuffleboard with four places to play and two stools to watch from, two high tables with three stools
+  each, and two velvet benches under the mirrors that belong to no table.
+- `hallplan.ts` is where everything stands, `hall/` draws it, and it has the café's budget of its own.
+- To come, one game at a time: air hockey, bowling, and billiards and pinball, which the owner moved here from the
+  café.
+
 ## The action sheet
 - The picture fills the screen and nothing lies below it. It has the stick, *Map* and one main button, *Do something*.
 - *Do something* opens a sheet from the bottom with every choice as a large tile, the place still in sight above:
   gestures (and kind phrases at a table), the place's main thing first (*Have a coffee*, *Into the café*), sit down
   (seated: stand up or change seat), in the town *Good news*, invite, guests, the way out, change animal and *More* (how to walk, picture quality, leave Everroom).
-  Seats, guests and *More* are pages of the same sheet, with a way back. The first page fits a small phone unscrolled.
+  At a game: propose, join, start, one more, shoot with sliders and leave the board (*Shuffleboard*).
+  Seats, guests, shooting with sliders and *More* are pages of the same sheet, with a way back. The first page fits a small phone unscrolled.
 - A choice closes the sheet, so the guest sees it happen. So do Escape and a tap beside it.
 - *Map* is in the café too: choosing a place there leads out through the door and on to it.
 - The sheet is also the 2D view: without 3D, the words for what happens take the picture's place and the buttons stay.
@@ -131,7 +147,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   same way.
 - A table has two to six chairs. Sitting down joins the table's talk; standing up leaves it.
 - Armchairs in the corners belong to no table: sitting there joins no talk and nobody can speak to you there.
-- Some tables are played standing. A billiard table has two cue places and stools along the wall. A pinball machine
+- Some tables are played standing, all of them in the games hall. The shuffleboard has four places to play and two
+  stools. A billiard table has two cue places and stools along the wall. A pinball machine
   stands by a high table with stools. The cue places, the machine and the stools are that table's chairs, so they
   join its talk like any chair.
 - Behind the counter hang two aprons. Any guest can put one on and be the café's barista: serve a cup to someone (a
@@ -261,8 +278,32 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   device).
 - Boards and pieces stand in 3D on the table, and the 2D layer over it is where a phone taps.
 
+### Shuffleboard (ADR 0012)
+- The games hall's first game: a long board of polished wood, shot from one end. Two or three guests play each for
+  themselves (red, white, blue); four play two against two, partners standing diagonally. Others at the table watch.
+- **A match** is three rounds. Each side has four pucks a round and they shoot in turn; the side that starts moves on
+  each round. A round's points are what lies on the board at its end: one, two or three by the field a puck's middle
+  has reached. A puck over the edge or short of the line is taken away. Points add up; most wins, and a tie is a
+  tie. This is simpler than table shuffleboard's own rules, where only the leader's pucks count.
+- **Starting:** one guest at the board proposes a match, the others there see *Join* in the picture and in the action
+  sheet, and the one who proposed starts it when two to four are in. *One more* plays again with the same players.
+- **Alone, or while nobody plays,** a guest at the board practises freely: four pucks, then a clean board, no points.
+  Only the guest sees its own practice.
+- **Shooting on a phone:** the camera is over the players' end, so the whole board runs up the screen. Drag back
+  anywhere in the picture and let go, like a sling: longer is harder, to the side turns it, and an arrow shows the way.
+  Letting go near where the drag began takes it back. A tap beside the puck moves it sideways. Keyboard: left and
+  right aim, with Shift they move the puck, up and down set the power, Enter shoots.
+- *Shoot with sliders* in the action sheet does the same with three sliders, and lists the pucks in words. It is the 2D
+  view's way to play.
+- The room decides the shot, and every phone replays it. The others see the shot, not the aiming. How it stands is written at
+  the top of the picture, with nothing to press.
+- Under reduced motion a shot shows where the pucks end, without the glide.
+- How a match ended is shown as long as one of its players is at the board; the next guest finds it free.
+- A player who leaves the board leaves the game. It goes on while two sides are left, otherwise it ends with no winner.
+  Three minutes on one turn lets the others *let them sit out*.
+
 ### Billiards (ADR 0012)
-- A billiard table in the café's game room, two players, played standing at the cue places. Rules of the eight-ball
+- A billiard table in the games hall, two players, played standing at the cue places. Rules of the eight-ball
   family, simplified, under our own name for the table (*biljard*).
 - **Aiming on a phone:** the view goes top-down. Dragging anywhere turns the cue round the cue ball (finer the further
   from the ball). A power slider sits by the right thumb, with a *Shoot* button. A short guide line runs to the first
@@ -272,7 +313,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
   tip.
 
 ### Pinball (ADR 0012)
-- One machine in the café, by a high table. One player at a time. Others at the table watch and join the queue; a
+- One machine in the games hall, by a high table. One player at a time. Others at the table watch and join the queue; a
   game is three balls, and with someone waiting, the next in the queue plays after that.
 - **Playing on a phone:** the machine fills the screen in portrait. Tapping the left or right half works the flippers,
   and pulling down on the plunger launches the ball. Keyboard: left and right arrows (or Shift keys), Space for the
@@ -314,6 +355,7 @@ written.
 | --- | --- | --- |
 | A guest walking, sitting, gesturing, talking | about 900 | about 45 |
 | A card or board table (moves, not guests) | about 250 | about 13, plus 250 rows written |
+| The shuffleboard | about 150 shots | about 8, plus 150 rows written |
 | A billiard table | about 60 shots plus aiming | about 10 |
 | A guest near the café's windows on the square, looking in | 0 | about 360, and as many to the Worker |
 | A pinball machine while played | about 7,200 | about 360 |

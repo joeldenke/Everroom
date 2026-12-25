@@ -5,8 +5,11 @@ import { m } from '../paraglide/messages.js';
 import type { GuestLook } from '../world/look.js';
 import { vandtiaNews } from '../games/vandtia/words.js';
 import type { OthersSay } from '../world/others.js';
+import { winners, type ShotEvent } from '../games/shuffleboard/rules.js';
+import type { BoardAct } from '../games/table.js';
 import { openLine, type Line, type LineState } from './connection.js';
 import { guestKey, readBlocked, saveBlocked, type Blocked, readLeft, saveLeft } from './identity.js';
+import { Match } from './match.svelte.js';
 import {
 	DOTS,
 	isPhrase,
@@ -17,10 +20,11 @@ import {
 	type RoomPlace,
 	type RoomSays,
 	type Sign,
+	type BoardSeen,
 	type TableSeen,
 } from './protocol.js';
 import type { Ask } from './tables.js';
-import { describe, signName, signNews, TROUBLE } from './words.js';
+import { boardScore, describe, scoreText, SIDE, signName, signNews, TROUBLE } from './words.js';
 
 /** A lost guest is often back in a moment: only then do the others see it go. */
 const LOST_MS = 4000;
@@ -48,6 +52,8 @@ export type Greeting = { readonly key: number } & (
 	| { readonly kind: 'alone' | 'served' }
 	| { readonly kind: 'note'; readonly text: string }
 	| { readonly kind: 'trouble'; readonly text: string; readonly again: string }
+	/** Something to do at the game table. */
+	| { readonly kind: 'offer'; readonly text: string; readonly label: string; readonly act: BoardAct }
 	| { readonly kind: 'here'; readonly count: number; readonly look: GuestLook }
 	| { readonly kind: 'came' | 'wave' | 'raise'; readonly id: number; readonly look: GuestLook }
 );
@@ -61,6 +67,7 @@ export interface CompanyOptions {
 	readonly tab: Storage | null;
 	/** The copy of the room an invitation leads to. */
 	readonly invited: number | null;
+	readonly reduced: boolean;
 	readonly cup: () => boolean;
 	/** The room says whether the guest has a cup, when it comes in. */
 	readonly onCup: (cup: boolean) => void;
@@ -95,6 +102,8 @@ export class Company {
 	told = $state('');
 	/** A second's pause between signs. */
 	paused = $state(false);
+	/** The game table, where the place has one. */
+	readonly match: Match | null;
 
 	readonly #options: CompanyOptions;
 	readonly #line: Line;
@@ -112,6 +121,18 @@ export class Company {
 		this.#options = options;
 		this.#look = options.look;
 		this.blocked = readBlocked(options.storage);
+		this.match =
+			options.place === 'hall'
+				? new Match({
+						say: (say) => {
+							this.#line.say(say);
+						},
+						reduced: options.reduced,
+						onShown: (table, event, before) => {
+							this.#boardNews(table, event, before);
+						},
+					})
+				: null;
 		const key = guestKey(options.storage);
 		this.#line = openLine({
 			place: options.place,
@@ -239,6 +260,7 @@ export class Company {
 	leave(): void {
 		document.removeEventListener('visibilitychange', this.#wake);
 		removeEventListener('online', this.#wake);
+		this.match?.dispose();
 		removeEventListener('pagehide', this.#leaving);
 		for (const t of [...this.#timers, ...this.#lost.values()]) clearTimeout(t);
 		this.#line.leave();
@@ -265,6 +287,7 @@ export class Company {
 				// the table's game follows, if there is one
 				this.table = null;
 				this.copy = say.copy;
+				this.match?.enter(say.you);
 				if (say.move) this.#options.onPlace(say.move);
 				this.#options.onCup(say.cup);
 				if (this.#greeted) return;
@@ -308,6 +331,9 @@ export class Company {
 				this.#draw?.(say);
 				return;
 			}
+			case 'board':
+				this.match?.hear(say);
+				return;
 			case 'table':
 				this.#atTable(say.table);
 				return;
@@ -407,6 +433,62 @@ export class Company {
 			look,
 			seat: move.do === 'sit' ? move.seat : null,
 		}));
+	}
+
+	/** A guest at the table in words, by its number in the room. */
+	who(id: number): string {
+		if (id === this.match?.you) return m.room_you();
+		const look = this.#seen.get(id)?.look;
+		return look ? describe(look) : m.board_someone();
+	}
+
+	/** Says what happened at the game table, and offers what can be done about it to those who are there. */
+	#boardNews(table: BoardSeen, event: ShotEvent | null, before: BoardSeen): void {
+		const { match } = this;
+		if (!match) return;
+		// whoever is not at the table sees it in the picture
+		if (!match.here) return;
+		const said: string[] = [];
+		if (event && 'players' in table) {
+			const guest = this.who(table.players[event.player]);
+			const sides = table.state.sides.length;
+			said.push(m.board_news_shot({ guest, score: boardScore(event.rest, sides) }));
+			if (event.scored) said.push(m.board_news_round({ score: scoreText(table.state.points) }));
+		}
+		if (table.phase === 'proposed') {
+			const was = before.phase === 'proposed' ? before.joined : [];
+			const [first] = table.joined;
+			const came = table.joined.find((g) => !was.includes(g) && g !== match.you);
+			if (!table.joined.includes(match.you) && was.length === 0) {
+				const text = m.board_news_proposed({ guest: this.who(first) });
+				said.push(text);
+				this.greet({ kind: 'offer', text, label: m.board_join(), act: 'join' });
+			} else if (came !== undefined) {
+				const text = m.board_news_joined({ guest: this.who(came) });
+				said.push(text);
+				if (first === match.you) this.greet({ kind: 'offer', text, label: m.board_start(), act: 'start' });
+			}
+		} else if (table.phase === 'playing') {
+			if (before.phase !== 'playing') {
+				said.push(m.board_news_started());
+				if (this.greeting?.kind === 'offer') this.greeting = null;
+			}
+			if (match.turn === match.you) said.push(m.board_your_turn());
+		} else if (table.phase === 'over' && before.phase === 'playing') {
+			const text = this.result(table);
+			said.push(text);
+			if (table.players.includes(match.you))
+				this.greet({ kind: 'offer', text, label: m.board_again(), act: 'again' });
+		} else if (table.phase === 'open' && this.greeting?.kind === 'offer') this.greeting = null;
+		if (said.length > 0) this.news = said.join(' ');
+	}
+
+	/** How a game ended, in words. */
+	result(table: Extract<BoardSeen, { phase: 'playing' | 'over' }>): string {
+		const won = winners(table.state);
+		const score = scoreText(table.state.points);
+		if (won.length === 0) return m.board_stopped();
+		return won.length === 1 ? m.board_won({ side: SIDE[won[0]](), score }) : m.board_even({ score });
 	}
 
 	#keepBlocked(blocked: readonly Blocked[]): void {

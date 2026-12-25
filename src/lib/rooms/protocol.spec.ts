@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { SHUFFLEBOARD } from '../games/shuffleboard/rules.js';
 import { SEATS } from '../world/layout.js';
 import { TOWN_SEATS } from '../world/townplan.js';
 import {
@@ -35,6 +36,8 @@ it('reads back what a guest writes', () => {
 		{ t: 'block', id: 7 },
 		{ t: 'unblock', tag: key },
 		{ t: 'report', id: 7, reason: 'signs' },
+		{ t: 'board', act: 'propose' },
+		{ t: 'play', shot: { at: -20, dir: 7, power: 640 } },
 	];
 	for (const say of says) expect(parseGuestSays(write(say), 'cafe')).toEqual(say);
 });
@@ -49,6 +52,7 @@ it('reads a look through the window, and nothing that is not one', () => {
 });
 
 it('reads back what a room writes', () => {
+	const played = SHUFFLEBOARD.apply(SHUFFLEBOARD.setup(2), 0, { at: 0, dir: 0, power: 600 });
 	const guest = { id: 3, look, move: { do: 'be', from: [0, 0, 0] }, cup: true, ago: 12 } as const;
 	const says: RoomSays[] = [
 		{ t: 'room', you: 1, copy: 2, move: null, cup: true, guests: [guest], closed: ['x'] },
@@ -63,6 +67,14 @@ it('reads back what a room writes', () => {
 		{ t: 'up' },
 		{ t: 'blocked', id: 3, tag: key },
 		{ t: 'reported', ok: true },
+		{ t: 'board', at: 'shuffleboard', table: { phase: 'open' }, event: null },
+		{ t: 'board', at: 'shuffleboard', table: { phase: 'proposed', joined: [3] }, event: null },
+		{
+			t: 'board',
+			at: 'shuffleboard',
+			table: { phase: 'playing', players: [3, 9], state: played.state, ago: 5 },
+			event: played.event,
+		},
 	];
 	for (const say of says) expect(parseRoomSays(write(say), 'cafe')).toEqual(say);
 });
@@ -79,6 +91,9 @@ it('refuses what is not from the fixed lists, out of the room or too long', () =
 		'{"t":"move","move":{"do":"go","from":[0,0,null],"to":[0,0]}}',
 		'{"t":"move","move":{"do":"sit","from":[0,0,0],"seat":"throne"}}',
 		'{"t":"move","move":{"do":"steer","from":[0,0,0],"dir":[5,0]}}',
+		'{"t":"table","act":"cheat"}',
+		'{"t":"play","shot":{"at":0,"dir":0,"power":5000}}',
+		'{"t":"play","shot":{"at":0,"dir":0.5,"power":500}}',
 		'{"t":"look","look":{"v":1,"animal":"dragon","scarf":"moss"}}',
 		`{"t":"hello","v":1,"key":"${key}","look":{"v":1,"animal":"fox","scarf":"moss"},"blocks":[]}`,
 		JSON.stringify({ t: 'sign', sign: 'wave', pad: 'x'.repeat(20_000) }),

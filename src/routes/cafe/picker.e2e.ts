@@ -6,7 +6,7 @@ test.beforeEach(({ page }) => stayAlone(page));
 
 // the world is drawn by software WebGL here: loading it takes most of the default 30 s
 test.beforeEach(() => {
-	test.slow();
+	test.setTimeout(240_000);
 });
 
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('everroom.look'));
@@ -42,7 +42,7 @@ test('the guest changes animal from inside the café, or thinks better of it', a
 		}
 	});
 	await page.goto('/cafe');
-	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 120_000 });
 
 	await choose(page, 'Byt djur');
 	const dialog = page.getByRole('dialog', { name: 'Vem är du i dag?' });
@@ -85,7 +85,7 @@ test('the English picker speaks English', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Who are you today?' })).toBeVisible();
 	await page.getByRole('radio', { name: 'Fox' }).check();
 	await page.getByRole('button', { name: 'Step inside' }).click();
-	await expect(page.getByRole('button', { name: 'Do something' })).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByRole('button', { name: 'Do something' })).toBeVisible({ timeout: 120_000 });
 });
 
 test('a browser that keeps nothing still lets the guest choose, and says so', async ({ page }) => {
@@ -106,7 +106,7 @@ test('the picker has no accessibility violations, on the page or in its dialog (
 	expect((await axe(page)).violations).toEqual([]);
 
 	await page.getByRole('button', { name: 'Kliv in' }).click();
-	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 120_000 });
 	await choose(page, 'Byt djur');
 	await expect(page.getByRole('dialog')).toBeVisible();
 	expect((await axe(page)).violations).toEqual([]);

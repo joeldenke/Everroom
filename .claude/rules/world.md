@@ -3,11 +3,12 @@ paths:
   - "src/lib/world/**"
   - "src/routes/cafe/**"
   - "src/routes/town/**"
+  - "src/routes/hall/**"
 ---
-# World (the town and the café)
+# World (the town, the café and the games hall)
 
-- Logic (`layout`, `townplan`, `fronts`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`,
-  `look`, `coffee`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `figures.ts`,
+- Logic (`layout`, `townplan`, `hallplan`, `fronts`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`,
+  `look`, `coffee`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `hall/`, `figures.ts`,
   `others.ts`, `preview.ts` and the glue `world.ts` draw.
 - Walking, paths, seats and the camera take a `Ground` (`ground.ts`); never reach for the café's `FOOTPRINTS` or
   `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees, benches, the stream
@@ -21,6 +22,7 @@ paths:
   from `cafe/scene.ts` (importing it would break the town's budget); change both together.
   It is a scene of its own, drawn into a texture that the frosted panes show (`town/frost.ts`): put figures in the
   stage's `inside`, in the café's coordinates.
+- The café is a KB or two from its budget: what only one place needs goes into that place's `stage.ts` or a lazy part.
 - `world.ts` and `preview.ts` are imported only lazily (`Cafe.svelte`, `Picker.svelte`); `npm run build` fails if
   they, the animal worker and one place pass 250 KB gzip, or a part that loads later 30 KB (`scripts/world-size.mjs`,
   ADR 0007). The other guests (`others.ts`) load only once the room has answered.
