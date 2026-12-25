@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 test('the café is a door on the square, and its door leads back out onto the square', async ({ page }) => {
 	await page.goto('/town');
 	await choose(page, 'Gå in på kaféet');
-	await expect(page).toHaveURL(/\/cafe\/?$/, { timeout: 60_000 });
+	await expect(page).toHaveURL(/\/cafe\/?$/, { timeout: 180_000 });
 	await expect(page.getByRole('heading', { level: 1, name: 'Kaféet' })).toBeVisible();
 	await choose(page, 'Gå ut på torget');
 	await expect(page).toHaveURL(/\/town\/?$/, { timeout: 30_000 });

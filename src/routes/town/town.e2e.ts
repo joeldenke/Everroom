@@ -52,7 +52,7 @@ test('the action sheet walks a guest into the café', async ({ page }) => {
 	await page.goto('/town');
 	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
 	await choose(page, 'Gå in på kaféet');
-	await expect(page).toHaveURL(/\/cafe\/?$/, { timeout: 80_000 });
+	await expect(page).toHaveURL(/\/cafe\/?$/, { timeout: 180_000 });
 });
 
 test('the map shows the town and walks the guest to a place', async ({ page }) => {

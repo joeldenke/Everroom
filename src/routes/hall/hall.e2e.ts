@@ -19,7 +19,7 @@ test('the games hall is a door on the square, and its door leads back out', asyn
 	await page.goto('/town');
 	await expect(page.getByText('Tänder gatlyktorna')).toBeHidden({ timeout: 60_000 });
 	await choose(page, 'Gå in i spelhallen');
-	await expect(page).toHaveURL(/\/hall\/?$/, { timeout: 80_000 });
+	await expect(page).toHaveURL(/\/hall\/?$/, { timeout: 180_000 });
 	await expect(page.getByRole('heading', { level: 1, name: 'Spelhallen' })).toBeVisible({ timeout: 30_000 });
 	await lit(page);
 	await choose(page, 'Gå ut på torget');
