@@ -5,8 +5,9 @@ import { choose, closeActions, findSeat, openActions, stayAlone } from '../alone
 // these guests have chosen before (picker.e2e.ts covers the first visit)
 test.beforeEach(async ({ page }) => {
 	await stayAlone(page);
-	// the world is drawn by software WebGL here: loading and walking take most of the default 30 s
-	test.slow();
+	// the world is drawn by software WebGL here, a screenful of it, and GitHub's runners need several times what a
+	// cloud session does: loading two places and walking between them took more than 90 s there
+	test.setTimeout(240_000);
 	await page.addInitScript(() => {
 		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'badger', scarf: 'moss' }));
 	});
@@ -113,6 +114,17 @@ test('the picture has one button for every choice, with nothing below it', async
 		expect(box?.height).toBeGreaterThanOrEqual(44);
 		expect(box?.width).toBeGreaterThanOrEqual(44);
 	}
+	await closeActions(page);
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await openActions(page);
+	await page.mouse.click(180, 40);
+	await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('the pages of the action sheet have no accessibility violations (WCAG 2.2 AA)', async ({ page }) => {
+	await page.goto('/cafe');
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 30_000 });
+	const sheet = await openActions(page);
 	for (const view of ['Sätt dig', 'Mer']) {
 		await sheet.getByRole('button', { name: view }).click();
 		const results = await new AxeBuilder({ page })
@@ -121,11 +133,6 @@ test('the picture has one button for every choice, with nothing below it', async
 		expect(results.violations).toEqual([]);
 		await page.getByRole('button', { name: 'Tillbaka' }).click();
 	}
-	await closeActions(page);
-	await expect(page.getByRole('dialog')).toBeHidden();
-	await openActions(page);
-	await page.mouse.click(180, 40);
-	await expect(page.getByRole('dialog')).toBeHidden();
 });
 
 test('the map in the café leads out to a place in town', async ({ page }) => {
