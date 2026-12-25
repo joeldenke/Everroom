@@ -16,6 +16,7 @@
 	import { stickVector } from './stick.js';
 	import LandmarkIcon from './LandmarkIcon.svelte';
 	import { landmarkName } from './landmarks.js';
+	import { edition } from './news.js';
 	import {
 		CAFE_DOORWAY,
 		CAFE_STEPS,
@@ -125,6 +126,7 @@
 	onMount(() => {
 		fromCafe = place === 'town' && page.state.fromCafe === true;
 		if (place === 'town') sentTo = LANDMARKS.find((l) => l.id === page.state.goTo);
+		if (sentTo?.id === 'news') readNews();
 		const store = storage();
 		kept = canKeep(store);
 		look = readLook(store);
@@ -389,8 +391,33 @@
 
 	function goTo(landmark: Landmark): void {
 		closeMap();
-		if (place === 'town') world?.go(landmark);
-		else if (landmark.id !== 'cafe') ondoor(landmark.id);
+		if (place === 'town') {
+			world?.go(landmark);
+			if (landmark.id === 'news') readNews();
+		} else if (landmark.id !== 'cafe') ondoor(landmark.id);
+	}
+
+	// ------------------------------------------------------------------ the good news on the square
+	const news = edition();
+	let NewsReader: typeof import('./NewsReader.svelte').default | undefined = $state.raw();
+	let newsOpen = $state(false);
+	let newsDialog: HTMLDialogElement | undefined = $state();
+
+	function readNews(): void {
+		void import('./NewsReader.svelte').then((loaded) => {
+			NewsReader = loaded.default;
+			newsOpen = true;
+			queueMicrotask(() => {
+				if (!newsDialog?.open) newsDialog?.showModal();
+				// read from the top: the only button is at the end, and a dialog would open scrolled down to it
+				newsDialog?.querySelector('h2')?.focus();
+			});
+		}, nothing);
+	}
+
+	function closeNews(): void {
+		newsDialog?.close();
+		newsOpen = false;
 	}
 
 	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
@@ -466,6 +493,8 @@
 					onNearCafe: (near) => {
 						nearCafe = near;
 					},
+					news,
+					onNews: readNews,
 					onMove: told,
 					onServed: served,
 					mayTake,
@@ -626,6 +655,7 @@
 					onsit={sit}
 					onstand={stand}
 					ondoor={throughDoor}
+					onnews={readNews}
 					onsign={sign}
 					oninvite={() => void invite()}
 					onguest={openGuest}
@@ -646,6 +676,12 @@
 	<dialog bind:this={mapDialog} aria-labelledby="map-heading" onclose={closeMap}>
 		{#if mapOpen && TownMap}
 			<TownMap where={onMap} ongo={goTo} onclose={closeMap} />
+		{/if}
+	</dialog>
+
+	<dialog bind:this={newsDialog} class="paper" aria-labelledby="news-heading" onclose={closeNews}>
+		{#if newsOpen && NewsReader}
+			<NewsReader {news} onclose={closeNews} />
 		{/if}
 	</dialog>
 
@@ -887,6 +923,12 @@
 		border-radius: 1rem;
 		background: var(--night);
 		color: var(--linen);
+	}
+
+	.paper {
+		border-color: transparent;
+		background: var(--linen);
+		color: var(--night-deep);
 	}
 
 	dialog::backdrop {

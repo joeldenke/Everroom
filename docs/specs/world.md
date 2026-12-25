@@ -42,6 +42,11 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **On the square:** strings of small lamps along its west and east sides, tubs of flowers, water falling in the
   fountain, lanterns by the café's door and the café's room seen through its windows; in the evening every light has
   a soft glow round it.
+- **Good news on the square (roadmap 7g):** a placard in an iron stand by the café's door carries the day's first
+  story, and a notice board on the square the other four, with a lamp under its little roof. Both are seen on arrival.
+  Tapping either walks the guest up to it and opens the reader: five stories, then the end, never a feed. The map
+  and the 2D view lead there too. For now the stories are made-up examples from the town itself, and every paper and
+  every story in the reader says so. The look is our own, never a real newspaper's.
 - **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
   tree trunks so it never hides the guest. It stays well back (about 5 m in town, 3 m in the café): by a wall it
@@ -71,7 +76,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - The picture fills the screen and nothing lies below it. It has the stick, *Map* and one main button, *Do something*.
 - *Do something* opens a sheet from the bottom with every choice as a large tile, the place still in sight above:
   gestures (and kind phrases at a table), the place's main thing first (*Have a coffee*, *Into the café*), sit down
-  (seated: stand up or change seat), invite, guests, the way out, change animal and *More* (how to walk, picture quality, leave Everroom).
+  (seated: stand up or change seat), in the town *Good news*, invite, guests, the way out, change animal and *More* (how to walk, picture quality, leave Everroom).
   Seats, guests and *More* are pages of the same sheet, with a way back. The first page fits a small phone unscrolled.
 - A choice closes the sheet, so the guest sees it happen. So do Escape and a tap beside it.
 - *Map* is in the café too: choosing a place there leads out through the door and on to it.

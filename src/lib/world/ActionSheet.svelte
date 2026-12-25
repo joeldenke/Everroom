@@ -35,6 +35,8 @@
 		onsit: (seat: string) => void;
 		onstand: () => void;
 		ondoor: () => void;
+		/** In the town: reads the good news on the square. */
+		onnews: () => void;
 		onsign: (sign: Sign) => void;
 		oninvite: () => void;
 		onguest: (id: number) => void;
@@ -58,6 +60,7 @@
 		onsit,
 		onstand,
 		ondoor,
+		onnews,
 		onsign,
 		oninvite,
 		onguest,
@@ -160,6 +163,9 @@
 				},
 				true,
 			)}
+			{@render tile('news', m.news_title(), () => {
+				act(onnews);
+			})}
 		{/if}
 		{#if mayPropose}
 			{@render tile('cards', m.game_propose(), () => {
