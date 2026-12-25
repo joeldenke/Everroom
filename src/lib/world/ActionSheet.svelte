@@ -43,6 +43,8 @@
 		onplay: () => void;
 		/** Does something at the game table. */
 		onact: (act: BoardAct) => void;
+		/** In the town: reads the good news on the square. */
+		onnews: () => void;
 		onsign: (sign: Sign) => void;
 		oninvite: () => void;
 		onguest: (id: number) => void;
@@ -69,6 +71,7 @@
 		onhall,
 		onplay,
 		onact,
+		onnews,
 		onsign,
 		oninvite,
 		onguest,
@@ -177,6 +180,9 @@
 			)}
 			{@render tile('game', m.hall_go_in(), () => {
 				act(onhall);
+			})}
+			{@render tile('news', m.news_title(), () => {
+				act(onnews);
 			})}
 		{:else if match}
 			{#each choices as choice, i (choice.act)}

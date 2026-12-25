@@ -11,6 +11,9 @@ import { isShot, type Puck, type Shot } from '../games/shuffleboard/board.js';
 import type { ShotEvent, State } from '../games/shuffleboard/rules.js';
 import { BOARD_ACTS, type BoardTable, type BoardAct } from '../games/table.js';
 import { GAMES, isGameName, parseAsk, type Ask, type GameEvent, type GameName, type GameView } from './tables.js';
+import { isGesture, isPhrase, type Sign } from './signs.js';
+
+export * from './signs.js';
 
 export const PROTOCOL = 4;
 
@@ -22,16 +25,8 @@ export const ROOMS = {
 } as const satisfies Record<string, { holds: number; ground: Ground }>;
 export type RoomPlace = keyof typeof ROOMS;
 export const isRoomPlace = (x: unknown): x is RoomPlace => typeof x === 'string' && Object.hasOwn(ROOMS, x);
-/** How many copies of a room can be open at once before the place counts as full. */
-export const COPIES = 8;
 /** How long the room keeps a lost guest's place. */
 export const HELD_MS = 2 * 60_000;
-
-/** The copy an invitation link leads to (`/cafe?room=2`), or null. It says nothing about who sent it. */
-export function invitedTo(search: string): number | null {
-	const copy = Number(new URLSearchParams(search).get('room'));
-	return Number.isInteger(copy) && copy >= 1 && copy <= COPIES ? copy : null;
-}
 
 /** Seats that share a table; benches, armchairs, the counter and the window sofa belong to none. */
 const TABLES: ReadonlySet<string> = new Set([
@@ -66,13 +61,8 @@ export function tableOf(place: RoomPlace, seatId: string | null): string | null 
 	return at !== undefined && TABLES.has(at) ? at : null;
 }
 
-export const GESTURES = ['wave', 'nod', 'raise', 'clap', 'think'] as const;
-export type Gesture = (typeof GESTURES)[number];
 /** Where coffee is served, so where a guest can have a cup (spec, *Coffee*). */
 export const servesCoffee = (place: RoomPlace): boolean => place === 'cafe';
-export const PHRASES = ['hi', 'yourTurn', 'wellPlayed', 'oneMore', 'thanks', 'bye'] as const;
-export type Phrase = (typeof PHRASES)[number];
-export type Sign = Gesture | Phrase;
 /** What the rest of the room sees of a phrase at a table: that something is said, not what. */
 export const DOTS = 'dots';
 
@@ -81,8 +71,6 @@ export type Reason = (typeof REASONS)[number];
 
 const isIn = <T extends string>(list: readonly T[], x: unknown): x is T =>
 	typeof x === 'string' && (list as readonly string[]).includes(x);
-export const isGesture = (x: unknown): x is Gesture => isIn(GESTURES, x);
-export const isPhrase = (x: unknown): x is Phrase => isIn(PHRASES, x);
 export const isReason = (x: unknown): x is Reason => isIn(REASONS, x);
 
 /** Where a guest was when it set off: x, z and the way it faced. */

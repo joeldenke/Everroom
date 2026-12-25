@@ -1,7 +1,8 @@
 // The walkable world, one place at a time (the town, the café, the games hall): joins a place's drawing (its stage.ts, each loaded only when the guest is there) and the figures to the pure logic (guest, camera, tap,
 // quality, daylight). Loaded lazily by the page, which owns the canvas; dispose() frees everything.
 import * as THREE from 'three';
-import { isGesture, type Gesture, type Move, type Sign } from '../rooms/protocol.js';
+import type { Move } from '../rooms/protocol.js';
+import { isGesture, type Gesture, type Sign } from '../rooms/signs.js';
 import type { BoardPicture } from '../games/shuffleboard/picture.js';
 import type { CafeStage } from './cafe/stage.js';
 import { drag, follow, framing, NO_SWING, settle, type CameraPose, type Swing } from './camera.js';
@@ -28,7 +29,8 @@ import { CAFE_GROUND, type Ground } from './ground.js';
 import { atHallExit, HALL_GROUND } from './hallplan.js';
 import { atCafeExit, FOX_HOST, type Placed, type Seat } from './layout.js';
 import type { Point } from './nav.js';
-import { atDoor, nearDoor, stepsOf, TOWN_GROUND, type OpenHouse } from './townplan.js';
+import type { Edition } from './news.js';
+import { atDoor, nearDoor, newsStandAt, readingSpot, stepsOf, TOWN_GROUND, type OpenHouse } from './townplan.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
 import type { Others, OthersSay } from './others.js';
 import { readTap } from './tap.js';
@@ -111,6 +113,10 @@ export interface WorldOptions {
 	readonly onNear?: (house: OpenHouse | null) => void;
 	/** The shuffleboard as it looks now; the same object while nothing changes. */
 	readonly board?: (now: number) => BoardPicture | null;
+	/** In the town: what hangs on the placard and the notice board. */
+	readonly news: Edition;
+	/** The placard or the notice board was tapped: the guest walks up to it, and the page shows the words. */
+	readonly onNews?: () => void;
 	/** The guest set off somewhere: the room is told. */
 	readonly onMove?: (move: Move) => void;
 	/** Whether a tapped seat may be taken; the page says why when not. */
@@ -148,7 +154,11 @@ export async function mountWorld(canvas: HTMLCanvasElement, options: WorldOption
 			case 'cafe':
 				return (await import('./cafe/stage.js')).createCafeStage(canvas, { reduced, preset });
 			case 'town':
-				return (await import('./town/stage.js')).createTownStage(canvas, { reduced, preset });
+				return (await import('./town/stage.js')).createTownStage(canvas, {
+					reduced,
+					preset,
+					news: options.news,
+				});
 			case 'hall':
 				return (await import('./hall/stage.js')).createHallStage(canvas, { reduced, preset });
 		}
@@ -314,6 +324,12 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			}
 		}
 		if (playing) return;
+		const stand = place === 'town' && point ? newsStandAt(point) : null;
+		if (stand) {
+			go(readingSpot(stand));
+			options.onNews?.();
+			return;
+		}
 		const errand = readTap(point, ground.seats);
 		if (!errand) return;
 		if (errand.to === 'seat') {

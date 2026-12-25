@@ -9,6 +9,7 @@ export type ActionIconId =
 	| 'invite'
 	| 'guests'
 	| 'door'
+	| 'news'
 	| 'animal'
 	| 'more'
 	| 'map'

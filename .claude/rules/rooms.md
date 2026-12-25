@@ -9,7 +9,7 @@ paths:
 ---
 # Rooms (guests together, ADR 0005)
 
-- `src/lib/rooms/` is shared and pure (`protocol`, `room`, `desk`, `connection`, `identity`), test first. `src/rooms/`
+- `src/lib/rooms/` is shared and pure (`protocol`, `signs` (what the picture needs of it, without the games' rules), `room`, `desk`, `connection`, `identity`), test first. `src/rooms/`
   is only Cloudflare's side, with its own `tsconfig.json` (Workers' globals clash with the browser's).
 - Everything from the other side goes through `parseGuestSays` / `parseRoomSays`. No message carries free text. A
   changed message shape gets a new `PROTOCOL`.

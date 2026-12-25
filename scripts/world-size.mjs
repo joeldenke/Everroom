@@ -14,6 +14,7 @@ const LATER = [
 	'src/lib/rooms/lazy.ts',
 	'src/lib/world/ActionSheet.svelte',
 	'src/lib/world/TownMap.svelte',
+	'src/lib/world/NewsReader.svelte',
 	'src/lib/games/vandtia/Vandtia.svelte',
 ];
 const dir = '.svelte-kit/output/client';

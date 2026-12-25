@@ -3,9 +3,11 @@
 // owns the camera's position, the canvas size, quality and when to render (on demand).
 import * as THREE from 'three';
 import type { CafeStage, LightPreset } from '../cafe/stage';
+import type { Edition } from '../news';
 import { CAFE_STEPS, LAMPS, stepsOf, STREAM } from '../townplan';
 import { buildHouses } from './houses';
 import { disposeShapes, Kit } from './kit';
+import { buildNews, createPapers } from './news';
 import { buildBenches, buildFountain, buildGround, buildLamps, buildTrees, disposeProps, LAMP_Y } from './props';
 import { buildSquare, createGlow } from './square';
 import { buildStream, createWater, disposeStream } from './stream';
@@ -23,6 +25,8 @@ interface Look {
 	/** Brightness of lit windows and lamp heads. */
 	readonly windows: number;
 	readonly lamps: number;
+	/** Lamplight on the placard and the notice board. */
+	readonly papers: number;
 	readonly lampLights: number;
 }
 
@@ -38,6 +42,7 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		env: 0.9,
 		windows: 0.35,
 		lamps: 0.45,
+		papers: 0,
 		lampLights: 0,
 	},
 	evening: {
@@ -51,6 +56,7 @@ const LOOKS: Readonly<Record<LightPreset, Look>> = {
 		env: 0.3,
 		windows: 1.9,
 		lamps: 3.2,
+		papers: 0.55,
 		lampLights: 22,
 	},
 };
@@ -96,8 +102,9 @@ void main() {
 
 export function createTownStage(
 	canvas: HTMLCanvasElement,
-	options: { reduced: boolean; preset: LightPreset },
+	options: { reduced: boolean; preset: LightPreset; news: Edition },
 ): CafeStage {
+	let needsRender = true;
 	let width = canvas.clientWidth || canvas.width;
 	let height = canvas.clientHeight || canvas.height;
 
@@ -114,6 +121,9 @@ export function createTownStage(
 	const tex = { setts: setts(), slabs: slabs(), boards: boards(), plaster: plaster(), tiles: tiles() };
 	const leafTex = leaves();
 	const roseTex = roses();
+	const papers = createPapers(options.news, () => {
+		needsRender = true;
+	});
 	const surface = (s: { map: THREE.Texture }, bump: number, rough: number): THREE.MeshStandardMaterial =>
 		new THREE.MeshStandardMaterial({
 			vertexColors: true,
@@ -126,7 +136,16 @@ export function createTownStage(
 		new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
 	const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 	const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+	// the papers carry a little of their own light in the evening, as if from the lamp above them
+	const paperMat = new THREE.MeshStandardMaterial({
+		vertexColors: true,
+		map: papers.texture,
+		emissive: 0xffd9a0,
+		emissiveMap: papers.texture,
+		roughness: 0.9,
+	});
 	const materials: Record<string, THREE.Material> = {
+		paper: paperMat,
 		fall: new THREE.MeshStandardMaterial({
 			vertexColors: true,
 			transparent: true,
@@ -185,6 +204,7 @@ export function createTownStage(
 	buildBenches(kit);
 	buildFountain(kit);
 	buildSquare(kit);
+	buildNews(kit);
 	buildStream(kit);
 	const built = kit.build(town, materials);
 	buildTrees(kit);
@@ -288,7 +308,6 @@ export function createTownStage(
 	const pmrem = new THREE.PMREMGenerator(renderer);
 	let envRT: THREE.WebGLRenderTarget | null = null;
 
-	let needsRender = true;
 	let preset = options.preset;
 	function applyPreset(id: LightPreset): void {
 		preset = id;
@@ -311,6 +330,7 @@ export function createTownStage(
 		sun.castShadow = id === 'day';
 		litMat.color.setScalar(L.windows);
 		lampMat.color.setScalar(L.lamps);
+		paperMat.emissiveIntensity = L.papers;
 		pools.visible = id === 'evening';
 		glow.object.visible = id === 'evening';
 		for (const l of lampLights) l.visible = L.lampLights > 0;
@@ -417,6 +437,7 @@ export function createTownStage(
 			poolTex.dispose();
 			leafTex.dispose();
 			roseTex.dispose();
+			papers.dispose();
 			envRT?.dispose();
 			pmrem.dispose();
 			sun.shadow.dispose();
