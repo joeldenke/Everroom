@@ -1,5 +1,5 @@
 // The Worker's front door in builds with the world: /rooms/… goes to the rooms, everything else to the site.
-import { CLOSED, COPIES, isRoomPlace, toJson, type RoomPlace } from '../lib/rooms/protocol';
+import { CLOSED, COPIES, invitedTo, isRoomPlace, toJson, type RoomPlace } from '../lib/rooms/protocol';
 import { DESK, ownExports, type Env } from './env';
 import site from './site.js';
 
@@ -20,8 +20,9 @@ async function enter(request: Request, url: URL, place: RoomPlace, ctx: Executio
 	const back = Number(url.searchParams.get('copy'));
 	const isBack = Number.isInteger(back) && back >= 1 && back <= COPIES;
 	const copies = Array.from({ length: COPIES }, (_, i) => i + 1);
-	// first the copy the guest was just in, then the fullest-first order that makes guests meet
-	const order = isBack ? [back, ...copies.filter((c) => c !== back)] : copies;
+	// first the copy the guest was just in or is invited to, then the fullest-first order that makes guests meet
+	const first = isBack ? back : invitedTo(url.search);
+	const order = first === null ? copies : [first, ...copies.filter((c) => c !== first)];
 	try {
 		for (const copy of order) {
 			const to = new URL(url);

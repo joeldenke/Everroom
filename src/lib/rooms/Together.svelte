@@ -1,37 +1,20 @@
 <script lang="ts">
 	import { m } from '../paraglide/messages.js';
-	import { atTable, type Company } from './company.svelte.js';
-	import type { RoomPlace, Sign } from './protocol.js';
-	import Signs from './Signs.svelte';
-	import { describe } from './words.js';
+	import type { Company } from './company.svelte.js';
+	import { describe, TROUBLE } from './words.js';
 
 	interface Props {
 		company: Company;
-		place: RoomPlace;
-		/** The seat the guest sits on, if any. */
-		seat: string | null;
 		seatName: (seat: string) => string;
-		onsign: (sign: Sign) => void;
 		/** Opens the menu with block and report for a guest. */
 		onguest: (id: number) => void;
 	}
-	let { company, place, seat, seatName, onsign, onguest }: Props = $props();
+	let { company, seatName, onguest }: Props = $props();
 
-	// what is wrong with the line, and what to do about it; nothing while all is well
-	const TROUBLE = {
-		back: m.room_back,
-		full: m.room_full,
-		resting: m.room_resting,
-		elsewhere: m.room_elsewhere,
-		away: m.room_away,
-	} as const;
 	const line = $derived(company.line);
 </script>
 
-<section aria-labelledby="together">
-	<h2 id="together">{m.room_heading()}</h2>
-	<p class="news" role="log">{company.news}</p>
-
+<div>
 	{#if line === 'joining'}
 		<p>{m.room_joining()}</p>
 	{:else if line !== 'in'}
@@ -52,7 +35,7 @@
 
 	{#if line === 'in' || line === 'back'}
 		{#if company.others.length > 0}
-			<h3 id="guests">{m.room_guests()}</h3>
+			<h3 id="guests" class="first">{m.room_guests()}</h3>
 			<ul class="guests" aria-labelledby="guests">
 				{#each company.others as other (other.id)}
 					<li>
@@ -74,8 +57,7 @@
 		{:else if line === 'in'}
 			<p>{m.room_alone()}</p>
 		{/if}
-		<h3>{m.sign_heading()}</h3>
-		<Signs table={atTable(place, seat)} paused={company.paused} {onsign} />
+		<p class="soft">{m.invite_hint()}</p>
 	{/if}
 
 	{#if company.blocked.length > 0}
@@ -97,22 +79,16 @@
 	{/if}
 
 	<p class="soft">{m.room_privacy()}</p>
-</section>
+</div>
 
 <style>
-	h2 {
-		font-size: clamp(1.75rem, 6vw, 2.5rem);
-	}
-
 	h3 {
 		margin-block: 1.25rem 0.5rem;
 		font-size: 1.15rem;
 	}
 
-	.news {
-		min-block-size: 1.6em;
-		margin-block: 0.5rem;
-		color: var(--lamp);
+	.first {
+		margin-block-start: 0;
 	}
 
 	.soft {

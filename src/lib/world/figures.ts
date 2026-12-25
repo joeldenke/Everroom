@@ -7,6 +7,7 @@ import { buildFox } from '../fox/scene';
 import type { Gesture } from '../rooms/protocol';
 import type { AnimalModel } from './animals/model';
 import type { PartName } from './animals/species';
+import type { CupPose } from './coffee';
 
 export interface FigurePose {
 	walking: boolean;
@@ -17,6 +18,8 @@ export interface FigurePose {
 	reduced: boolean;
 	/** A gesture under way: which one, and 0..1 through it. */
 	gesture?: { readonly name: Gesture; readonly t: number } | null;
+	/** The guest's cup of coffee, if it has one. */
+	cup?: CupPose | null;
 }
 
 export interface Figure {
@@ -110,6 +113,30 @@ export interface GuestFigure extends Figure {
 	setScarf(colour: string): void;
 	/** 0..1: other guests fade in when they come and out when they leave. */
 	setOpacity(opacity: number): void;
+	/** The cup is on its way between the paw and the table: draw on. */
+	readonly settling: boolean;
+}
+
+/** The arm that holds the cup; the other one waves meanwhile. */
+const CUP_ARM = 'armLeft';
+/** Where the cup is held in front of the chest, and where it is raised to someone (the body's space). */
+const CARRIED: Vec3 = [-0.2, 0.585, 0.365];
+const RAISED: Vec3 = [-0.3, 1.02, 0.3];
+/** Seconds to set the cup down on the table, or pick it up. */
+const SETTLE_S = 0.6;
+
+/** A mug of coffee, its foot at the origin: one mesh. */
+function createCup(): THREE.Group {
+	const cup = new THREE.Group();
+	cup.name = 'guest-cup';
+	const kit = new Kit();
+	const P = (x: number, y: number) => new THREE.Vector2(x, y);
+	const wall = [P(0, 0), P(0.034, 0), P(0.044, 0.012), P(0.048, 0.085), P(0.042, 0.085), P(0.038, 0.02)];
+	kit.put('mug', new THREE.LatheGeometry(wall, 20), 0xefe7d8);
+	kit.put('mug', new THREE.CircleGeometry(0.042, 20), 0x3a2114, [0, 0.074, 0], ONE, [-Math.PI / 2, 0, 0]);
+	kit.put('mug', new THREE.TorusGeometry(0.024, 0.006, 8, 16), 0xefe7d8, [-0.055, 0.045, 0]);
+	kit.build(cup, { mug: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }) }, 'guest-cup');
+	return cup;
 }
 
 export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigure {
@@ -169,34 +196,115 @@ export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigur
 
 	const legs = [pivots.get('legLeft'), pivots.get('legRight')];
 	const tail = pivots.get('tail');
-	// gestures, on top of standing or sitting: the figures have no loose arms, so the whole animal makes them
-	const gesture = (name: Gesture, k: number): void => {
+	const armOf = (name: PartName) => {
+		const pivot = pivots.get(name) ?? new THREE.Group();
+		const [x, y, z] = model.paw;
+		const hang = new THREE.Vector3(name === 'armLeft' ? -x : x, y, z).sub(pivot.position).normalize();
+		return { pivot, hang };
+	};
+	const arms = { armLeft: armOf('armLeft'), armRight: armOf('armRight') };
+	const way = new THREE.Vector3();
+	const turn = new THREE.Quaternion();
+	/** Points an arm at a spot in the body's space, `k` of the way there from where it is. */
+	const point = (name: keyof typeof arms, x: number, y: number, z: number, k: number): void => {
+		const { pivot, hang } = arms[name];
+		way.set(x, y, z).sub(pivot.position).normalize();
+		pivot.quaternion.slerp(turn.setFromUnitVectors(hang, way), k);
+	};
+
+	// the cup: held in one paw, on the table while the guest sits at one, up at the mouth for a sip
+	let cup: THREE.Group | null = null;
+	/** 0 in the paw, 1 on the table. */
+	let settled = 0;
+	let settling = false;
+	const rest = new THREE.Vector3();
+	const held = new THREE.Vector3();
+	const mouth = new THREE.Vector3(-0.01, model.nose.c[1] - 0.12, Math.max(model.nose.c[2], 0.29));
+	const raised = new THREE.Vector3(...RAISED);
+	const drink = (pose: FigurePose): void => {
+		if (!pose.cup) {
+			if (cup) {
+				object.remove(cup);
+				disposeAll(cup);
+			}
+			cup = null;
+			settled = 0;
+			settling = false;
+			return;
+		}
+		if (!cup) {
+			cup = createCup();
+			object.add(cup);
+			fade(cup);
+		}
+		if (pose.cup.rest) rest.set(...pose.cup.rest);
+		const goal = pose.cup.rest ? 1 : 0;
+		const by = pose.reduced ? 1 : 1 / 60 / SETTLE_S;
+		settled = goal > settled ? Math.min(goal, settled + by) : Math.max(goal, settled - by);
+		settling = settled !== goal;
+
+		const swell = pose.gesture?.name === 'raise' && !pose.reduced ? Math.sin(pose.gesture.t * Math.PI) : 0;
+		const { sip } = pose.cup;
+		const lift = pose.reduced || swell > 0 ? 0 : sip.lift;
+		const reach = pose.reduced ? 0 : Math.max(sip.reach, Math.min(1, swell * 3));
+		const up = Math.min(1, Math.max(0, swell * 3 - 1));
+		const down = settled * settled * (3 - 2 * settled);
+		held.set(...CARRIED)
+			.lerp(mouth, lift)
+			.lerp(raised, up);
+		body.updateMatrix();
+		held.applyMatrix4(body.matrix);
+		cup.position.copy(held).lerp(rest, down * (1 - Math.max(lift, up)));
+		// the paw follows the cup; on the table it lets go
+		held.copy(cup.position).applyMatrix4(turnBack.copy(body.matrix).invert());
+		point(CUP_ARM, held.x, held.y + 0.03, held.z, 1 - down * (1 - reach));
+		head.rotation.x -= 0.1 * lift;
+	};
+	const turnBack = new THREE.Matrix4();
+	// gestures, on top of standing or sitting; the arm with the cup keeps holding it
+	const gesture = (name: Gesture, k: number, hasCup: boolean): void => {
 		const swell = Math.sin(k * Math.PI);
 		const beat = Math.sin(k * TAU * 3);
+		const up = Math.min(1, swell * 2.5);
 		if (name === 'nod') head.rotation.x += 0.3 * Math.abs(Math.sin(k * TAU)) * swell;
 		else if (name === 'wave') {
-			body.rotation.z += 0.12 * beat * swell;
+			body.rotation.z += 0.04 * beat * swell;
+			point('armRight', 0.62 + 0.13 * beat, 1.1, 0.16, up);
 			head.rotation.z = 0.16 * beat * swell;
 			tail?.rotation.set(0, 0.7 * beat * swell, 0);
 		} else if (name === 'clap') {
 			body.position.y += 0.05 * Math.abs(beat) * swell;
 			head.rotation.x -= 0.12 * swell;
-		} else head.rotation.set(0.12 * swell, 0.25 * swell, 0.22 * swell);
+			const apart = 0.05 + 0.09 * Math.abs(beat);
+			point('armRight', apart, 0.66, 0.36, up);
+			if (!hasCup) point('armLeft', -apart, 0.66, 0.36, up);
+		} else if (name === 'think') {
+			head.rotation.set(0.12 * swell, 0.25 * swell, 0.22 * swell);
+			point('armRight', 0.06, 0.8, 0.32, up);
+		} else head.rotation.x -= 0.1 * swell;
 	};
 	let t = 0;
+	let opacity = 1;
+	const fade = (root: THREE.Object3D): void => {
+		root.traverse((o) => {
+			if (!(o instanceof THREE.Mesh)) return;
+			const { material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+			if (material.transparent !== opacity < 1) {
+				material.transparent = opacity < 1;
+				material.needsUpdate = true;
+			}
+			material.opacity = opacity;
+		});
+	};
 	return {
 		object,
-		setOpacity(opacity) {
+		get settling() {
+			return settling;
+		},
+		setOpacity(next) {
+			opacity = next;
 			object.visible = opacity > 0;
-			object.traverse((o) => {
-				if (!(o instanceof THREE.Mesh)) return;
-				const { material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-				if (material.transparent !== opacity < 1) {
-					material.transparent = opacity < 1;
-					material.needsUpdate = true;
-				}
-				material.opacity = opacity;
-			});
+			fade(object);
 		},
 		setScarf(colour) {
 			wool.set(colour);
@@ -207,8 +315,11 @@ export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigur
 			const [left, right] = legs;
 			t = pose.reduced ? 0 : t + 1 / 60;
 			head.rotation.z = 0;
+			arms.armLeft.pivot.quaternion.identity();
+			arms.armRight.pivot.quaternion.identity();
 			const gestures = (): void => {
-				if (pose.gesture && !pose.reduced) gesture(pose.gesture.name, pose.gesture.t);
+				if (pose.gesture && !pose.reduced) gesture(pose.gesture.name, pose.gesture.t, !!pose.cup);
+				drink(pose);
 			};
 			if (pose.sitting) {
 				body.position.set(0, pose.seatHeight - seatDrop, 0);
@@ -226,6 +337,8 @@ export function createGuestFigure(model: AnimalModel, scarf: string): GuestFigur
 			const swing = moving ? Math.sin(phase) * 0.55 : 0;
 			left?.rotation.set(swing, 0, 0);
 			right?.rotation.set(-swing, 0, 0);
+			arms.armLeft.pivot.rotation.set(-swing * 0.7, 0, 0);
+			arms.armRight.pivot.rotation.set(swing * 0.7, 0, 0);
 			body.position.set(0, moving ? Math.abs(Math.sin(phase)) * 0.03 : 0, 0);
 			body.rotation.set(moving ? 0.05 : 0, 0, moving ? Math.sin(phase) * 0.035 : 0);
 			const idle = pose.reduced ? 0 : 1;
@@ -277,7 +390,7 @@ function linear(srgb: Float32Array): Float32Array {
 /** Glossy eyes with a big dark pupil, an iris ring and a glint, and the nose; added to the head's pivot. */
 function addFace(head: THREE.Group, model: AnimalModel): void {
 	const pivot = head.position;
-	const eyeGeo = new THREE.SphereGeometry(1, 24, 16);
+	const eyeGeo = new THREE.SphereGeometry(1, 20, 12);
 	const eyeMat = new THREE.MeshPhysicalMaterial({
 		vertexColors: true,
 		roughness: 0.12,
@@ -317,7 +430,7 @@ function addFace(head: THREE.Group, model: AnimalModel): void {
 	eyeGeo.dispose();
 	const { c, r, colour } = model.nose;
 	const nose = new THREE.Mesh(
-		new THREE.SphereGeometry(1, 24, 16),
+		new THREE.SphereGeometry(1, 20, 12),
 		new THREE.MeshPhysicalMaterial({
 			color: new THREE.Color().setRGB(...colour, THREE.SRGBColorSpace),
 			roughness: 0.35,
