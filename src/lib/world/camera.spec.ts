@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { follow, framing } from './camera.js';
-import { CAMERA_BOUNDS } from './ground.js';
-import { arrive, type Guest } from './guest.js';
+import { CAFE_GROUND, CAMERA_BOUNDS } from './ground.js';
+import { arrive, drive, type Guest } from './guest.js';
+import { TOWN_GROUND } from './townplan.js';
 
 const at = (x: number, z: number, facing: number): Guest => ({ ...arrive(), x, z, facing });
 
@@ -46,5 +47,27 @@ describe('the follow camera', () => {
 	it('jumps straight there under reduced motion', () => {
 		const g = at(1.6, 1, Math.PI);
 		expect(follow(framing(at(1.6, 3, Math.PI)), g, 1 / 60, true)).toEqual(framing(g));
+	});
+
+	it.each([
+		['café', CAFE_GROUND, 2.2],
+		['town', TOWN_GROUND, 4],
+	] as const)('never closes in on a guest walking about the %s', (_, ground, least) => {
+		let seed = 7;
+		const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+		let nearest = Infinity;
+		for (let walk = 0; walk < 6; walk++) {
+			let g = arrive(ground);
+			let c = framing(g);
+			let heading = g.facing;
+			for (let i = 0; i < 1200; i++) {
+				// a new pull on the stick every second and a half, as the camera sees it
+				if (i % 90 === 0) heading = c.yaw + (random() - 0.5) * 3.5;
+				g = drive(g, { x: Math.sin(heading), z: Math.cos(heading) }, 1 / 60);
+				c = follow(c, g, 1 / 60, false);
+				nearest = Math.min(nearest, Math.hypot(c.x - g.x, c.y - 1, c.z - g.z));
+			}
+		}
+		expect(nearest).toBeGreaterThan(least);
 	});
 });
