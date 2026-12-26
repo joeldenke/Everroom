@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stop hook: in a cloud session Claude may only end its turn when `scripts/check-q.sh quick` (lint, tests, build;
-# the slow end-to-end tests are left to `scripts/check-q.sh` and CI) passes on what changed. Exit 0 lets Claude stop,
-# exit 2 sends it back with the errors on stderr; any other exit counts as a broken hook, so failures are turned into 2.
+# the slow end-to-end tests are left to the PR's check, `scripts/verify.mjs`) passes on what changed. Exit 0 lets Claude
+# stop, exit 2 sends it back with the errors on stderr; any other exit counts as a broken hook, so failures are turned into 2.
 # After three failed tries in a row it lets Claude stop with a notice, so a check that can never pass doesn't keep a
 # session busy: that is why a PR still needs a green check before merge.
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0

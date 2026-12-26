@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for Bash: closes the shell side doors around read-guard.py.
+"""PreToolUse hook for Bash: closes the shell side doors around read-guard.py, and the ways into main around the check.
 
 Output from a Bash call stays in the context for the rest of the session, just like a Read. One habit costs the most:
 
 - `cat`, or `sed -n`/`head`/`tail` over more lines than read-guard allows, on a long file. Denied when the file is over
   read-guard's MAX_LINES or MAX_BYTES and the output is not piped on (to grep, wc, head ...) or redirected.
+
+And one way into main: `scripts/verify.mjs merge`, which requires a receipt that holds (ADR 0013). `gh pr merge` and
+writes to GitHub's merge endpoints are denied. It catches slips, not someone who hides a command.
 
 Anything it cannot parse passes, so a hook bug never blocks work.
 """
@@ -18,6 +21,8 @@ import sys
 MAX_LINES = 400  # the same limits as read-guard.py
 MAX_BYTES = 16_000
 SEGMENT = re.compile(r"&&|\|\||;|\n")
+MERGE_URL = re.compile(r"pulls/\d+/(merge|ccr/auto_merge)\b|repos/[^/\s]+/[^/\s]+/merges\b|git/refs/heads/main\b")
+WRITES = re.compile(r"(-X|--method|--request)[ =]?(PUT|POST|PATCH)\b|\s(-[fFd]|--field|--raw-field|--input|--data)\b", re.I)
 
 
 def deny(reason):
@@ -86,10 +91,25 @@ def check_reader(words, cwd):
     return None
 
 
+def merges(segment):
+    """Whether one command merges into main past scripts/verify.mjs."""
+    words = segment.split()
+    while words and re.fullmatch(r"\w+=.*", words[0]):
+        words = words[1:]
+    if not words or os.path.basename(words[0]) not in ("gh", "curl"):
+        return False
+    return words[1:3] == ["pr", "merge"] or bool(MERGE_URL.search(segment) and WRITES.search(segment))
+
+
 def check(command, cwd):
     if "<<" in command:
         command = command.split("\n", 1)[0]  # a heredoc body is data, not commands
     for segment in SEGMENT.split(command):
+        if merges(segment):
+            return (
+                "Merge with `node scripts/verify.mjs merge <pr> --owner-said-yes`, only once the owner has said yes: it "
+                "requires a check receipt that holds. If it refuses, fix what it names; never go around it."
+            )
         pipes = segment.split("|")
         first = pipes[0]
         if len(pipes) > 1 or ">" in re.sub(r"\d?>&\d", "", first):
