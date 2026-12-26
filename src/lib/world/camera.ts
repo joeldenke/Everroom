@@ -1,7 +1,7 @@
 // The calm camera from above and behind the guest, like looking into a dollhouse (docs/specs/world.md). Pure: the
 // frame loop eases the three.js camera to the pose it returns.
-import type { TableTop } from './cardplaces.js';
 import type { Guest } from './guest.js';
+import { overSeat } from './ground.js';
 import { seatedness } from './guest.js';
 
 export interface CameraPose {
@@ -33,7 +33,7 @@ const ROUND_PX = 900;
 const LIFT_PER_PX = 0.008;
 const LIFT = { min: -0.9, max: 1.6 } as const;
 /** Seconds to close most of the gap while dragging. */
-const HELD_EASE = 0.06;
+export const HELD_EASE = 0.06;
 
 /** The picture follows the finger: dragging right turns the view to the left, dragging down looks from higher up. */
 export function drag(swing: Swing, dx: number, dy: number): Swing {
@@ -50,7 +50,7 @@ export function settle(swing: Swing, walking: boolean, dt: number): Swing {
 }
 
 /** Seconds for the camera to close most of the gap to its goal. */
-const EASE = 0.45;
+export const EASE = 0.45;
 
 /** The same when a wall or house has come between the camera and the guest. */
 const HURRY = 0.12;
@@ -94,7 +94,7 @@ function chooseYaw(guest: Guest, current: number): number {
 }
 
 function poseFrom(guest: Guest, yaw: number, lift = 0): CameraPose {
-	const over = seatedness(guest) > 0 && guest.seat ? guest.ground.over?.[guest.seat.place] : undefined;
+	const over = seatedness(guest) > 0 && guest.seat ? overSeat(guest.ground, guest.seat) : undefined;
 	if (over) return over;
 	const { view } = guest.ground;
 	const head = 1.05 - 0.4 * seatedness(guest);
@@ -146,7 +146,8 @@ export function follow(
 	return closer(current, goal, k, yaw);
 }
 
-function closer(current: CameraPose, goal: CameraPose, k: number, yaw: number): CameraPose {
+/** A part `k` of the way from one pose to another. */
+export function closer(current: CameraPose, goal: CameraPose, k: number, yaw: number): CameraPose {
 	const mix = (a: number, b: number): number => a + (b - a) * k;
 	return {
 		x: mix(current.x, goal.x),
@@ -157,52 +158,4 @@ function closer(current: CameraPose, goal: CameraPose, k: number, yaw: number): 
 		tz: mix(current.tz, goal.tz),
 		yaw,
 	};
-}
-
-/** What the camera's glass and the picture's shape let it see. */
-export interface Lens {
-	/** Vertical, in degrees. */
-	readonly fov: number;
-	/** Width over height. */
-	readonly aspect: number;
-}
-/** The table and a little round it, across, for each metre from its middle to its farthest edge. */
-const ROUND_IT = 2.6;
-/** How steeply it looks down: enough to read the cards, little enough to see the others round the table. */
-const DOWN = 1.08;
-/** The table lies this far up in the picture (0 the middle, 1 the top): one's own cards cover the lower part. */
-const HIGH = 0.45;
-
-/** Above the table while a game is played, from the guest's own side. */
-export function overTable(
-	guest: Guest,
-	table: Pick<TableTop, 'x' | 'y' | 'z' | 'hx' | 'hz'>,
-	lens: Lens,
-	swing: Swing = NO_SWING,
-): CameraPose {
-	const { view } = guest.ground;
-	const half = Math.tan((lens.fov * Math.PI) / 360);
-	// on a wide screen it is the height that decides, of which the cards leave about half
-	const away = (Math.max(table.hx, table.hz) * ROUND_IT) / 2 / (half * Math.min(lens.aspect, 0.5));
-	const down = clamp(DOWN + swing.lift * 0.3, 0.7, 1.4);
-	const yaw = Math.atan2(table.x - guest.x, table.z - guest.z) + swing.yaw;
-	const back = away * Math.cos(down);
-	const at = view.clamp(table.x - Math.sin(yaw) * back, table.z - Math.cos(yaw) * back);
-	const y = Math.min(table.y + away * Math.sin(down), view.maxY);
-	// looking a little below the table lifts it in the picture
-	const ahead = (y - table.y) / Math.tan(Math.min(down + Math.atan(HIGH * half), 1.5));
-	return {
-		x: at.x,
-		y,
-		z: at.z,
-		tx: at.x + Math.sin(yaw) * ahead,
-		ty: table.y,
-		tz: at.z + Math.cos(yaw) * ahead,
-		yaw,
-	};
-}
-
-/** One frame closer to a pose that is not behind the guest; under reduced motion, straight there. */
-export function glide(current: CameraPose, goal: CameraPose, dt: number, reduced: boolean, held: boolean): CameraPose {
-	return reduced ? goal : closer(current, goal, 1 - Math.exp(-dt / (held ? HELD_EASE : EASE)), goal.yaw);
 }

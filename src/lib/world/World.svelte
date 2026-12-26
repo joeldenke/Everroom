@@ -6,12 +6,13 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { HALL_ENTRANCE, HALL_PLACES, HALL_SEATS, type HallPlaceId } from './hallplan.js';
+	import { AIR, fromRink, HALL_ENTRANCE, HALL_PLACES, HALL_SEATS, type HallPlaceId } from './hallplan.js';
 	import { ENTRANCE, PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
 	import Picker from './Picker.svelte';
 	import type { BoardAct } from '../games/table.js';
 	import type { Company } from '../rooms/company.svelte.js';
+	import type { GameName } from '../rooms/tables.js';
 	import type { LookingIn } from '../rooms/looking-in.js';
 	import type { Move, Reason } from '../rooms/protocol.js';
 	import { invitedTo, type Sign } from '../rooms/signs.js';
@@ -68,6 +69,7 @@
 		terraceMiddle: m.place_terraceMiddle,
 		terraceEast: m.place_terraceEast,
 		shuffleboard: m.place_shuffleboard,
+		airhockey: m.place_airhockey,
 		highWest: m.place_highWest,
 		highEast: m.place_highEast,
 		mirrors: m.place_mirrors,
@@ -193,6 +195,7 @@
 	const status = $derived.by(() => {
 		const seat = seatOf(view.seat);
 		if (view.mode === 'sitting' && atBoard && seat) return m.hall_status_board(seat);
+		if (view.mode === 'sitting' && atRink && seat) return m.hall_status_rink(seat);
 		if (view.mode === 'sitting' && seat) return m.cafe_status_sitting(seat);
 		if (view.mode === 'walking' && seat) return m.cafe_status_to_seat({ place: seat.place });
 		if (view.mode === 'walking') return m.cafe_status_walking();
@@ -279,7 +282,8 @@
 	const playing = $derived(company?.table?.stage === 'playing');
 	$effect(() => {
 		const table = company?.table;
-		if (table?.stage !== 'playing' || !table.view || view.seat === null) world?.showGame(null);
+		if (table?.game !== 'vandtia' || table.stage !== 'playing' || !table.view || view.seat === null)
+			world?.showGame(null);
 		else {
 			const seats = new Map(table.players.map((p) => [p.id, p.seat]));
 			world?.showGame({ seat: view.seat, seats, view: table.view });
@@ -292,7 +296,14 @@
 	let offered = false;
 	$effect(() => {
 		const table = company?.table;
-		if (offered || !rooms || !playing || !table?.players.some((p) => p.id === company?.me)) return;
+		if (
+			offered ||
+			!rooms ||
+			!playing ||
+			table?.game !== 'vandtia' ||
+			!table.players.some((p) => p.id === company?.me)
+		)
+			return;
 		offered = true;
 		if (!rooms.hasSeenRules(storage(), table.game)) openRules('offered');
 	});
@@ -461,11 +472,11 @@
 		else ondoor(house);
 	}
 
-	/** Takes the first free place to play at the shuffleboard. */
-	function toBoard(): void {
-		const free = HALL_SEATS.find((s) => s.place === 'shuffleboard' && (company?.isFree(s.id) ?? true));
+	/** Takes the first free place at a game in the hall; whoever comes to air hockey third gets a stool. */
+	function toGame(game: 'shuffleboard' | 'airhockey'): void {
+		const free = HALL_SEATS.find((s) => s.place === game && (company?.isFree(s.id) ?? true));
 		if (free) sit(free.id);
-		else company?.tell(m.hall_board_full());
+		else company?.tell(game === 'airhockey' ? m.hall_rink_full() : m.hall_board_full());
 	}
 
 	/** A tap beside a dialog closes it. */
@@ -527,6 +538,24 @@
 	$effect(() => {
 		company?.match?.setHere(atBoard);
 	});
+
+	/** The guest's place at the air hockey table: at an end (0 or 1), or on a stool (null); undefined elsewhere. */
+	const atRink = $derived(
+		(view.mode === 'sitting' || view.mode === 'sittingDown') &&
+			seats.some((s) => s.id === view.seat && s.place === 'airhockey'),
+	);
+	const rinkSide = $derived(view.seat === 'airhockey-1' ? 0 : view.seat === 'airhockey-2' ? 1 : null);
+	let AirHockey: typeof import('../games/airhockey/AirHockey.svelte').default | undefined = $state.raw();
+	$effect(() => {
+		if (atRink && !AirHockey)
+			import('../games/airhockey/AirHockey.svelte').then((loaded) => {
+				AirHockey = loaded.default;
+			}, nothing);
+	});
+	const rinkSpot = (x: number, y: number) => {
+		const at = world?.spot(x, y, AIR.top);
+		return at ? fromRink(at) : null;
+	};
 
 	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
 
@@ -605,6 +634,7 @@
 						nearWindows = near;
 					},
 					board: (now) => company?.match?.picture(now) ?? null,
+					rink: (now) => company?.rink?.picture(now) ?? null,
 					news,
 					onNews: readNews,
 					onMove: told,
@@ -645,7 +675,7 @@
 		{#if phase === 'unknown'}
 			<div class="view" aria-hidden="true"></div>
 		{:else}
-			<div class="view" class:flat={stage === 'failed'} class:playing>
+			<div class="view" class:flat={stage === 'failed'} class:playing={playing || atRink} class:rink={atRink}>
 				{#if stage !== 'failed'}
 					<div class="picture" role="img" aria-label={text.view()}>
 						<canvas {@attach mount}></canvas>
@@ -654,10 +684,13 @@
 				{#if stage === 'shown' && atBoard && rooms && company?.match}
 					<rooms.Aimer match={company.match} spot={(x: number, y: number) => world?.spot(x, y) ?? null} />
 				{/if}
+				{#if stage === 'shown' && atRink && AirHockey && company}
+					{#key view.seat}<AirHockey {company} side={rinkSide} spot={rinkSpot} />{/key}
+				{/if}
 				{#if stage === 'shown' && !playing}
 					<!-- Touch only: the keyboard has the arrow keys and screen readers the action sheet. -->
 					<div
-						hidden={atBoard}
+						hidden={atBoard || atRink}
 						class="stick"
 						aria-hidden="true"
 						onpointerdown={stickDown}
@@ -742,8 +775,19 @@
 					<p aria-live="polite">{cup ? m.coffee_have() : ''}</p>
 				</div>
 
-				{#if rooms && company?.table}
-					<div class="game"><rooms.GameTable {company} over={stage !== 'failed'} onrules={showRules} /></div>
+				{#if stage === 'failed' && atRink && AirHockey && company}
+					{#key view.seat}<AirHockey {company} side={rinkSide} spot={null} />{/key}
+				{/if}
+				{#if rooms && company?.table && !(company.table.game === 'airhockey' && playing)}
+					<div class="game">
+						<rooms.GameTable
+							{company}
+							over={stage !== 'failed'}
+							propose={rooms.gameFrom(place, view.seat)}
+							onrules={showRules}
+							loadCards={() => import('../games/vandtia/Vandtia.svelte')}
+						/>
+					</div>
 				{/if}
 
 				<div class="controls">
@@ -778,7 +822,7 @@
 					quality={stage === 'shown' ? quality : null}
 					leave={resolve(localizeHref('/') as '/')}
 					onrules={showRules}
-					onpropose={() => company?.ask({ do: 'propose', game: 'vandtia' })}
+					onpropose={(game: GameName) => company?.ask({ do: 'propose', game })}
 					onturn={world ? (radians: number) => world?.turn(radians) : null}
 					onorder={order}
 					onputdown={() => {
@@ -792,7 +836,7 @@
 					onhall={() => {
 						throughDoor('hall');
 					}}
-					onplay={toBoard}
+					onplay={toGame}
 					onact={(act: BoardAct) => company?.match?.act(act)}
 					onnews={readNews}
 					onsign={sign}
@@ -874,6 +918,12 @@
 		max-block-size: calc(100% - 5rem);
 		margin-inline: auto;
 		overflow-y: auto;
+	}
+
+	/* the own half of the air hockey table stays free: what is asked lies over the far one */
+	.rink:not(.flat) .game {
+		inset-block: 9rem auto;
+		justify-items: start;
 	}
 
 	/* between the cards the picture can still be dragged */
@@ -973,6 +1023,10 @@
 
 	.playing .greetings {
 		inset-block-start: 4.5rem;
+	}
+
+	.rink .greetings {
+		inset-block-start: 9rem;
 	}
 
 	.greetings > :global(.greeting) {

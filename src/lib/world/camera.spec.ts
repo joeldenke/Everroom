@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { drag, follow, framing, NO_SWING, overTable, settle } from './camera.js';
+import { drag, follow, framing, NO_SWING, settle } from './camera.js';
+import { overTable } from './cardcamera.js';
 import { CAFE_GROUND, CAMERA_BOUNDS } from './ground.js';
 import { arrive, drive, type Guest } from './guest.js';
 import { TOWN_GROUND } from './townplan.js';

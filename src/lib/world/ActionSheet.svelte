@@ -6,6 +6,7 @@
 	import type { Company } from '../rooms/company.svelte.js';
 	import type { BoardAct } from '../games/table.js';
 	import type { Sign } from '../rooms/protocol.js';
+	import type { GameName } from '../rooms/tables.js';
 	import ActionIcon from './ActionIcon.svelte';
 	import type { ActionIconId } from './actions.js';
 	import type { QualityMode } from './quality.js';
@@ -28,8 +29,8 @@
 		/** Where the way out of Everroom leads. */
 		leave: string;
 		/** Suggests a game to the table. */
-		onpropose: () => void;
-		/** Shows how the game is played. */
+		onpropose: (game: GameName) => void;
+		/** Shows how the card game is played. */
 		onrules: () => void;
 		/** Turns the camera, or null when there is no picture. */
 		onturn: ((radians: number) => void) | null;
@@ -41,8 +42,8 @@
 		ondoor: () => void;
 		/** From the town into the games hall. */
 		onhall: () => void;
-		/** In the games hall: takes a place at the shuffleboard. */
-		onplay: () => void;
+		/** In the games hall: takes a place at one of its games. */
+		onplay: (game: 'shuffleboard' | 'airhockey') => void;
 		/** Does something at the game table. */
 		onact: (act: BoardAct) => void;
 		/** In the town: reads the good news on the square. */
@@ -104,8 +105,10 @@
 	const choices = $derived(rooms && company && match ? rooms.gameChoices(company) : []);
 	const HINT = { cafe: m.cafe_hint, town: m.town_hint, hall: m.hall_hint } as const;
 	const here = $derived(company?.line === 'in' || company?.line === 'back');
-	const atTable = $derived(here && !match && (rooms?.atTable(place, seat) ?? false));
-	const mayPropose = $derived(atTable && company?.table === null);
+	const from = $derived(here && !match ? rooms?.gameFrom(place, seat) : null);
+	/** The game to suggest, at a table with none under way. */
+	const propose = $derived(company?.table === null ? from : null);
+	const atRink = $derived(places.some((p) => p.id === 'airhockey' && p.seats.some((s) => s.id === seat)));
 	const seatName = (id: string): string => places.find((p) => p.seats.some((s) => s.id === id))?.name ?? '';
 
 	/** Turns to another page of the sheet; the reader's place moves to its heading. */
@@ -204,27 +207,49 @@
 				show('shot');
 			})}
 		{:else}
-			{@render tile(
-				'game',
-				m.hall_go_play(),
-				() => {
-					act(onplay);
-				},
-				true,
-			)}
-		{/if}
-		{#if mayPropose}
-			{@render tile('cards', m.game_propose(), () => {
-				act(onpropose);
+			{#if propose?.game === 'airhockey'}
+				{@render tile(
+					'puck',
+					propose.label,
+					() => {
+						act(() => {
+							onpropose('airhockey');
+						});
+					},
+					true,
+				)}
+			{:else if !atRink}
+				{@render tile(
+					'puck',
+					m.hall_go_rink(),
+					() => {
+						act(() => {
+							onplay('airhockey');
+						});
+					},
+					true,
+				)}
+			{/if}
+			{@render tile('game', m.hall_go_play(), () => {
+				act(() => {
+					onplay('shuffleboard');
+				});
 			})}
 		{/if}
-		{#if atTable}
+		{#if propose?.game === 'vandtia'}
+			{@render tile('cards', propose.label, () => {
+				act(() => {
+					onpropose('vandtia');
+				});
+			})}
+		{/if}
+		{#if from?.game === 'vandtia'}
 			{@render tile('rules', m.vandtia_rules(), () => {
 				act(onrules);
 			})}
 		{/if}
 		{#if seat}
-			{@render tile('stand', match ? m.board_leave() : m.cafe_stand_up(), () => {
+			{@render tile('stand', match || atRink ? m.board_leave() : m.cafe_stand_up(), () => {
 				act(onstand);
 			})}
 		{/if}
@@ -302,7 +327,7 @@
 	/>
 {:else if view === 'more'}
 	<p>{HINT[place]()}</p>
-	{#if onturn && !match}
+	{#if onturn && !match && !atRink}
 		<!-- For those who cannot drag the picture. -->
 		<div class="turns" role="group" aria-label={m.world_camera()}>
 			<button

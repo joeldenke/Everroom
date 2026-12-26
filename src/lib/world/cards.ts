@@ -5,10 +5,25 @@ import { suitOf } from '../games/cards.js';
 import { isRed, SUIT_PATHS } from '../games/suits.js';
 import type { VandtiaView } from '../games/vandtia/rules.js';
 import { cardIndex } from '../games/words.js';
-import { BACK, CARD, layCards, type Laid, type Places } from './cardplaces.js';
+import type { CameraPose, Swing } from './camera.js';
+import { glide, overTable, type Lens } from './cardcamera.js';
+import { BACK, CARD, layCards, layTable, type Laid, type Places } from './cardplaces.js';
+import type { Ground } from './ground.js';
+import type { Guest } from './guest.js';
+
+export interface GameShown {
+	/** The guest's own seat, at the table where the game is. */
+	readonly seat: string;
+	/** The players' seats, by their numbers in the room. */
+	readonly seats: ReadonlyMap<number, string>;
+	readonly view: VandtiaView;
+}
 
 export interface TableCards {
-	show(places: Places, view: VandtiaView, seatOf: (id: number) => string | null): void;
+	/** Lays the table for those who sit there, and the cards as they lie now. */
+	show(game: GameShown): void;
+	/** One frame of the camera above the table, on its way from `pose`; null at a table where nothing can lie. */
+	look(pose: CameraPose, guest: Guest, lens: Lens, dt: number, swing: Swing): CameraPose | null;
 	/** Moves the cards on; true when something changed. */
 	frame(dt: number): boolean;
 	dispose(): void;
@@ -72,7 +87,7 @@ interface Moving {
 }
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-export function createTableCards(scene: THREE.Scene, reduced: boolean): TableCards {
+export function createTableCards(scene: THREE.Scene, ground: Ground, reduced: boolean): TableCards {
 	const map = facesTexture();
 	const position = new THREE.BufferAttribute(new Float32Array(MOST * 12), 3).setUsage(THREE.DynamicDrawUsage);
 	const uv = new THREE.BufferAttribute(new Float32Array(MOST * 8), 2).setUsage(THREE.DynamicDrawUsage);
@@ -102,6 +117,9 @@ export function createTableCards(scene: THREE.Scene, reduced: boolean): TableCar
 	const cards = new Map<string, Moving>();
 	let turn: number | null = null;
 	let dirty = false;
+	let places: Places | null = null;
+	/** Who sits where when the table was laid: it is laid anew when that changes. */
+	let laidFor = '';
 
 	const at = ({ from, to, t }: Moving): Laid => {
 		const k = t * t * (3 - 2 * t);
@@ -143,7 +161,15 @@ export function createTableCards(scene: THREE.Scene, reduced: boolean): TableCar
 	};
 
 	return {
-		show(places, view, seatOf) {
+		show({ seat, seats, view }) {
+			const seated = [...seats.values()].sort();
+			const key = JSON.stringify([seat, seated]);
+			if (key !== laidFor) {
+				places = layTable(ground, ground.seats.find((s) => s.id === seat)?.place ?? '', seated, seat);
+				laidFor = key;
+			}
+			if (!places) return;
+			const seatOf = (id: number): string | null => seats.get(id) ?? null;
 			const next = layCards(places, view, seatOf);
 			const player = places.rows.get(seatOf(turn ?? 0) ?? '');
 			const keys = new Set(next.map((c) => c.key));
@@ -165,6 +191,8 @@ export function createTableCards(scene: THREE.Scene, reduced: boolean): TableCar
 			turn = view.turn;
 			dirty = true;
 		},
+		look: (pose, guest, lens, dt, swing) =>
+			places && glide(pose, overTable(guest, places.top, lens, swing), dt, reduced, swing.held),
 		frame(dt) {
 			let moving = dirty;
 			for (const card of cards.values())
