@@ -1,16 +1,20 @@
 import { expect, it } from 'vitest';
+import { RINK, type Side } from '../games/airhockey/rink';
 import { BOARD } from '../games/shuffleboard/board';
 import { follow, framing } from './camera';
 import { arrive, sitDown, sits, step, type Guest } from './guest';
 import {
+	AIR,
 	atHallExit,
 	fromBoard,
+	fromRink,
 	HALL,
 	HALL_ENTRANCE,
 	HALL_GROUND,
 	HALL_PLACES,
 	HALL_SEATS,
 	onBoard,
+	onRink,
 	TABLE,
 } from './hallplan';
 import { isWalkable, pathToSeat } from './nav';
@@ -75,8 +79,41 @@ it('looks down on the whole board from every place at it, on a narrow phone', ()
 	}
 });
 
+it.each([0, 1] as const)('sees the whole air hockey table from end %i, the own goal at the bottom', (side: Side) => {
+	const guest = seated(`airhockey-${String(side + 1)}`);
+	expect(sits(guest)).toBe(false);
+	const cam = framing(guest);
+	const f = [cam.ty - cam.y, cam.tz - cam.z] as const;
+	const long = Math.hypot(...f);
+	const ahead = Math.sign(f[1]);
+	const half = Math.tan((55 * Math.PI) / 360);
+	const onScreen = (x: number, y: number) => {
+		const p = onRink(side === 0 ? { x, y } : { x: -x, y: RINK.l - y });
+		const [dy, dz] = [AIR.top - cam.y, p.z - cam.z];
+		const depth = (dy * f[0] + dz * f[1]) / long;
+		return {
+			// right of the middle on the screen, as the player at this end sees it
+			x: (-ahead * (p.x - cam.x)) / depth / half,
+			y: (dy * Math.abs(f[1]) - dz * ahead * f[0]) / long / depth / half,
+		};
+	};
+	for (const x of [-RINK.w / 2, RINK.w / 2])
+		for (const y of [0, RINK.l]) {
+			const s = onScreen(x, y);
+			expect(Math.sign(s.x)).toBe(Math.sign(x));
+			// a phone held upright is less than half as wide as it is high; the score has the top, the thumb the bottom
+			expect(Math.abs(s.x)).toBeLessThan(0.47);
+			expect(s.y).toBeGreaterThan(-0.85);
+			expect(s.y).toBeLessThan(0.75);
+		}
+	expect(onScreen(0, 0).y).toBeLessThan(onScreen(0, RINK.l).y);
+});
+
 it('counts the same spot on the board both ways', () => {
 	const p = fromBoard(onBoard(0.2, 1.7));
 	expect(p.x).toBeCloseTo(0.2, 9);
 	expect(p.y).toBeCloseTo(1.7, 9);
+	const q = fromRink(onRink({ x: 0.2, y: 1.7 }));
+	expect(q.x).toBeCloseTo(0.2, 9);
+	expect(q.y).toBeCloseTo(1.7, 9);
 });

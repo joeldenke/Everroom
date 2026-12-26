@@ -1,6 +1,13 @@
 // What happens at a table with a game (ADR 0011, spec *Games*): someone proposes, others join, it is played, it is
 // over, one more? The same for every game. Pure: `room.ts` says who sits where, and every change is a new record.
-import type { Outcome, Random } from '../games/game.js';
+import {
+	airhockey,
+	type AirHockeyEvent,
+	type AirHockeyMove,
+	type AirHockeyState,
+	type AirHockeyView,
+} from '../games/airhockey/rules.js';
+import type { Game, Outcome, Random } from '../games/game.js';
 import {
 	vandtia,
 	type VandtiaEvent,
@@ -10,13 +17,21 @@ import {
 } from '../games/vandtia/rules.js';
 import { isId, isRaw } from '../games/read.js';
 
-export const GAMES = { vandtia } as const;
+export const GAMES = { vandtia, airhockey } as const;
 export type GameName = keyof typeof GAMES;
 export const isGameName = (x: unknown): x is GameName => typeof x === 'string' && Object.hasOwn(GAMES, x);
-export type GameState = VandtiaState;
-export type GameMove = VandtiaMove;
-export type GameView = VandtiaView;
-export type GameEvent = VandtiaEvent;
+export type GameState = VandtiaState | AirHockeyState;
+export type GameMove = VandtiaMove | AirHockeyMove;
+/** What each game shows and tells. */
+export interface Shown {
+	readonly vandtia: { readonly view: VandtiaView; readonly event: VandtiaEvent };
+	readonly airhockey: { readonly view: AirHockeyView; readonly event: AirHockeyEvent };
+}
+export type GameView = Shown[GameName]['view'];
+export type GameEvent = Shown[GameName]['event'];
+
+/** A game's rules for the code here, which never looks inside: a table's state is always its own game's. */
+export const rulesOf = (name: GameName): Game<GameState, GameMove, GameView, GameEvent> => GAMES[name];
 
 /** A player who keeps the others waiting this long may be asked to sit out. */
 export const QUIET_MS = 3 * 60_000;
@@ -61,7 +76,7 @@ const changed = (t: Table, now: number, change: Partial<Table>): Table => ({
 });
 
 function step(t: Table, now: number, next: { state: GameState; events: readonly GameEvent[] }): Table {
-	const outcome = GAMES[t.game].outcome(next.state);
+	const outcome = rulesOf(t.game).outcome(next.state);
 	return changed(t, now, {
 		stage: outcome ? { at: 'over', outcome } : { at: 'playing', state: next.state },
 		events: next.events,
@@ -91,7 +106,7 @@ export function ask(
 	}
 	if (!table) return undefined;
 	const { stage } = table;
-	const game = GAMES[table.game];
+	const game = rulesOf(table.game);
 	const plays = table.players.includes(id);
 	switch (what.do) {
 		case 'join':
@@ -106,8 +121,7 @@ export function ask(
 			return changed(table, now, { players, stage: { at: 'playing', state: game.setup(players, random) } });
 		}
 		case 'move':
-			if (stage.at !== 'playing' || !game.legal(stage.state, id, what.move)) return table;
-			return step(table, now, game.apply(stage.state, id, what.move, random));
+			return played(table, id, what.move, now, random);
 		case 'sitOut':
 			if (stage.at !== 'playing' || !plays || what.id === id || now - table.since < QUIET_MS) return table;
 			return game.waiting(stage.state).includes(what.id) ? leaveTable(table, what.id, now) : table;
@@ -117,12 +131,28 @@ export function ask(
 	}
 }
 
+/** A move is made, by a guest or by the room itself (air hockey's referee). The same table back means: not allowed. */
+export function played(table: Table, id: number, move: GameMove, now: number, random: Random): Table {
+	const { stage } = table;
+	const game = rulesOf(table.game);
+	if (stage.at !== 'playing' || !game.legal(stage.state, id, move)) return table;
+	return step(table, now, game.apply(stage.state, id, move, random));
+}
+
+/** A player's connection broke; its chair is kept for a while. */
+export function awayFrom(table: Table, id: number, now: number): Table {
+	const { stage } = table;
+	const game = rulesOf(table.game);
+	if (stage.at !== 'playing' || !table.players.includes(id) || !game.away) return table;
+	return changed(table, now, { stage: { at: 'playing', state: game.away(stage.state, id) } });
+}
+
 /** A player gets up, is gone too long or wants out. Nothing is left of a proposal without anyone in it. */
 export function leaveTable(table: Table, id: number, now: number): Table | undefined {
 	if (!table.players.includes(id)) return table;
 	const players = table.players.filter((p) => p !== id);
 	if (table.stage.at === 'playing') {
-		const left = GAMES[table.game].leave(table.stage.state, id);
+		const left = rulesOf(table.game).leave(table.stage.state, id);
 		return { ...step(table, now, left), players };
 	}
 	if (table.stage.at === 'over') return changed(table, now, { players });
@@ -131,7 +161,7 @@ export function leaveTable(table: Table, id: number, now: number): Table | undef
 }
 
 export const waitingAt = (t: Table): readonly number[] =>
-	t.stage.at === 'playing' ? GAMES[t.game].waiting(t.stage.state) : [];
+	t.stage.at === 'playing' ? rulesOf(t.game).waiting(t.stage.state) : [];
 
 const ALONE = ['join', 'leave', 'start', 'again'] as const;
 
@@ -145,7 +175,7 @@ export function parseAsk(x: unknown): Ask | null {
 		case 'sitOut':
 			return isId(x.id) ? { do: 'sitOut', id: x.id } : null;
 		case 'move': {
-			// one game so far; with more, the move says which game it is for
+			// the one game whose moves guests send this way; with more, the move says which game it is for
 			const move = vandtia.parseMove(x.move);
 			return move && { do: 'move', move };
 		}

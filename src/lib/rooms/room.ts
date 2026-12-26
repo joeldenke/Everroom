@@ -1,5 +1,8 @@
 // One copy of a room: who is in it, what each guest does, and who may see whom. Pure rules without Cloudflare
 // (src/rooms/room-object.ts keeps the connections and calls this): every method returns what to send to whom.
+import type { Live } from '../games/airhockey/live.js';
+import { referee, type Flight } from '../games/airhockey/referee.js';
+import type { AirHockeyState } from '../games/airhockey/rules.js';
 import type { Shot } from '../games/shuffleboard/board.js';
 import type { ShotEvent } from '../games/shuffleboard/rules.js';
 import { choose, left, OPEN, play, type BoardTable, type BoardAct } from '../games/table.js';
@@ -7,8 +10,10 @@ import {
 	DOTS,
 	GAME_BOARDS,
 	boardOf,
+	gameAt,
 	HELD_MS,
 	isPhrase,
+	playsFrom,
 	ROOMS,
 	servesCoffee,
 	tableOf,
@@ -23,7 +28,7 @@ import {
 	type BoardSeen,
 	type TableSeen,
 } from './protocol.js';
-import { ask, GAMES, leaveTable, waitingAt, type Ask, type Table } from './tables.js';
+import { ask, awayFrom, leaveTable, played, rulesOf, waitingAt, type Ask, type Table } from './tables.js';
 import type { GuestLook } from '../world/look.js';
 
 /** How long a lost guest's place (and chair) is kept. */
@@ -94,6 +99,8 @@ export class Room {
 	/** The tables with a game on them. */
 	readonly #tables = new Map<string, Table>();
 	readonly #unsaved = new Set<string>();
+	/** The puck's latest flight at an air hockey table. Forgotten when the room sleeps, which it does not in a rally. */
+	readonly #flights = new Map<string, Flight>();
 
 	constructor(
 		readonly place: RoomPlace,
@@ -237,6 +244,8 @@ export class Room {
 			case 'ask':
 				this.#ask(me, say.ask, now);
 				return { posts: [] };
+			case 'live':
+				return { posts: this.#live(me, say.live, now) };
 			case 'block':
 				return { posts: this.#block(me, say.id, now) };
 			case 'unblock':
@@ -260,6 +269,9 @@ export class Room {
 		const before = this.#toldAll();
 		if (lost) this.#members.set(id, { ...me, heldUntil: now + HELD_MS });
 		else this.#members.delete(id);
+		const at = this.#cardsAt(me);
+		const table = at === null ? undefined : this.#tables.get(at);
+		if (lost && at !== null && table) this.#setTable(at, awayFrom(table, id, now));
 		return [...posts, ...this.#changes(before, now)];
 	}
 
@@ -316,15 +328,42 @@ export class Room {
 
 	#ask(me: Member, what: Ask, now: number): void {
 		const at = this.#cardsAt(me);
-		if (at === null) return;
+		if (at === null || (what.do === 'propose' && what.game !== gameAt(at))) return;
+		// whoever watches from a stool can neither suggest nor join
+		if ((what.do === 'propose' || what.do === 'join') && !playsFrom(this.place, seatOf(me))) return;
 		const present = this.#seated(at).flatMap((m) => (m.heldUntil === null ? [m.id] : []));
 		this.#setTable(at, ask(this.#tables.get(at), me.id, what, present, now, this.random));
+	}
+
+	/** A player's word from the middle of a rally: judged, and passed on to the others at the table. */
+	#live(me: Member, live: Live, now: number): Post[] {
+		const at = this.#cardsAt(me);
+		const table = at === null ? undefined : this.#tables.get(at);
+		if (at === null || table?.game !== 'airhockey' || table.stage.at !== 'playing') return [];
+		const state = table.stage.state as AirHockeyState;
+		const side = state.players.indexOf(me.id);
+		// nothing happens while the other player's line is down
+		if ((side !== 0 && side !== 1) || state.players.some((p) => this.#members.get(p)?.heldUntil !== null))
+			return [];
+		const ruling = referee(this.#flights.get(at) ?? null, state, side, live, now);
+		if (ruling.flight) this.#flights.set(at, ruling.flight);
+		else this.#flights.delete(at);
+		if (ruling.call) this.#setTable(at, played(table, me.id, ruling.call, now, this.random));
+		const told = ruling.live;
+		if (!told) return [];
+		const n = ruling.flight?.n ?? live.on;
+		return this.#seated(at)
+			.filter((m) => m.id !== me.id && m.heldUntil === null)
+			.map((m) => ({ to: m.id, say: { t: 'live', by: me.id, n, live: told } }));
 	}
 
 	#setTable(id: string, table: Table | undefined): void {
 		if (this.#tables.get(id) === table) return;
 		if (table) this.#tables.set(id, table);
-		else this.#tables.delete(id);
+		else {
+			this.#tables.delete(id);
+			this.#flights.delete(id);
+		}
 		this.#unsaved.add(id);
 	}
 
@@ -337,9 +376,10 @@ export class Room {
 		for (const m of this.#members.values()) if (m.tag !== fresh) before.set(m.id, this.#tableMark(m));
 		const done = act();
 		for (const [id, table] of [...this.#tables]) {
-			const seated = this.#seated(id).map((m) => m.id);
+			const seated = this.#seated(id);
+			const plays = (p: number): boolean => seated.some((m) => m.id === p && playsFrom(this.place, seatOf(m)));
 			let next: Table | undefined = seated.length > 0 ? table : undefined;
-			for (const p of table.players) if (next && !seated.includes(p)) next = leaveTable(next, p, now);
+			for (const p of table.players) if (next && !plays(p)) next = leaveTable(next, p, now);
 			this.#setTable(id, next);
 		}
 		const posts = [...done.posts];
@@ -377,10 +417,11 @@ export class Room {
 			players: this.#playersOf(table),
 			waiting: waitingAt(table),
 			idle: Math.max(0, now - table.since),
-			view: stage.at === 'playing' ? GAMES[game].view(stage.state, player) : null,
+			view: stage.at === 'playing' ? rulesOf(game).view(stage.state, player) : null,
 			outcome: stage.at === 'over' ? stage.outcome : null,
 			events,
-		};
+			// a table's state and events are always its own game's
+		} as TableSeen;
 	}
 
 	#newId(): number {

@@ -28,6 +28,8 @@ paths:
   `setTimeout` or `setInterval` there, only the alarm (free tier).
 - A game (`src/lib/games/<game>/rules.ts`, ADR 0011) is pure: hidden cards leave it only through `view`, and its events
   carry nothing hidden. A new game is registered in `rooms/tables.ts`; a changed state shape must still read stored rows.
+- Air hockey (ADR 0013): `live` messages go through `referee.ts` before anyone else sees them; the flight is in memory
+  only. Goals and drops are the room's own moves: `parseMove` must keep refusing them from guests.
 - Reach the objects with `ctx.exports`, never a named binding: a binding would point a preview at the live rooms.
 - `/rooms/*` is served in front of the site by `scripts/rooms-worker.mjs`; `vite dev` has no rooms, `vite preview` has.
 - Cloudflare does not check the origin of a WebSocket: `worker.ts` does.

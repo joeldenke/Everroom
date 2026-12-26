@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { VandtiaState } from '../games/vandtia/rules.js';
 import { SEATS } from '../world/layout.js';
-import { parseRoomSays, write, type GuestSays, type RoomSays, type TableSeen } from './protocol.js';
+import { parseRoomSays, write, type GuestSays, type RoomSays, type TableOf } from './protocol.js';
 import { HELD_MS, Room, type Member, type Post } from './room.js';
 import { QUIET_MS, type Ask, type Table } from './tables.js';
 
@@ -22,10 +23,11 @@ const propose = asks({ do: 'propose', game: 'vandtia' });
 
 /** What each guest last heard about its table. */
 function listener() {
-	const heard = new Map<number, TableSeen | null>();
+	const heard = new Map<number, TableOf<'vandtia'> | null>();
 	return {
 		hear(posts: readonly Post[]) {
-			for (const { to, say } of posts) if (say.t === 'table') heard.set(to, say.table);
+			for (const { to, say } of posts)
+				if (say.t === 'table' && say.table?.game !== 'airhockey') heard.set(to, say.table);
 		},
 		of: (id: number) => heard.get(id),
 	};
@@ -103,7 +105,7 @@ describe('while it is played', () => {
 		const { room, seen } = playing();
 		const [[, table]] = room.unsaved();
 		if (table?.stage.at !== 'playing') throw new Error('not playing');
-		for (const p of table.stage.state.players)
+		for (const p of (table.stage.state as VandtiaState).players)
 			for (const id of [1, 2, 3])
 				if (id !== p.id) {
 					const text = JSON.stringify(seen.of(id));

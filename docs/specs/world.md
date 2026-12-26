@@ -87,10 +87,11 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Look:** an old-fashioned fairground. Painted wood in red, cream and green, a tent of striped cloth for a ceiling,
   rows of warm bulbs, mirrors in gilded frames, a carousel's canopy over the board, a high striker and a shelf of
   prizes (for the eye only). No neon, no machines that flash for attention.
-- **Places:** the shuffleboard with four places to play and two stools to watch from, two high tables with three stools
+- **Places:** the shuffleboard with four places to play and two stools to watch from, the air hockey table with a place
+  at each end and two stools, two high tables with three stools
   each, and two velvet benches under the mirrors that belong to no table.
 - `hallplan.ts` is where everything stands, `hall/` draws it, and it has the café's budget of its own.
-- To come, one game at a time: air hockey, bowling, and billiards and pinball, which the owner moved here from the
+- To come, one game at a time: bowling, and billiards and pinball, which the owner moved here from the
   café.
 
 ## The action sheet
@@ -98,7 +99,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - *Do something* opens a sheet from the bottom with every choice as a large tile, the place still in sight above:
   gestures (and kind phrases at a table), the place's main thing first (*Have a coffee*, *Into the café*), sit down
   (seated: stand up or change seat), in the town *Good news*, invite, guests, the way out, change animal and *More* (how to walk, picture quality, leave Everroom).
-  At a game: propose, join, start, one more, shoot with sliders and leave the board (*Shuffleboard*).
+  At a game: propose, join, start, one more, shoot with sliders and leave the board (*Shuffleboard*, *Air hockey*).
   Seats, guests, shooting with sliders and *More* are pages of the same sheet, with a way back. The first page fits a small phone unscrolled.
 - A choice closes the sheet, so the guest sees it happen. So do Escape and a tap beside it.
 - *Map* is in the café too: choosing a place there leads out through the door and on to it.
@@ -148,7 +149,7 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - A table has two to six chairs. Sitting down joins the table's talk; standing up leaves it.
 - Armchairs in the corners belong to no table: sitting there joins no talk and nobody can speak to you there.
 - Some tables are played standing, all of them in the games hall. The shuffleboard has four places to play and two
-  stools. A billiard table has two cue places and stools along the wall. A pinball machine
+  stools. The air hockey table has a place at each end and two stools. A billiard table has two cue places and stools along the wall. A pinball machine
   stands by a high table with stools. The cue places, the machine and the stools are that table's chairs, so they
   join its talk like any chair.
 - Behind the counter hang two aprons. Any guest can put one on and be the café's barista: serve a cup to someone (a
@@ -302,6 +303,22 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - A player who leaves the board leaves the game. It goes on while two sides are left, otherwise it ends with no winner.
   Three minutes on one turn lets the others *let them sit out*.
 
+### Air hockey (ADR 0013)
+- For two, live, each on their own phone. The table stands in the games hall with a place at each end; two stools let
+  others watch.
+- **A match** goes to seven goals, with no clock. Whoever let the goal in gets the puck. Then *One more*; nothing is
+  saved.
+- **Playing:** the camera is above the table, one's own goal nearest. Drag anywhere: the mallet follows, slightly ahead
+  of the finger so that it is seen. With a mouse or the arrow keys on a computer. The mallet stays in its own half.
+- One's own hits are felt at once; the other half is seen slightly later. A puck that lies still for ten seconds goes to the
+  other player.
+- **Lost connection:** the puck stops and the place is held for two minutes. The one left can wait or end the match. If
+  someone leaves, the match ends with no winner.
+- **Alone, or while nobody plays,** a player practises against a wall across the middle, without points, seen only by
+  themselves. There is no computer opponent.
+- **The 2D view** shows a flat table from above, played with finger or keys. Goals, the score and who has the puck are
+  read out. Playing needs sight: a puck this quick cannot be told in words, and Everroom says so instead of pretending.
+
 ### Billiards (ADR 0012)
 - A billiard table in the games hall, two players, played standing at the cue places. Rules of the eight-ball
   family, simplified, under our own name for the table (*biljard*).
@@ -342,7 +359,8 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 
 ## The 2D view
 - Every action in the world also exists without 3D: a list of cafés, rooms and tables, who sits where, free chairs,
-  sit down, talk, kind phrases, gestures, the game layer, block and report. It is what screen readers and axe check.
+  sit down, talk, kind phrases, gestures, the game layer, block and report. Air hockey is there too but needs sight
+  (*Air hockey*). It is what screen readers and axe check.
   Talk, gestures and others' moves at the table are read out in a polite live region.
 
 ## Free-tier budget
@@ -356,6 +374,7 @@ written.
 | A guest walking, sitting, gesturing, talking | about 900 | about 45 |
 | A card or board table (moves, not guests) | about 250 | about 13, plus 250 rows written |
 | The shuffleboard | about 150 shots | about 8, plus 150 rows written |
+| The air hockey table, while two play (estimated) | about 36,000–58,000 | about 1,800–2,900, plus a row per goal |
 | A billiard table | about 60 shots plus aiming | about 10 |
 | A guest near the café's windows on the square, looking in | 0 | about 360, and as many to the Worker |
 | A pinball machine while played | about 7,200 | about 360 |
