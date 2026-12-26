@@ -19,13 +19,17 @@ export interface ReportRead {
 	readonly reported: { readonly mark: string; readonly look: GuestLook; readonly signs: readonly Sign[] };
 }
 
-export type DeskAnswer =
-	| { readonly state: 'open'; readonly reports: readonly ReportRead[] }
+export type DeskAnswer = { readonly state: 'open'; readonly reports: readonly ReportRead[] } | Locked;
+
+/** Why the owner's pages stay shut. */
+export type Locked =
 	/** No password is set in Cloudflare yet. */
 	| { readonly state: 'closed' }
 	| { readonly state: 'wrong' }
 	/** Too many wrong passwords this hour. */
 	| { readonly state: 'wait' };
+
+export type Unlocked = { readonly state: 'open' } | Locked;
 
 const mark = (tag: string): string => tag.slice(0, 6);
 

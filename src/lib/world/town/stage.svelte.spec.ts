@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edition } from '../news';
+import { examples } from '../news';
 import { createTownStage } from './stage';
 
 function hasWebGL2(): boolean {
@@ -17,7 +17,7 @@ describe('createTownStage', () => {
 		canvas.width = 360;
 		canvas.height = 640;
 		document.body.append(canvas);
-		const stage = createTownStage(canvas, { reduced: true, preset: 'day', news: edition() });
+		const stage = createTownStage(canvas, { reduced: true, preset: 'day', news: Promise.resolve(examples()) });
 		stage.resize(360, 640);
 		// standing on the square, looking north at the café
 		stage.camera.position.set(-4, 2.6, -2);

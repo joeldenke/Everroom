@@ -38,28 +38,29 @@ const HUNG = [
 
 const FONT = `'Cormorant Garamond', Georgia, serif`;
 
-/** Paints every paper; again once the site's own font has loaded, when `changed` asks for a new picture. */
-export function createPapers(news: Edition, changed: () => void): { texture: THREE.Texture; dispose: () => void } {
+/** The papers: blank until the news and the site's own font are here, when `changed` asks for a new picture. */
+export function createPapers(
+	news: Promise<Edition>,
+	changed: () => void,
+): { texture: THREE.Texture; dispose: () => void } {
 	const el = document.createElement('canvas');
 	el.width = CANVAS.w;
 	el.height = CANVAS.h;
 	const ctx = el.getContext('2d');
 	if (!ctx) throw new Error('no 2D canvas');
-	paint(ctx, news);
+	blank(ctx);
 	const texture = new THREE.CanvasTexture(el);
 	texture.colorSpace = THREE.SRGBColorSpace;
 	texture.anisotropy = 8;
 	let disposed = false;
-	document.fonts.load(`600 40px ${FONT}`).then(
-		() => {
-			if (disposed) return;
-			paint(ctx, news);
-			texture.needsUpdate = true;
-			changed();
-		},
-		// without it the papers keep the fallback's letters
-		() => undefined,
-	);
+	// without the font the papers get the fallback's letters
+	const font = document.fonts.load(`600 40px ${FONT}`).catch(() => []);
+	void Promise.all([news, font]).then(([words]) => {
+		if (disposed) return;
+		paint(ctx, words);
+		texture.needsUpdate = true;
+		changed();
+	});
 	return {
 		texture,
 		dispose: () => {
@@ -67,6 +68,14 @@ export function createPapers(news: Edition, changed: () => void): { texture: THR
 			texture.dispose();
 		},
 	};
+}
+
+function blank(ctx: CanvasRenderingContext2D): void {
+	sheet(ctx, LEAD, PAPER);
+	sheet(ctx, TITLE, GREEN);
+	NOTES.forEach((s, i) => {
+		sheet(ctx, s, NOTE_PAPERS[i]);
+	});
 }
 
 function paint(ctx: CanvasRenderingContext2D, news: Edition): void {
@@ -78,7 +87,7 @@ function paint(ctx: CanvasRenderingContext2D, news: Edition): void {
 	ctx.fillRect(32, 98, LEAD.w - 64, 5);
 	headline(ctx, news.lead.headline, { x: 28, y: 118, w: LEAD.w - 56, h: 560 }, 150);
 	ctx.fillRect(32, 694, LEAD.w - 64, 2);
-	line(ctx, news.mark, middle, 736, 34, LEAD.w - 60);
+	line(ctx, news.lead.mark, middle, 736, 34, LEAD.w - 60);
 
 	sheet(ctx, TITLE, GREEN);
 	ctx.fillStyle = PAPER;
@@ -87,7 +96,7 @@ function paint(ctx: CanvasRenderingContext2D, news: Edition): void {
 	NOTES.forEach((s, i) => {
 		sheet(ctx, s, NOTE_PAPERS[i]);
 		headline(ctx, news.notes[i].headline, { x: s.x + 28, y: s.y + 36, w: s.w - 56, h: 214 }, 84);
-		line(ctx, news.mark, s.x + s.w / 2, s.y + 292, 30, s.w - 60);
+		line(ctx, news.notes[i].mark, s.x + s.w / 2, s.y + 292, 30, s.w - 60);
 	});
 }
 

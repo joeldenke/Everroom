@@ -8,6 +8,8 @@ export async function stayAlone(page: Page): Promise<void> {
 	await page.routeWebSocket(/\/rooms\//, (ws) => {
 		void ws.close({ code: 4002 });
 	});
+	// newsdesk.e2e.ts hangs real news in the same Worker; everyone else reads the examples
+	await page.route('**/rooms/news', (route) => route.fulfill({ json: { hung: null } }));
 }
 
 /** Opens the action sheet, where every choice is. */

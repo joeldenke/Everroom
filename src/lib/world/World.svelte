@@ -20,7 +20,7 @@
 	import { stickVector } from './stick.js';
 	import LandmarkIcon from './LandmarkIcon.svelte';
 	import { landmarkName } from './landmarks.js';
-	import { edition } from './news.js';
+	import { examples, newsOnTheSquare, type Edition } from './news.js';
 	import {
 		doorwayOf,
 		LANDMARKS,
@@ -469,13 +469,16 @@
 	}
 
 	// ------------------------------------------------------------------ the good news on the square
-	const news = edition();
+	let news: Edition = $state.raw(examples());
+	/** Settled once what really hangs there is known; the papers are blank until then. */
+	let hanging: Promise<Edition> | undefined;
+	const hang = (): Promise<Edition> => (hanging ??= newsOnTheSquare().then((edition) => (news = edition)));
 	let NewsReader: typeof import('./NewsReader.svelte').default | undefined = $state.raw();
 	let newsOpen = $state(false);
 	let newsDialog: HTMLDialogElement | undefined = $state();
 
 	function readNews(): void {
-		void import('./NewsReader.svelte').then((loaded) => {
+		void Promise.all([import('./NewsReader.svelte'), hang()]).then(([loaded]) => {
 			NewsReader = loaded.default;
 			newsOpen = true;
 			queueMicrotask(() => {
@@ -596,7 +599,7 @@
 					},
 					board: (now) => company?.match?.picture(now) ?? null,
 					rink: (now) => company?.rink?.picture(now) ?? null,
-					news,
+					news: place === 'town' ? hang() : Promise.resolve(news),
 					onNews: readNews,
 					onMove: told,
 					onServed: served,

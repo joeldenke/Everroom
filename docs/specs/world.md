@@ -53,8 +53,12 @@ why in ADR 0004 (engine), 0005 (rooms in real time), 0007 (realistic light and m
 - **Good news on the square (roadmap 7g):** a placard in an iron stand by the café's door carries the day's first
   story, and a notice board on the square the other four, with a lamp under its little roof. Both are seen on arrival.
   Tapping either walks the guest up to it and opens the reader: five stories, then the end, never a feed. The map
-  and the 2D view lead there too. For now the stories are made-up examples from the town itself, and every paper and
-  every story in the reader says so. The look is our own, never a real newspaper's.
+  and the 2D view lead there too. The owner picks the five at `/newsdesk` (the
+  password of `/reports`): up to 25 suggestions from the sources (`src/lib/news/sources.ts`), read once a day and sifted by
+  fixed words (`sieve.ts`), each with the words that caught it; a headline and an optional line can be written, and one
+  goes on the placard. Every paper and the reader name the source, and the reader links to it. They hang until the owner
+  changes them, dated in the reader. Until something hangs, or when it cannot be fetched, made-up examples from the town
+  itself hang there, and every one of them says so. In English the stories stay in Swedish, and the reader says so. The look is our own, never a real newspaper's.
 - **Moving and sitting** work as in the café: the stick, tapping where to go, arrow keys, the camera behind. Tapping a
   bench sits the guest down; benches join no talk, like armchairs. The camera keeps clear of houses, lamp posts and
   tree trunks so it never hides the guest. It stays well back (about 5 m in town, 3 m in the café): by a wall it
