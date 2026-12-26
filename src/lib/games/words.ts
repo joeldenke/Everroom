@@ -3,6 +3,9 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { rankOf, suitOf, type Suit } from './cards.js';
 
+/** Here, in a small part of its own, so that a game's drawing does not load the whole room for one line. */
+export const yourTurn = (): string => m.vandtia_your_turn();
+
 const SUIT: Record<Suit, () => string> = {
 	hearts: m.card_hearts,
 	spades: m.card_spades,

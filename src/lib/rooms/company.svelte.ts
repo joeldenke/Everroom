@@ -2,6 +2,7 @@
 // the 3D view hears it. Loaded when the guest steps into a place, not with the page.
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { m } from '../paraglide/messages.js';
+import { yourTurn } from '../games/words.js';
 import type { GuestLook } from '../world/look.js';
 import { vandtiaNews } from '../games/vandtia/words.js';
 import type { OthersSay } from '../world/others.js';
@@ -379,7 +380,7 @@ export class Company {
 			if (table.stage === 'playing' && before?.stage === 'proposed') news.push(m.game_begins());
 			news.push(...table.events.map((e) => vandtiaNews(e, nameOf)));
 			if (table.stage === 'over') news.push(m.game_over());
-			else if (table.view?.turn === this.me) news.push(m.vandtia_your_turn());
+			else if (table.view?.turn === this.me) news.push(yourTurn());
 		}
 		if (news.length === 0) return;
 		this.told = news.join(' ');

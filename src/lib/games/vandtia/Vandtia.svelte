@@ -2,11 +2,13 @@
 	import { m } from '../../paraglide/messages.js';
 	import { rankOf } from '../cards.js';
 	import Card from '../Card.svelte';
-	import { cardName, upperFirst } from '../words.js';
-	import { fits, type VandtiaMove, type VandtiaView } from './rules.js';
+	import { cardName, upperFirst, yourTurn } from '../words.js';
+	import type { fits as Fits, VandtiaMove, VandtiaView } from './rules.js';
 
 	interface Props {
 		view: VandtiaView;
+		/** The rule for what goes on the pile, handed in: the rules are loaded with the room already, not again with this. */
+		fits: typeof Fits;
 		/** Laid over the 3D picture, where the table's cards lie on the table: here they are only words. */
 		over: boolean;
 		/** The guest's own number; a watcher's is not among the players. */
@@ -16,7 +18,7 @@
 		isHere: (id: number) => boolean;
 		onmove: (move: VandtiaMove) => void;
 	}
-	let { view, over, me, nameOf, isHere, onmove }: Props = $props();
+	let { view, fits, over, me, nameOf, isHere, onmove }: Props = $props();
 
 	const mine = $derived(view.players.find((p) => p.id === me));
 	const others = $derived.by(() => {
@@ -68,7 +70,7 @@
 		if (view.phase === 'swap') return mine.ready ? m.vandtia_ready_wait() : m.vandtia_swap();
 		if (blind) return m.vandtia_your_turn_blind();
 		if (stuck) return m.vandtia_your_turn_stuck();
-		if (myTurn) return m.vandtia_your_turn();
+		if (myTurn) return yourTurn();
 		if (isOut(mine)) return m.vandtia_you_out();
 		return view.turn === null ? '' : m.vandtia_turn({ guest: nameOf(view.turn) });
 	});

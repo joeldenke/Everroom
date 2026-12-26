@@ -2,6 +2,7 @@
 	// The game at the guest's table: propose, join, play, one more? The same for every game (spec, *Games*); each game's
 	// own cards or board load when it starts.
 	import { m } from '../paraglide/messages.js';
+	import { fits } from '../games/vandtia/rules.js';
 	import type { Company } from './company.svelte.js';
 	import { GAMES, QUIET_MS, type GameMove } from './tables.js';
 
@@ -111,6 +112,7 @@
 		{#if Vandtia}
 			<Vandtia
 				{view}
+				{fits}
 				{over}
 				{me}
 				{nameOf}
