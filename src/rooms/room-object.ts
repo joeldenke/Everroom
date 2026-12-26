@@ -24,8 +24,8 @@ import { DESK, fingerprint, ownExports, type Env } from './env';
 /** A connection silent this long (the browser pings every 25 s) is lost: a phone in a pocket never says goodbye. */
 const SILENT_MS = 70_000;
 const SWEEP_MS = 60_000;
-/** Messages a connection may send in ten seconds; the stick sends at most four a second. */
-const BURST = 80;
+/** Messages a connection may send in ten seconds: the stick sends at most four a second, an air hockey player eight. */
+const BURST = 120;
 const BURST_MS = 10_000;
 
 interface Attached {

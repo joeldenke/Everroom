@@ -9,6 +9,8 @@ export interface Outcome {
 	readonly order: readonly number[];
 	/** Who was left when the others had finished; null when the game ended because too few stayed. */
 	readonly last: number | null;
+	/** How it stood, first to last, in games with points. */
+	readonly points?: readonly number[];
 }
 
 export interface Step<State, Event> {
@@ -24,6 +26,8 @@ export interface Game<State, Move, View, Event> {
 	/** Call only with a legal move. */
 	apply(state: State, player: number, move: Move, random: Random): Step<State, Event>;
 	leave(state: State, player: number): Step<State, Event>;
+	/** A player's connection broke and its chair is kept: for a game that cannot simply wait where it is. */
+	away?(state: State, player: number): State;
 	/** Whom the game waits for. */
 	waiting(state: State): readonly number[];
 	/** What a player, or a watcher (null), may see. */

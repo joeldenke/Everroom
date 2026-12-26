@@ -3,14 +3,20 @@
 	// own cards or board load when it starts.
 	import { m } from '../paraglide/messages.js';
 	import type { Company } from './company.svelte.js';
-	import { GAMES, QUIET_MS, type GameMove } from './tables.js';
+	import type { VandtiaMove } from '../games/vandtia/rules.js';
+	import { GAMES, QUIET_MS, type GameName } from './tables.js';
+	import { GAME } from './words.js';
 
 	interface Props {
 		company: Company;
 		/** Laid over the 3D picture: small, and only what is needed now. Proposing and the rules are in the action sheet. */
 		over: boolean;
+		/** What the guest may suggest from its seat; whoever only watches may not join either. */
+		propose: { readonly game: GameName; readonly label: string } | null;
+		/** Fetches the cards; from the page, like every game's view, so that they load apart from this. */
+		loadCards: () => Promise<typeof import('../games/vandtia/Vandtia.svelte')>;
 	}
-	let { company, over }: Props = $props();
+	let { company, over, propose, loadCards }: Props = $props();
 
 	const table = $derived(company.table);
 	const me = $derived(company.me);
@@ -22,8 +28,8 @@
 	let Vandtia: typeof import('../games/vandtia/Vandtia.svelte').default | undefined = $state.raw();
 	$effect(() => {
 		// tried again at the next move if the network fails
-		if (table?.stage === 'playing' && !Vandtia)
-			import('../games/vandtia/Vandtia.svelte').then(
+		if (table?.game === 'vandtia' && table.stage === 'playing' && !Vandtia)
+			loadCards().then(
 				(loaded) => {
 					Vandtia = loaded.default;
 				},
@@ -50,13 +56,15 @@
 </script>
 
 <section aria-labelledby="game" class:over class:playing={table?.stage === 'playing'}>
-	<h2 id="game">{m.vandtia_name()}</h2>
+	<h2 id="game">{table && GAME[table.game].name()}</h2>
 	{#if company.line === 'back'}
 		<p>{m.room_back()}</p>
 	{/if}
 
 	{#if table?.stage === 'proposed'}
-		<p>{table.by === me ? m.game_proposed_you() : m.game_proposed({ guest: nameOf(table.by) })}</p>
+		<p>
+			{table.by === me ? GAME[table.game].proposedYou() : GAME[table.game].proposed({ guest: nameOf(table.by) })}
+		</p>
 		<h3 id="game-who">{m.game_who()}</h3>
 		<ul aria-labelledby="game-who">
 			{#each table.players as p (p.id)}<li>{nameOf(p.id)}</li>{/each}
@@ -87,7 +95,7 @@
 				>
 					{m.game_unjoin()}
 				</button>
-			{:else if limits && table.players.length < limits.max}
+			{:else if propose && limits && table.players.length < limits.max}
 				<button
 					type="button"
 					class="main"
@@ -97,11 +105,11 @@
 				>
 					{m.game_join()}
 				</button>
-			{:else}
+			{:else if propose}
 				<p class="soft">{m.game_full()}</p>
 			{/if}
 		</div>
-	{:else if table?.stage === 'playing' && table.view}
+	{:else if table?.game === 'vandtia' && table.stage === 'playing' && table.view}
 		{@const view = table.view}
 		{#if !plays}<p class="soft">{m.game_watching()}</p>{/if}
 		<!-- For the eye, next to the cards; the live region (Together) says the same. -->
@@ -113,7 +121,7 @@
 				{me}
 				{nameOf}
 				{isHere}
-				onmove={(move: GameMove) => {
+				onmove={(move: VandtiaMove) => {
 					company.ask({ do: 'move', move });
 				}}
 			/>
@@ -133,10 +141,17 @@
 			</div>
 		{/if}
 	{:else if table?.outcome}
-		{@const { order, last } = table.outcome}
+		{@const { order, last, points } = table.outcome}
 		<h3>{m.game_over()}</h3>
 		{#if last === null}
 			<p>{m.game_over_left()}</p>
+		{:else if points}
+			<p>
+				{m.airhockey_won({
+					guest: nameOf(order[0]),
+					score: m.airhockey_score({ a: String(points[0]), b: String(points[1]) }),
+				})}
+			</p>
 		{:else}
 			<p>{m.game_over_first({ guest: nameOf(order[0]) })}</p>
 			<p>{last === me ? m.game_over_last_you() : m.game_over_last({ guest: nameOf(last) })}</p>
@@ -151,15 +166,15 @@
 			>
 				{m.game_again()}
 			</button>
-		{:else}
+		{:else if propose}
 			<button
 				type="button"
 				class="main"
 				onclick={() => {
-					company.ask({ do: 'propose', game: 'vandtia' });
+					company.ask({ do: 'propose', game: propose.game });
 				}}
 			>
-				{m.game_propose()}
+				{propose.label}
 			</button>
 		{/if}
 	{/if}
