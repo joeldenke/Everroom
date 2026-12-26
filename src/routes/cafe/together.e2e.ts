@@ -328,6 +328,8 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	// software WebGL can hold a click up for longer than the ten seconds the list tests allow; the test's own limit holds
 	context.setDefaultTimeout(0);
 	const page = await context.newPage();
+	// what is drawn may take many seconds there too; what is checked is the same
+	const patient = expect.configure({ timeout: 60_000 });
 	const errors: string[] = [];
 	page.on('console', (msg) => {
 		if (msg.type() === 'error') errors.push(msg.text());
@@ -366,11 +368,11 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await choose(fox, 'Föreslå vändtia');
 	await page.getByRole('button', { name: 'Var med', exact: true }).click();
 	await fox.getByRole('button', { name: 'Börja spela' }).click();
-	await expect(page.getByRole('list', { name: 'Din hand' }).getByRole('button')).toHaveCount(3);
-	await expect(page.locator('.stick')).toBeHidden();
+	await patient(page.getByRole('list', { name: 'Din hand' }).getByRole('button')).toHaveCount(3);
+	await patient(page.locator('.stick')).toBeHidden();
 	// every other choice is still one tap away
 	await choose(page, 'Res dig');
-	await expect(page.locator('.stick')).toBeVisible();
+	await patient(page.locator('.stick')).toBeVisible();
 	expect(errors).toEqual([]);
 	await context.close();
 	await fox.context().close();
