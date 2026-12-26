@@ -8,14 +8,13 @@ product or add-on (e.g. Workers for Platforms); an item that would need one is r
 
 ## Milestone 1: the website
 
-1. **Concept** – *partly done:* beliefs (`docs/beliefs.md`), brand (`docs/brand.md`) and a draft glossary. Left:
-   `/grill-with-docs` on what a room, table, host, café and hub are (`GLOSSARY.md`).
+1. **Concept** – *partly done:* beliefs (`docs/beliefs.md`), brand (`docs/brand.md`), and what a room, table and café
+   are (`GLOSSARY.md`). Left: `/grill-with-docs` on the glossary's drafts: regular, host, place and hub.
 2. ~~**Stack and hosting**~~ – done: SvelteKit on Cloudflare Workers (ADR 0002), `scripts/check-q.sh` green.
-3. **Look** – *started:* palette, type and shapes in `docs/brand.md`, brand board `docs/brand-board.html`, hero picture
-   `docs/art/hero.svg`. Left:
-   a design direction with `impeccable` (palette, type, shapes), deployed for the owner to see.
-4. **Home page** – what Everroom is, Swedish and English, a waitlist or contact without trackers (in the Worker;
-   what is stored and where, in an ADR).
+3. ~~**Look**~~ – done: palette, type and shapes (`docs/brand.md`, `src/lib/theme.css`), and the café in the clearing as
+   the home page's one picture (7c), live on everroom.se.
+4. **Home page** – *partly done:* what Everroom is, in Swedish and English. Left: a waitlist or contact without trackers
+   (in the Worker; what is stored and where, in an ADR).
 5. **Privacy and terms** – plain texts that match what the site stores.
 
 ## Milestone 2: the 3D world
@@ -35,12 +34,12 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
 7c. ~~**The café in the clearing**~~ – done: a picture on the home page of the house at dusk with the glasshouse and
     lanterns, built in code (`src/lib/world/clearing/`), rendered by `npm run render:clearing` and committed as WebP
     (addition to ADR 0007).
-7d. **Choose your character** – the guest picks an animal (fox, badger, hare) and a scarf colour, sees it turning,
-    changes it from inside; kept in the browser in a shape that can move to the account and the room. Still to come:
-    the owl and more animals, blinking and a mouth that moves, a coarser mesh for others in a room.
-7e. **Walk outdoors in a town** – a first small town round a square (ADR 0009, `docs/specs/world.md`): streets,
-    façades, lamps, trees, benches to sit on, the café as a door in and out, day and evening, in pieces under the
-    budget. Open questions for the owner are in ADR 0009.
+7d. **Choose your character** – *partly done:* the guest picks an animal (fox, badger, hare) and a scarf colour, sees it
+    turning, changes it from inside; kept in the browser in a shape that can move to the account and the room, and drawn
+    with a coarser mesh for others in a room. Left: the owl and more animals, blinking and a mouth that moves.
+7e. ~~**Walk outdoors in a town**~~ – done: `/town` (ADR 0009, `docs/specs/world.md`), a small town round a square with
+    streets, lamps, trees, benches to sit on, a map and signs, the café and the games hall as doors in and out, day and
+    evening. How it grows next is among the open questions for the owner in ADR 0009.
 7f. ~~**The wooden town, in the picture's realism**~~ – done: an old Swedish wooden town like Eksjö in style (the
     owner's direction, 2026-12-22): low wooden houses, the stream with its bridge and the café terrace, pictures of
     the square and the stream (`npm run render:town`, `docs/art/`), and in the walkable town the pictures' climbing
@@ -78,9 +77,10 @@ part (ADR 0007).
     a time, to help shy guests begin. Written cards from `messages/`, no AI. Answers in free text come with item 13.
 11d. **Fishing by the stream** – sit on the terrace or the quay beside someone and wait for a bite. Every fish goes back;
     nothing is counted or collected.
-11e. **The games hall** – (the owner's wish, 2026-12-25) a house of its own beside the café, an old fairground in
-    looks (spec, *The games hall*). ~~Shuffleboard for two to four, alone as practice~~ – done, with the hall itself.
-    ~~Air hockey for two, live~~ – done (ADR 0013). Next, one game per PR, each starting with `/grill-with-docs`: bowling. Billiards (20) and pinball (22) come here too.
+11e. **The games hall** – *partly done* (the owner's wish, 2026-12-25): a house of its own beside the café, an old
+    fairground in looks (spec, *The games hall*), with shuffleboard for two to four or alone as practice, and air hockey
+    for two, live (ADR 0013). Left: bowling, one PR, starting with `/grill-with-docs`. Billiards (20) and pinball (22)
+    come here too.
 11f. **One framework for tables and boards** – vändtia (`rooms/tables.ts`) and the shuffleboard (`games/table.ts`) were
     built side by side and each has its own proposal, turns and stored row. Make the shuffleboard a game of ADR 0011's
     framework before the next game (air hockey already is one; the owner chose it first).
