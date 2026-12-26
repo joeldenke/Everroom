@@ -1,8 +1,9 @@
-// The walkable world, one place at a time (the town, the café): joins a place's drawing (town/stage.ts or
-// cafe/stage.ts, each loaded only when the guest is there) and the figures to the pure logic (guest, camera, tap,
+// The walkable world, one place at a time (the town, the café, the games hall): joins a place's drawing (its stage.ts, each loaded only when the guest is there) and the figures to the pure logic (guest, camera, tap,
 // quality, daylight). Loaded lazily by the page, which owns the canvas; dispose() frees everything.
 import * as THREE from 'three';
-import { isGesture, type Gesture, type Move, type Sign } from '../rooms/protocol.js';
+import type { Move } from '../rooms/protocol.js';
+import { isGesture, type Gesture, type Sign } from '../rooms/signs.js';
+import type { BoardPicture } from '../games/shuffleboard/picture.js';
 import type { CafeStage } from './cafe/stage.js';
 import { layTable, type Places } from './cardplaces.js';
 import type { TableCards } from './cards.js';
@@ -16,7 +17,8 @@ import { scarfColour, type GuestLook } from './look.js';
 import {
 	arrive,
 	drive,
-	seatedness,
+	isSeated,
+	sits,
 	sitDown,
 	standUp,
 	steer,
@@ -27,9 +29,20 @@ import {
 } from './guest.js';
 import { stickToWorld, type StickInput } from './stick.js';
 import { CAFE_GROUND, type Ground } from './ground.js';
+import { atHallExit, HALL_GROUND } from './hallplan.js';
 import { atCafeExit, FOX_HOST, type Placed, type Seat } from './layout.js';
 import type { Point } from './nav.js';
-import { atCafeDoor, CAFE_STEPS, nearCafeDoor, TOWN_GROUND } from './townplan.js';
+import type { Edition } from './news.js';
+import {
+	atDoor,
+	nearDoor,
+	newsStandAt,
+	readingSpot,
+	seesIntoCafe,
+	stepsOf,
+	TOWN_GROUND,
+	type OpenHouse,
+} from './townplan.js';
 import { choose, grainOn, pixelRatio, recordFrame, startQuality, type QualityMode } from './quality.js';
 import type { Others, OthersSay } from './others.js';
 import { readTap } from './tap.js';
@@ -49,10 +62,13 @@ export interface Spot3 {
 	readonly z: number;
 }
 
-export type WorldPlace = 'cafe' | 'town';
+export type WorldPlace = 'cafe' | 'town' | 'hall';
 
-/** What a place's drawing offers the glue; the café's stage and the town's stage both are one. */
-export type Stage = CafeStage;
+/** What a place's drawing offers the glue; every place's stage is one. */
+export interface Stage extends CafeStage {
+	/** Shows the pucks on the hall's shuffleboard. */
+	board?(picture: BoardPicture): void;
+}
 
 export interface World {
 	sit(seatId: string): void;
@@ -78,6 +94,10 @@ export interface World {
 	refuse(): void;
 	/** Shows the other guests in the room; `say` everything about them from then on. */
 	meet(): Promise<(say: OthersSay) => void>;
+	/** In the town: shows the guests seen through the café's windows; `say` what changes from then on. */
+	lookIn(): Promise<(say: OthersSay) => void>;
+	/** What lies under a point of the screen. */
+	spot(clientX: number, clientY: number): Point | null;
 	/** The guest's own gesture. */
 	sign(sign: Sign): void;
 	/** Keeps an element over a spot in the world, seen past houses, until the returned function is called. */
@@ -104,18 +124,26 @@ export interface GameShown {
 
 export interface WorldOptions {
 	readonly place: WorldPlace;
-	/** In the town: arrive on the café's steps (coming out of it) rather than at the square's edge. */
-	readonly fromCafe?: boolean;
-	/** The guest walked through the door: into the café from the town, or out of it. */
-	readonly onDoor?: () => void;
+	/** In the town: arrive on this house's steps (coming out of it) rather than at the square's edge. */
+	readonly from?: OpenHouse | undefined;
+	/** The guest walked through a door: into this house from the town, or out of the one it is in. */
+	readonly onDoor?: (into?: OpenHouse) => void;
 	/** The guest is at the counter for the coffee it ordered. */
 	readonly onServed?: () => void;
 	readonly reduced: boolean;
 	/** The guest's animal and scarf. */
 	readonly look: GuestLook;
 	readonly onGuest: (view: GuestView) => void;
-	/** In the town: the guest came near the café's door, or left it. */
-	readonly onNearCafe?: (near: boolean) => void;
+	/** In the town: the guest came near a house's door, or left it. */
+	readonly onNear?: (house: OpenHouse | null) => void;
+	/** The shuffleboard as it looks now; the same object while nothing changes. */
+	readonly board?: (now: number) => BoardPicture | null;
+	/** In the town: the guest came near enough to see who is in the café, or went out of sight of it. */
+	readonly onWindows?: (near: boolean) => void;
+	/** In the town: what hangs on the placard and the notice board. */
+	readonly news: Edition;
+	/** The placard or the notice board was tapped: the guest walks up to it, and the page shows the words. */
+	readonly onNews?: () => void;
 	/** The guest set off somewhere: the room is told. */
 	readonly onMove?: (move: Move) => void;
 	/** Whether a tapped seat may be taken; the page says why when not. */
@@ -140,30 +168,45 @@ const ARROWS: Record<string, { ahead: number; turn: number }> = {
 	ArrowRight: { ahead: 0, turn: 1 },
 };
 
-const GROUNDS: Readonly<Record<WorldPlace, Ground>> = { cafe: CAFE_GROUND, town: TOWN_GROUND };
+const GROUNDS: Readonly<Record<WorldPlace, Ground>> = {
+	cafe: CAFE_GROUND,
+	town: TOWN_GROUND,
+	hall: HALL_GROUND,
+};
 
 /** Loads the place's drawing (its own chunk) and mounts the world in the canvas. */
 export async function mountWorld(canvas: HTMLCanvasElement, options: WorldOptions): Promise<World> {
 	const { reduced, place } = options;
 	const preset = lightAt(new Date());
-	const stage: Stage =
-		place === 'cafe'
-			? (await import('./cafe/stage.js')).createCafeStage(canvas, { reduced, preset })
-			: (await import('./town/stage.js')).createTownStage(canvas, { reduced, preset });
-	return start(canvas, stage, options);
+	const draw = async (): Promise<Stage> => {
+		switch (place) {
+			case 'cafe':
+				return (await import('./cafe/stage.js')).createCafeStage(canvas, { reduced, preset });
+			case 'town':
+				return (await import('./town/stage.js')).createTownStage(canvas, {
+					reduced,
+					preset,
+					news: options.news,
+				});
+			case 'hall':
+				return (await import('./hall/stage.js')).createHallStage(canvas, { reduced, preset });
+		}
+	};
+	return start(canvas, await draw(), options);
 }
 
 function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): World {
 	const { reduced, place } = options;
 	const ground = GROUNDS[place];
-	// the fox host keeps the café's counter
-	const fox = place === 'cafe' ? createFoxHost() : null;
+	// the fox host keeps the café's counter, seen from the square too
+	const cafeRoom = place === 'cafe' ? stage.scene : stage.inside;
+	const fox = cafeRoom ? createFoxHost() : null;
 	if (fox) {
 		fox.object.position.set(FOX_HOST.x, 0, FOX_HOST.z);
 		fox.object.rotation.y = FOX_HOST.ry;
-		stage.scene.add(fox.object);
+		cafeRoom?.add(fox.object);
 	}
-	const atDoor = place === 'cafe' ? atCafeExit : atCafeDoor;
+	const leaves = place === 'cafe' ? atCafeExit : atHallExit;
 
 	// the guest's animal is meshed in a worker; it steps in as soon as it is ready
 	let guestFigure: GuestFigure | null = null;
@@ -192,7 +235,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	};
 	dress(look);
 
-	const at: Placed | undefined = place === 'town' && options.fromCafe ? CAFE_STEPS : undefined;
+	const at: Placed | undefined = place === 'town' && options.from ? stepsOf(options.from) : undefined;
 	let guest: Guest = arrive(ground, at);
 	let through = false;
 	let stick: StickInput | null = null;
@@ -232,13 +275,23 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	const go = (to: Point): void => {
 		set(walkTo(guest, to), { do: 'go', from: spotOf(guest), to: [to.x, to.z] });
 	};
-	let nearCafe = false;
+	let nearWindows = false;
+	let near: OpenHouse | null = null;
 	const reportNear = (): void => {
-		const near = place === 'town' && nearCafeDoor(guest);
-		if (near === nearCafe) return;
-		nearCafe = near;
-		options.onNearCafe?.(near);
+		const windows = place === 'town' && seesIntoCafe(guest);
+		if (windows !== nearWindows) {
+			nearWindows = windows;
+			options.onWindows?.(windows);
+		}
+		const next = place === 'town' ? nearDoor(guest) : null;
+		if (next === near) return;
+		near = next;
+		options.onNear?.(next);
 	};
+	/** At a game's table the arrow keys and drags aim (rooms/Aimer.svelte), so they do not walk. */
+	const atGame = (): boolean =>
+		guest.seat !== null && ground.over?.[guest.seat.place] !== undefined && isSeated(guest);
+	let board: BoardPicture | null = null;
 	let others: Others | null = null;
 	let game: GameShown | null = null;
 	let places: Places | null = null;
@@ -250,6 +303,8 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		const { seats, view } = game;
 		cards.show(places, view, (id) => seats.get(id) ?? null);
 	};
+	/** The guests in the café, seen from the square. */
+	let within: Others | null = null;
 	let gesture: { name: Gesture; t: number } | null = null;
 	/** Elements over the picture: over a guest's head (its id) or over a spot in the world. */
 	const followers = new Map<HTMLElement, number | Spot3>();
@@ -295,15 +350,18 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	const onCancel = (e: PointerEvent): void => {
 		if (down?.id === e.pointerId) letGo();
 	};
+	const pick = (clientX: number, clientY: number): { x: number; y: number; hit: Spot3 | null } => {
+		const rect = canvas.getBoundingClientRect();
+		const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+		const y = -((clientY - rect.top) / rect.height) * 2 + 1;
+		return { x, y, hit: stage.pick(x, y) };
+	};
 	const onUp = (e: PointerEvent): void => {
 		if (down?.id !== e.pointerId) return;
 		const { drags } = down;
 		letGo();
 		if (drags) return;
-		const rect = canvas.getBoundingClientRect();
-		const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-		const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-		const point = stage.pick(ndcX, ndcY);
+		const { x: ndcX, y: ndcY, hit: point } = pick(e.clientX, e.clientY);
 		if (others) {
 			ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), stage.camera);
 			const other = others.at(ray);
@@ -314,6 +372,12 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			}
 		}
 		if (game) return;
+		const stand = place === 'town' && point ? newsStandAt(point) : null;
+		if (stand) {
+			go(readingSpot(stand));
+			options.onNews?.();
+			return;
+		}
 		const errand = readTap(point, ground.seats);
 		if (!errand) return;
 		if (errand.to === 'seat') {
@@ -326,7 +390,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	const typing = (t: EventTarget | null): boolean =>
 		t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName));
 	const onKeyDown = (e: KeyboardEvent): void => {
-		if (game || !(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+		if (game || atGame() || !(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
 		e.preventDefault();
 		held.add(e.key);
 	};
@@ -384,9 +448,10 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (guestMoved) report();
 		reportNear();
 		// walking into the door is going through it, once
-		if (guestMoved && !through && atDoor(guest)) {
-			through = true;
-			options.onDoor?.();
+		if (guestMoved && !through) {
+			const into = place === 'town' ? atDoor(guest) : null;
+			through = into !== null || (place !== 'town' && leaves(guest));
+			if (through) options.onDoor?.(into ?? undefined);
 		}
 
 		const walks = guest.x !== before.x || guest.z !== before.z;
@@ -418,7 +483,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 				cup: cup === null ? null : cupPose(guest, cup, guestMoved),
 				walking: guest.mode === 'walking' || (guestMoved && guest.mode === 'standing'),
 				stride: (guest.walked / ground.pace.stride) % 1,
-				sitting: seatedness(guest) > 0.5,
+				sitting: sits(guest),
 				seatHeight: guest.seat?.height ?? 0.46,
 				reduced,
 			});
@@ -427,10 +492,23 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (!reduced) foxPhase = (foxPhase + dt * 0.05) % 1;
 		fox?.update({ walking: false, stride: foxPhase, sitting: false, seatHeight: 0, reduced });
 
+		const onTable = options.board?.(now) ?? null;
+		const boardMoved = onTable !== null && onTable !== board;
+		if (boardMoved) stage.board?.(onTable);
+		board = onTable;
 		const othersMoved = others?.frame(now) ?? false;
 		const cardsMoved = cards?.frame(dt) ?? false;
+		const withinMoved = within?.frame(now) ?? false;
 		const drinking = guestFigure?.settling === true || (cup !== null && !reduced && sipAt(cup).reach > 0);
-		const moving = guestMoved || cameraMoved || cardsMoved || othersMoved || gesture !== null || drinking;
+		const moving =
+			guestMoved ||
+			cameraMoved ||
+			othersMoved ||
+			withinMoved ||
+			boardMoved ||
+			cardsMoved ||
+			gesture !== null ||
+			drinking;
 		stage.camera.position.set(pose.x, pose.y, pose.z);
 		stage.camera.lookAt(pose.tx, pose.ty, pose.tz);
 		if (moving) stage.invalidate();
@@ -481,6 +559,18 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		}
 	}, 60_000);
 
+	/** Loads the drawing of other guests and shows some in `home`, walking on `on`. */
+	const show = async (home: THREE.Object3D, on: Ground, keep: (o: Others) => void) => {
+		const drawing = await import('./others.js');
+		const met = drawing.createOthers(home, on, reduced);
+		if (disposed) met.dispose();
+		else keep(met);
+		return (say: OthersSay): void => {
+			met.hear(say);
+			stage.invalidate();
+		};
+	};
+
 	report();
 	return {
 		sit(seatId) {
@@ -515,15 +605,17 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			if (guest.mode === 'walking') guest = { ...guest, mode: 'standing', path: [], seat: null };
 			set(standUp(guest), { do: 'be', from: spotOf(guest) });
 		},
-		async meet() {
-			const drawing = await import('./others.js');
-			const met = drawing.createOthers(stage.scene, ground, reduced);
-			if (disposed) met.dispose();
-			else others = met;
-			return (say) => {
-				met.hear(say);
-				stage.invalidate();
-			};
+		meet: () =>
+			show(stage.scene, ground, (met) => {
+				others = met;
+			}),
+		lookIn: () =>
+			show(stage.inside ?? stage.scene, CAFE_GROUND, (met) => {
+				within?.dispose();
+				within = met;
+			}),
+		spot(clientX, clientY) {
+			return pick(clientX, clientY).hit;
 		},
 		sign(sign) {
 			if (isGesture(sign)) gesture = { name: sign, t: 0 };
@@ -593,6 +685,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			removeEventListener('blur', onBlur);
 			others?.dispose();
 			cards?.dispose();
+			within?.dispose();
 			guestFigure?.dispose();
 			fox?.dispose();
 			stage.dispose();

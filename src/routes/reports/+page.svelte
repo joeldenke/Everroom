@@ -4,7 +4,7 @@
 	import { parseDesk, type DeskAnswer, type ReportRead } from '#lib/rooms/desk.js';
 	import { describe, REASON, signName } from '#lib/rooms/words.js';
 
-	const PLACE = { cafe: m.cafe_title, town: m.town_title } as const;
+	const PLACE = { cafe: m.cafe_title, town: m.town_title, hall: m.hall_title } as const;
 	const SAYS = { closed: m.desk_closed, wrong: m.desk_wrong, wait: m.desk_wait, failed: m.desk_failed } as const;
 
 	let password = $state('');

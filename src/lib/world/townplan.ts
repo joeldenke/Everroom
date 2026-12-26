@@ -5,6 +5,7 @@
 // east and south; Kyrkogatan, the south one, comes out on a quay by the stream, with a stone bridge over it and a
 // café terrace on the water. A rotation `ry` turns a house's front (local +z) to face (sin ry, cos ry).
 import type { Bounds, Ground, View } from './ground.js';
+import { HALL_DOOR } from './hallplan.js';
 import { CAFE_TABLE_RADIUS, type Footprint, type Placed, type Seat } from './layout.js';
 
 export type TerraceTableId = 'terraceWest' | 'terraceMiddle' | 'terraceEast';
@@ -90,13 +91,24 @@ export const CAFE_HOUSE: House = {
 	door: 1.6,
 };
 
+/** The games hall's house, next door on the square: as big as its room too (hallplan.ts), its door in the same place. */
+export const HALL_HOUSE: House = {
+	x: 6,
+	z: -13.5,
+	w: 12,
+	d: 9,
+	ry: SOUTH,
+	storeys: 2,
+	wall: '#d99a34',
+	trim: '#f6ead0',
+	roof: 'tile',
+	cladding: 'boards',
+	door: HALL_DOOR,
+};
+
 export const HOUSES: readonly House[] = [
 	CAFE_HOUSE,
-	// the north side of the square, east of the café
-	...row({ x: 0, z: -9, ry: SOUTH }, [
-		[0, 6, plain('#8c2f22', 2)],
-		[6, 12, plain('#e3c27a', 2, { door: -1.2, cladding: 'plaster' })],
-	]),
+	HALL_HOUSE,
 	// the south side, either side of Kyrkogatan (seen from the square: east to west)
 	...row({ x: 12, z: 9, ry: NORTH }, [
 		[0, 4.5, plain('#9db1c0', 2, { roof: 'slate' })],
@@ -291,27 +303,55 @@ export const LAMPS: readonly { readonly x: number; readonly z: number }[] = [
  * the fountain are both in a phone's first view (townplan.spec.ts).
  */
 export const TOWN_ENTRANCE: Placed = { x: 1, z: 9.2, ry: Math.PI + 0.17 };
-/** Just outside the café's door, facing the square: where a guest stands after stepping out. */
-export const CAFE_STEPS: Placed = { x: CAFE_HOUSE.x + 1.6, z: CAFE_HOUSE.z + CAFE_HOUSE.d / 2 + 0.8, ry: 0 };
-/** Walking into this box (from the street side) is walking in through the café's door. */
-export const CAFE_DOOR = {
-	minX: CAFE_HOUSE.x + 1.6 - 0.6,
-	maxX: CAFE_HOUSE.x + 1.6 + 0.6,
-	minZ: CAFE_HOUSE.z + CAFE_HOUSE.d / 2,
-	maxZ: CAFE_HOUSE.z + CAFE_HOUSE.d / 2 + 0.42,
-} as const;
+/** The houses a guest can walk into. */
+export const OPEN_HOUSES = { cafe: CAFE_HOUSE, hall: HALL_HOUSE } as const;
+export type OpenHouse = keyof typeof OPEN_HOUSES;
+
+/** Just outside an open house's door, facing the square: where a guest stands after stepping out. */
+export function stepsOf(id: OpenHouse): Placed {
+	const h: House = OPEN_HOUSES[id];
+	return { x: h.x + (h.door ?? 0), z: h.z + h.d / 2 + 0.8, ry: 0 };
+}
+export const CAFE_STEPS: Placed = stepsOf('cafe');
+
+/** Walking into the box before an open house's door (from the street side) is walking in: half its width, its depth. */
+const DOOR_BOX = { half: 0.6, deep: 0.42 } as const;
 
 /** The spot to walk to in order to go in. */
-export const CAFE_DOORWAY = { x: (CAFE_DOOR.minX + CAFE_DOOR.maxX) / 2, z: CAFE_DOOR.maxZ - 0.1 } as const;
+export function doorwayOf(id: OpenHouse): { x: number; z: number } {
+	const h: House = OPEN_HOUSES[id];
+	return { x: h.x + (h.door ?? 0), z: h.z + h.d / 2 + DOOR_BOX.deep - 0.1 };
+}
+export const CAFE_DOORWAY = doorwayOf('cafe');
 
-/** Whether the café's door is so near that nobody needs showing the way. */
-export function nearCafeDoor(p: { readonly x: number; readonly z: number }): boolean {
-	return Math.hypot(p.x - CAFE_DOORWAY.x, p.z - CAFE_DOORWAY.z) < 2.5;
+const openHouses = Object.keys(OPEN_HOUSES) as OpenHouse[];
+interface Spot {
+	readonly x: number;
+	readonly z: number;
 }
 
-/** Whether a guest standing at (x, z) is at the café's door. */
-export function atCafeDoor(p: { readonly x: number; readonly z: number }): boolean {
-	return p.x >= CAFE_DOOR.minX && p.x <= CAFE_DOOR.maxX && p.z >= CAFE_DOOR.minZ && p.z <= CAFE_DOOR.maxZ;
+/** Whether the guest is near enough the café's windows to make out who is inside. */
+export function seesIntoCafe(p: Spot): boolean {
+	return Math.hypot(p.x - CAFE_HOUSE.x, p.z - CAFE_DOORWAY.z) < 16;
+}
+
+/** The open house whose door is so near that nobody needs showing the way, or null. */
+export function nearDoor(p: Spot): OpenHouse | null {
+	const near = (id: OpenHouse): boolean => {
+		const d = doorwayOf(id);
+		return Math.hypot(p.x - d.x, p.z - d.z) < 2.5;
+	};
+	return openHouses.find(near) ?? null;
+}
+
+/** The open house a guest standing at (x, z) is walking into, or null. */
+export function atDoor(p: Spot): OpenHouse | null {
+	const within = (id: OpenHouse): boolean => {
+		const h: House = OPEN_HOUSES[id];
+		const out = p.z - (h.z + h.d / 2);
+		return Math.abs(p.x - h.x - (h.door ?? 0)) <= DOOR_BOX.half && out >= 0 && out <= DOOR_BOX.deep;
+	};
+	return openHouses.find(within) ?? null;
 }
 
 /** Tubs of flowers: either side of the café's door and under its windows, and round the fountain. */
@@ -319,13 +359,43 @@ export const PLANTERS: readonly { readonly x: number; readonly z: number; readon
 	{ x: CAFE_STEPS.x - 1.55, z: -8.62, r: 0.28 },
 	{ x: CAFE_STEPS.x + 1.55, z: -8.62, r: 0.28 },
 	{ x: -11.4, z: -8.6, r: 0.28 },
+	{ x: stepsOf('hall').x - 1.4, z: -8.62, r: 0.28 },
+	{ x: stepsOf('hall').x + 1.4, z: -8.62, r: 0.28 },
 	{ x: -2.1, z: -2.1, r: 0.34 },
 	{ x: 2.1, z: -2.1, r: 0.34 },
 	{ x: -2.1, z: 2.1, r: 0.34 },
 	{ x: 2.1, z: 2.1, r: 0.34 },
 ];
 
-export type LandmarkId = 'cafe' | 'fountain' | 'terrace' | 'quay' | 'forest';
+export type NewsStandId = 'placard' | 'board';
+export interface NewsStand extends Placed {
+	readonly id: NewsStandId;
+	readonly w: number;
+	readonly d: number;
+	readonly h: number;
+	/** How far in front of it a guest stands to read. */
+	readonly read: number;
+}
+/** Where the good news hangs: a placard on its stand by the café's door, and a notice board out on the square. */
+export const PLACARD: NewsStand = { id: 'placard', x: -6.3, z: -6.9, ry: 0.3, w: 0.74, d: 0.5, h: 1.15, read: 1.2 };
+export const NOTICE_BOARD: NewsStand = { id: 'board', x: 3.4, z: -6, ry: -0.1, w: 1.9, d: 0.36, h: 2.4, read: 1.7 };
+export const NEWS_STANDS: readonly NewsStand[] = [PLACARD, NOTICE_BOARD];
+
+/** Where a guest stands to read it. */
+export const readingSpot = (s: NewsStand): { x: number; z: number } => ({
+	x: s.x + Math.sin(s.ry) * s.read,
+	z: s.z + Math.cos(s.ry) * s.read,
+});
+
+/** The stand a tap landed on, if any; the ground at its foot is still ground. */
+export function newsStandAt(hit: { readonly x: number; readonly y: number; readonly z: number }): NewsStand | null {
+	if (hit.y < 0.15) return null;
+	return NEWS_STANDS.find((s) => hit.y < s.h + 0.2 && inside(newsBox(s), hit.x, hit.z, 0.15)) ?? null;
+}
+
+const newsBox = (s: NewsStand): Footprint => box(s.x, s.z, s.w, s.d, s.ry);
+
+export type LandmarkId = 'cafe' | 'hall' | 'news' | 'fountain' | 'terrace' | 'quay' | 'forest';
 /** A place worth finding: on the map, and most with a sign floating over the roofs. */
 export interface Landmark {
 	readonly id: LandmarkId;
@@ -337,6 +407,8 @@ export interface Landmark {
 }
 export const LANDMARKS: readonly Landmark[] = [
 	{ id: 'cafe', ...CAFE_DOORWAY, sign: 9.5 },
+	{ id: 'hall', ...doorwayOf('hall'), sign: 9.5 },
+	{ id: 'news', ...readingSpot(NOTICE_BOARD), sign: null },
 	{ id: 'fountain', x: 0, z: 2.7, sign: null },
 	{ id: 'terrace', x: 6.6, z: 27.7, sign: 7 },
 	{ id: 'quay', x: 0, z: 34.7, sign: null },
@@ -416,6 +488,7 @@ function footprints(): Footprint[] {
 	for (const t of TREES) f.push({ shape: 'circle', x: t.x, z: t.z, r: t.kind === 'spruce' ? 0.9 : 0.45 });
 	for (const p of PLANTERS) f.push({ shape: 'circle', x: p.x, z: p.z, r: p.r });
 	for (const l of LAMPS) f.push({ shape: 'circle', x: l.x, z: l.z, r: 0.14 });
+	for (const s of NEWS_STANDS) f.push(newsBox(s));
 	for (const t of TERRACE_TABLES) f.push({ shape: 'circle', x: t.x, z: t.z, r: CAFE_TABLE_RADIUS });
 	for (const c of TERRACE_SEATS) f.push({ shape: 'circle', x: c.x, z: c.z, r: CHAIR.r, seat: c.id });
 	return f;
@@ -435,6 +508,7 @@ const TOWN_FOOTPRINTS = footprints();
 const TALL: readonly Footprint[] = [
 	...BLOCKS,
 	...HOUSES.map((h) => box(h.x, h.z, h.w, h.d, h.ry)),
+	newsBox(NOTICE_BOARD),
 	...LAMPS.map((l): Footprint => ({ shape: 'circle', x: l.x, z: l.z, r: 0.12 })),
 	...TREES.map((t): Footprint => ({ shape: 'circle', x: t.x, z: t.z, r: 0.25 })),
 ];

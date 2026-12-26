@@ -3,17 +3,24 @@ import { framing } from './camera';
 import { arrive, step, walkTo, type Guest } from './guest';
 import { findPath, isWalkable, pathToSeat } from './nav';
 import {
-	atCafeDoor,
+	atDoor,
 	BENCHES,
 	BRIDGE,
 	CAFE_DOORWAY,
 	CAFE_HOUSE,
 	CAFE_STEPS,
+	doorwayOf,
 	FOUNTAIN,
+	HALL_HOUSE,
 	HOUSES,
 	LAMPS,
 	LANDMARKS,
-	nearCafeDoor,
+	stepsOf,
+	nearDoor,
+	NEWS_STANDS,
+	newsStandAt,
+	NOTICE_BOARD,
+	readingSpot,
 	STREAM,
 	TERRACE,
 	TERRACE_TABLES,
@@ -24,6 +31,7 @@ import {
 	TREES,
 	type House,
 } from './townplan';
+import { HALL, HALL_ENTRANCE } from './hallplan';
 import { ROOM, ENTRANCE } from './layout';
 
 const corners = (h: House): [number, number, number, number] => {
@@ -66,12 +74,21 @@ describe('the town', () => {
 		expect(CAFE_HOUSE.z + CAFE_HOUSE.d / 2).toBeCloseTo(-9, 5);
 	});
 
+	it('gives the games hall a house the size of its room, next to the café, with a door of its own', () => {
+		expect([HALL_HOUSE.w, HALL_HOUSE.d]).toEqual([HALL.x * 2, HALL.z * 2]);
+		expect(HALL_HOUSE.door).toBe(HALL_ENTRANCE.x);
+		const doorway = doorwayOf('hall');
+		expect(isWalkable(doorway, TOWN_GROUND)).toBe(true);
+		expect(atDoor(run(walkTo(arrive(TOWN_GROUND), doorway), 12))).toBe('hall');
+		expect(atDoor(stepsOf('hall'))).toBeNull();
+	});
+
 	it('puts no lamp, tree or bench inside a house', () => {
 		for (const p of [...LAMPS, ...TREES, ...BENCHES])
 			expect(inHouse(p.x, p.z), `${String(p.x)},${String(p.z)}`).toBe(false);
 	});
 
-	it('shows an arriving guest the café door and the fountain at once, on a narrow phone', () => {
+	it('shows an arriving guest the café door, the fountain and the good news at once, on a narrow phone', () => {
 		const cam = framing(arrive(TOWN_GROUND));
 		const ahead = Math.atan2(cam.tx - cam.x, cam.tz - cam.z);
 		// the view is 55° high (town/stage.ts); a phone shows it about 0.7 as wide as high
@@ -79,6 +96,7 @@ describe('the town', () => {
 		for (const [name, p] of [
 			['door', CAFE_DOORWAY],
 			['fountain', FOUNTAIN],
+			...NEWS_STANDS.map((n) => [n.id, n] as const),
 		] as const) {
 			const off = Math.atan2(p.x - cam.x, p.z - cam.z) - ahead;
 			expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off))), name).toBeLessThan(half * 0.85);
@@ -89,9 +107,9 @@ describe('the town', () => {
 	});
 
 	it('walks a guest from the way in to the café in under ten seconds', () => {
-		expect(nearCafeDoor(TOWN_ENTRANCE)).toBe(false);
-		expect(nearCafeDoor(CAFE_STEPS)).toBe(true);
-		expect(atCafeDoor(run(walkTo(arrive(TOWN_GROUND), CAFE_DOORWAY), 10))).toBe(true);
+		expect(nearDoor(TOWN_ENTRANCE)).toBeNull();
+		expect(nearDoor(CAFE_STEPS)).toBe('cafe');
+		expect(atDoor(run(walkTo(arrive(TOWN_GROUND), CAFE_DOORWAY), 10))).toBe('cafe');
 	});
 
 	it('leads to every place on the map', () => {
@@ -102,11 +120,39 @@ describe('the town', () => {
 		}
 	});
 
+	it('hides neither the placard nor the notice board behind the fountain from an arriving guest', () => {
+		const cam = framing(arrive(TOWN_GROUND));
+		for (const s of NEWS_STANDS) {
+			const [dx, dz] = [s.x - cam.x, s.z - cam.z];
+			const aside = Math.abs((FOUNTAIN.x - cam.x) * dz - (FOUNTAIN.z - cam.z) * dx) / Math.hypot(dx, dz);
+			expect(aside, s.id).toBeGreaterThan(FOUNTAIN.r + s.w / 2);
+		}
+	});
+
+	it('lets an arriving guest walk up to the placard and the notice board and face them', () => {
+		for (const s of NEWS_STANDS) {
+			const spot = readingSpot(s);
+			expect(isWalkable(spot, TOWN_GROUND), s.id).toBe(true);
+			expect(isWalkable(s, TOWN_GROUND), s.id).toBe(false);
+			const there = run(walkTo(arrive(TOWN_GROUND), spot), 30);
+			expect(Math.hypot(there.x - spot.x, there.z - spot.z), s.id).toBeLessThan(0.3);
+		}
+	});
+
+	it('takes a tap on the paper as reading it, and one on the cobbles before it as walking', () => {
+		for (const s of NEWS_STANDS) {
+			expect(newsStandAt({ x: s.x, y: s.h * 0.6, z: s.z })).toBe(s);
+			expect(newsStandAt({ x: s.x, y: 0, z: s.z })).toBeNull();
+			expect(newsStandAt({ ...readingSpot(s), y: s.h * 0.6 })).toBeNull();
+		}
+		expect(newsStandAt({ x: NOTICE_BOARD.x, y: 5, z: NOTICE_BOARD.z })).toBeNull();
+	});
+
 	it('lets a guest walk out to the forest and back', () => {
 		const forest = { x: -29.5, z: 0 };
 		const there = run(walkTo(arrive(TOWN_GROUND), forest), 60);
 		expect(Math.hypot(there.x - forest.x, there.z - forest.z)).toBeLessThan(0.3);
-		expect(atCafeDoor(run(walkTo(there, CAFE_DOORWAY), 60))).toBe(true);
+		expect(atDoor(run(walkTo(there, CAFE_DOORWAY), 60))).toBe('cafe');
 	});
 
 	it('lets an arriving guest reach every bench and the café door', () => {
@@ -151,7 +197,7 @@ describe('the town', () => {
 
 	it('brings a guest out of the café onto the square, clear of the door', () => {
 		expect(isWalkable(CAFE_STEPS, TOWN_GROUND)).toBe(true);
-		expect(atCafeDoor(CAFE_STEPS)).toBe(false);
+		expect(atDoor(CAFE_STEPS)).toBeNull();
 		expect(findPath(CAFE_STEPS, TOWN_ENTRANCE, TOWN_GROUND).length).toBeGreaterThan(1);
 	});
 

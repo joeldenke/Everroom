@@ -3,11 +3,13 @@
 	import { resolve } from '$app/paths';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { LandmarkId } from '#lib/world/townplan.js';
 	import World from '#lib/world/World.svelte';
 
-	// in through the café's door
-	const enter = (): void => {
-		void goto(resolve(localizeHref('/cafe') as '/cafe'));
+	// in through the door of the café or the games hall
+	const enter = (to?: LandmarkId): void => {
+		if (to === 'hall') void goto(resolve(localizeHref('/hall') as '/hall'));
+		else void goto(resolve(localizeHref('/cafe') as '/cafe'));
 	};
 </script>
 

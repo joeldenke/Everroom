@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { edition } from '../news';
 import { createTownStage } from './stage';
 
 function hasWebGL2(): boolean {
@@ -16,7 +17,7 @@ describe('createTownStage', () => {
 		canvas.width = 360;
 		canvas.height = 640;
 		document.body.append(canvas);
-		const stage = createTownStage(canvas, { reduced: true, preset: 'day' });
+		const stage = createTownStage(canvas, { reduced: true, preset: 'day', news: edition() });
 		stage.resize(360, 640);
 		// standing on the square, looking north at the café
 		stage.camera.position.set(-4, 2.6, -2);
@@ -35,6 +36,11 @@ describe('createTownStage', () => {
 			expect(hit.z).toBeGreaterThan(-9.6);
 			expect(hit.z).toBeLessThan(-1);
 		}
+
+		// a tap on the café's shop window lands on its pane, not on the room behind it
+		stage.camera.position.set(-9, 1.6, -5);
+		stage.camera.lookAt(-8.9, 1.5, -9);
+		expect(stage.pick(0, 0)?.z).toBeCloseTo(-9.03, 1);
 
 		// on the quay across the stream, looking at the terrace, the town mirrored in the water
 		stage.camera.position.set(12, 2.6, 35.6);

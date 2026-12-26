@@ -94,6 +94,8 @@ function chooseYaw(guest: Guest, current: number): number {
 }
 
 function poseFrom(guest: Guest, yaw: number, lift = 0): CameraPose {
+	const over = seatedness(guest) > 0 && guest.seat ? guest.ground.over?.[guest.seat.place] : undefined;
+	if (over) return over;
 	const { view } = guest.ground;
 	const head = 1.05 - 0.4 * seatedness(guest);
 	const back = room(guest, yaw);
@@ -136,9 +138,12 @@ export function follow(
 	const kYaw = 1 - Math.exp(-dt / (swing.held ? ease : ease * 2.2));
 	// the way round a wall is chosen as if nobody had turned the camera; the guest's own turn is added to it
 	const goalYaw = chooseYaw(guest, current.yaw - swing.yaw) + swing.yaw;
-	const yaw = current.yaw + turn(current.yaw, goalYaw) * kYaw;
+	const turned = current.yaw + turn(current.yaw, goalYaw) * kYaw;
+	const goal = poseFrom(guest, turned, swing.lift);
+	// over a game's board the camera has a yaw of its own
+	const yaw = goal.yaw === turned ? turned : current.yaw + turn(current.yaw, goal.yaw) * kYaw;
 	const k = 1 - Math.exp(-dt / (blocked(current, guest) ? Math.min(HURRY, ease) : ease));
-	return closer(current, poseFrom(guest, yaw, swing.lift), k, yaw);
+	return closer(current, goal, k, yaw);
 }
 
 function closer(current: CameraPose, goal: CameraPose, k: number, yaw: number): CameraPose {

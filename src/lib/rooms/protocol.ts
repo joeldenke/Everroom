@@ -5,28 +5,28 @@ import type { Outcome } from '../games/game.js';
 import { isCount, isId, isList, isRaw, type Raw } from '../games/read.js';
 import { CAFE_GROUND, type Ground } from '../world/ground.js';
 import { lookRecord, parseLook, type GuestLook } from '../world/look.js';
+import { HALL_GROUND } from '../world/hallplan.js';
 import { TOWN_GROUND } from '../world/townplan.js';
+import { isShot, type Puck, type Shot } from '../games/shuffleboard/board.js';
+import type { ShotEvent, State } from '../games/shuffleboard/rules.js';
+import { BOARD_ACTS, type BoardTable, type BoardAct } from '../games/table.js';
 import { GAMES, isGameName, parseAsk, type Ask, type GameEvent, type GameName, type GameView } from './tables.js';
+import { isGesture, isPhrase, type Sign } from './signs.js';
 
-export const PROTOCOL = 4;
+export * from './signs.js';
+
+export const PROTOCOL = 5;
 
 /** The places that are rooms, how many guests one copy holds and the ground they walk on. */
 export const ROOMS = {
 	cafe: { holds: 12, ground: CAFE_GROUND },
 	town: { holds: 24, ground: TOWN_GROUND },
+	hall: { holds: 12, ground: HALL_GROUND },
 } as const satisfies Record<string, { holds: number; ground: Ground }>;
 export type RoomPlace = keyof typeof ROOMS;
 export const isRoomPlace = (x: unknown): x is RoomPlace => typeof x === 'string' && Object.hasOwn(ROOMS, x);
-/** How many copies of a room can be open at once before the place counts as full. */
-export const COPIES = 8;
 /** How long the room keeps a lost guest's place. */
 export const HELD_MS = 2 * 60_000;
-
-/** The copy an invitation link leads to (`/cafe?room=2`), or null. It says nothing about who sent it. */
-export function invitedTo(search: string): number | null {
-	const copy = Number(new URLSearchParams(search).get('room'));
-	return Number.isInteger(copy) && copy >= 1 && copy <= COPIES ? copy : null;
-}
 
 /** Seats that share a table; benches, armchairs, the counter and the window sofa belong to none. */
 const TABLES: ReadonlySet<string> = new Set([
@@ -41,7 +41,19 @@ const TABLES: ReadonlySet<string> = new Set([
 	'terraceWest',
 	'terraceMiddle',
 	'terraceEast',
+	'shuffleboard',
+	'highWest',
+	'highEast',
 ]);
+/** The tables with a game of their own. */
+export const GAME_BOARDS = ['shuffleboard'] as const;
+export type GameBoard = (typeof GAME_BOARDS)[number];
+
+/** The game table a seat stands at, or null. */
+export function boardOf(place: RoomPlace, seatId: string | null): GameBoard | null {
+	const table = tableOf(place, seatId);
+	return GAME_BOARDS.find((t) => t === table) ?? null;
+}
 
 /** The table a seat stands at, or null. */
 export function tableOf(place: RoomPlace, seatId: string | null): string | null {
@@ -49,13 +61,8 @@ export function tableOf(place: RoomPlace, seatId: string | null): string | null 
 	return at !== undefined && TABLES.has(at) ? at : null;
 }
 
-export const GESTURES = ['wave', 'nod', 'raise', 'clap', 'think'] as const;
-export type Gesture = (typeof GESTURES)[number];
 /** Where coffee is served, so where a guest can have a cup (spec, *Coffee*). */
 export const servesCoffee = (place: RoomPlace): boolean => place === 'cafe';
-export const PHRASES = ['hi', 'yourTurn', 'wellPlayed', 'oneMore', 'thanks', 'bye'] as const;
-export type Phrase = (typeof PHRASES)[number];
-export type Sign = Gesture | Phrase;
 /** What the rest of the room sees of a phrase at a table: that something is said, not what. */
 export const DOTS = 'dots';
 
@@ -64,8 +71,6 @@ export type Reason = (typeof REASONS)[number];
 
 const isIn = <T extends string>(list: readonly T[], x: unknown): x is T =>
 	typeof x === 'string' && (list as readonly string[]).includes(x);
-export const isGesture = (x: unknown): x is Gesture => isIn(GESTURES, x);
-export const isPhrase = (x: unknown): x is Phrase => isIn(PHRASES, x);
 export const isReason = (x: unknown): x is Reason => isIn(REASONS, x);
 
 /** Where a guest was when it set off: x, z and the way it faced. */
@@ -90,6 +95,10 @@ export interface GuestSeen {
 	readonly ago: number;
 }
 
+/** A game table as a guest is told of it: the turn's beginning as milliseconds ago, since clocks differ. */
+export type BoardSeen =
+	| Exclude<BoardTable, { phase: 'playing' | 'over' }>
+	| (Omit<Extract<BoardTable, { phase: 'playing' | 'over' }>, 'since'> & { readonly ago: number });
 /** A player at a table's game. `here` is false while its connection is lost and its chair is kept. */
 export interface PlayerSeen {
 	readonly id: number;
@@ -135,6 +144,9 @@ export type GuestSays =
 	| { readonly t: 'cup'; readonly cup: boolean }
 	| { readonly t: 'look'; readonly look: GuestLook }
 	| { readonly t: 'sign'; readonly sign: Sign }
+	/** At the game table the guest is at: proposes a game, joins, starts … or makes its move. */
+	| { readonly t: 'board'; readonly act: BoardAct }
+	| { readonly t: 'play'; readonly shot: Shot }
 	/** Something about the game at the guest's own table. */
 	| { readonly t: 'ask'; readonly ask: Ask }
 	| { readonly t: 'block'; readonly id: number }
@@ -166,6 +178,8 @@ export type RoomSays =
 	| { readonly t: 'table'; readonly table: TableSeen | null }
 	/** Seats that cannot be taken although nobody is seen in them (see *Blocking at a table* in the spec). */
 	| { readonly t: 'closed'; readonly seats: readonly string[] }
+	/** A game table as it is now, with the shot that led there, if one did. */
+	| { readonly t: 'board'; readonly at: GameBoard; readonly table: BoardSeen; readonly event: ShotEvent | null }
 	/** The seat the guest was heading for is taken: it stays where it is. */
 	| { readonly t: 'taken'; readonly seat: string }
 	/** The guest blocked someone at its own table, so it gets up. */
@@ -267,6 +281,13 @@ export function parseGuestSays(text: string, place: RoomPlace): GuestSays | null
 			return typeof x.cup === 'boolean' ? { t: 'cup', cup: x.cup } : null;
 		case 'sign':
 			return isGesture(x.sign) || isPhrase(x.sign) ? { t: 'sign', sign: x.sign } : null;
+		case 'board':
+			return isIn(BOARD_ACTS, x.act) ? { t: 'board', act: x.act } : null;
+		case 'play': {
+			if (!isRaw(x.shot) || !isShot(x.shot)) return null;
+			const { at, dir, power } = x.shot;
+			return { t: 'play', shot: { at, dir, power } };
+		}
 		case 'ask': {
 			const ask = parseAsk(x.ask);
 			return ask && { t: 'ask', ask };
@@ -287,6 +308,59 @@ function parseSeen(x: unknown, place: RoomPlace): GuestSeen | null {
 	const look = parseLook(x.look);
 	const move = parseMove(x.move, place);
 	return look && move && { id: x.id, look, move, cup: x.cup === true, ago: Math.max(0, x.ago) };
+}
+
+const small = (x: unknown): x is number => isCount(x) && x < 1000;
+const counts = (x: unknown): x is number[] => Array.isArray(x) && x.length <= 12 && x.every(small);
+const ids = (x: unknown): x is number[] => Array.isArray(x) && x.length <= 12 && x.every(isId);
+
+function parsePucks(x: unknown, sides: number): Puck[] | null {
+	if (!Array.isArray(x) || x.length > 12) return null;
+	const pucks: Puck[] = [];
+	for (const p of x as unknown[]) {
+		if (!isRaw(p) || !small(p.side) || p.side >= sides) return null;
+		if (typeof p.x !== 'number' || typeof p.y !== 'number') return null;
+		pucks.push({ side: p.side, x: p.x, y: p.y });
+	}
+	return pucks;
+}
+
+function parseState(x: unknown): State | null {
+	if (!isRaw(x) || !Array.isArray(x.sides) || !x.sides.every(counts)) return null;
+	const { sides, left, points, round, turn } = x;
+	const pucks = parsePucks(x.pucks, sides.length);
+	if (!pucks || !counts(left) || !counts(points) || !small(round)) return null;
+	if (left.length !== sides.length || points.length !== sides.length) return null;
+	if (turn !== null && !(small(turn) && turn < sides.length)) return null;
+	return { sides, left, points, round, turn, pucks };
+}
+
+function parseBoard(x: unknown): BoardSeen | null {
+	if (!isRaw(x)) return null;
+	switch (x.phase) {
+		case 'open':
+			return { phase: 'open' };
+		case 'proposed':
+			return ids(x.joined) ? { phase: 'proposed', joined: x.joined } : null;
+		case 'playing':
+		case 'over': {
+			const state = parseState(x.state);
+			if (!state || !ids(x.players) || typeof x.ago !== 'number') return null;
+			return { phase: x.phase, players: x.players, state, ago: x.ago };
+		}
+		default:
+			return null;
+	}
+}
+
+function parseShot(x: unknown): ShotEvent | null {
+	if (!isRaw(x) || !small(x.player) || !small(x.side) || !isRaw(x.shot) || !isShot(x.shot)) return null;
+	const before = parsePucks(x.before, 12);
+	const rest = parsePucks(x.rest, 12);
+	if (!before || !rest) return null;
+	const { at, dir, power } = x.shot;
+	const scored = counts(x.scored) ? x.scored : null;
+	return { player: x.player, side: x.side, shot: { at, dir, power }, before, rest, scored };
 }
 
 function parseOutcome(x: unknown): Outcome | null {
@@ -351,6 +425,10 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 			return { t: 'table', table: parseTable(x.table, place) };
 		case 'closed':
 			return { t: 'closed', seats: strings(x.seats) };
+		case 'board': {
+			const table = parseBoard(x.table);
+			return table && isIn(GAME_BOARDS, x.at) ? { t: 'board', at: x.at, table, event: parseShot(x.event) } : null;
+		}
 		case 'taken':
 			return typeof x.seat === 'string' ? { t: 'taken', seat: x.seat } : null;
 		case 'up':
@@ -362,6 +440,25 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 		default:
 			return null;
 	}
+}
+
+/** Someone looking in through the café's windows: only so that blocks hold through the glass too. */
+export interface Onlooker {
+	readonly key: string;
+	readonly blocks: readonly string[];
+}
+
+export function parseOnlooker(text: string): Onlooker | null {
+	const x = text.length > MAX_MESSAGE ? null : readJson(text);
+	if (!x || !isHex128(x.key)) return null;
+	if (!Array.isArray(x.blocks) || x.blocks.length > MAX_BLOCKS || !x.blocks.every(isHex128)) return null;
+	return { key: x.key, blocks: x.blocks };
+}
+
+/** The guests seen through the café's windows. */
+export function parseInside(text: string): GuestSeen[] | null {
+	const x = readJson(text);
+	return x && Array.isArray(x.guests) ? x.guests.map((g) => parseSeen(g, 'cafe')).filter((g) => g !== null) : null;
 }
 
 /** Looks travel as the same versioned record that is stored, so `parseLook` is the one gate on both sides. */

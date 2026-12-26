@@ -54,3 +54,10 @@ Others know a guest by a number that means something only in that room, for that
 
 **Reading reports.** The owner reads them at `/reports` in the sandbox, with a password kept as the Cloudflare secret
 `EVERROOM_DESK_PASSWORD`. Without the secret the page stays closed. Twenty wrong tries in an hour close it for the hour.
+
+## Addition 2026-12-25: seen through the café's windows (the owner)
+The owner wants the square to show who is really in the café, through frosted glass. A guest on the square does not
+join the café's room: its page asks (`POST /rooms/cafe`) every ten seconds while it is near the windows, and gets the
+same few facts the guests inside get about each other (a number for the visit, look, move). A second connection would
+have cost fewer requests but taken a place in the room, or needed onlookers as a new kind of member. The question
+carries the onlooker's key and blocks, in the body, so nobody blocked is seen either way. Nothing is stored.

@@ -4,6 +4,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { tick } from 'svelte';
 	import type { Company } from '../rooms/company.svelte.js';
+	import type { BoardAct } from '../games/table.js';
 	import type { Sign } from '../rooms/protocol.js';
 	import ActionIcon from './ActionIcon.svelte';
 	import type { ActionIconId } from './actions.js';
@@ -36,7 +37,16 @@
 		onputdown: () => void;
 		onsit: (seat: string) => void;
 		onstand: () => void;
+		/** Through the door: out, or from the town into the café. */
 		ondoor: () => void;
+		/** From the town into the games hall. */
+		onhall: () => void;
+		/** In the games hall: takes a place at the shuffleboard. */
+		onplay: () => void;
+		/** Does something at the game table. */
+		onact: (act: BoardAct) => void;
+		/** In the town: reads the good news on the square. */
+		onnews: () => void;
 		onsign: (sign: Sign) => void;
 		oninvite: () => void;
 		onguest: (id: number) => void;
@@ -61,6 +71,10 @@
 		onsit,
 		onstand,
 		ondoor,
+		onhall,
+		onplay,
+		onact,
+		onnews,
 		onsign,
 		oninvite,
 		onguest,
@@ -69,9 +83,10 @@
 		onclose,
 	}: Props = $props();
 
-	type View = 'home' | 'seats' | 'guests' | 'more';
+	type View = 'home' | 'shot' | 'seats' | 'guests' | 'more';
 	const TITLE: Record<View, () => string> = {
 		home: m.actions_heading,
+		shot: m.board_shot_heading,
 		seats: m.actions_sit,
 		guests: m.room_heading,
 		more: m.actions_more,
@@ -85,8 +100,11 @@
 
 	let view: View = $state('home');
 	let heading: HTMLElement | undefined = $state();
+	const match = $derived(company?.match?.here ? company.match : null);
+	const choices = $derived(rooms && company && match ? rooms.gameChoices(company) : []);
+	const HINT = { cafe: m.cafe_hint, town: m.town_hint, hall: m.hall_hint } as const;
 	const here = $derived(company?.line === 'in' || company?.line === 'back');
-	const atTable = $derived(here && (rooms?.atTable(place, seat) ?? false));
+	const atTable = $derived(here && !match && (rooms?.atTable(place, seat) ?? false));
 	const mayPropose = $derived(atTable && company?.table === null);
 	const seatName = (id: string): string => places.find((p) => p.seats.some((s) => s.id === id))?.name ?? '';
 
@@ -154,12 +172,43 @@
 				},
 				true,
 			)}
-		{:else}
+		{:else if place === 'town'}
 			{@render tile(
 				'door',
 				m.town_go_in(),
 				() => {
 					act(ondoor);
+				},
+				true,
+			)}
+			{@render tile('game', m.hall_go_in(), () => {
+				act(onhall);
+			})}
+			{@render tile('news', m.news_title(), () => {
+				act(onnews);
+			})}
+		{:else if match}
+			{#each choices as choice, i (choice.act)}
+				{@render tile(
+					'game',
+					choice.label,
+					() => {
+						act(() => {
+							onact(choice.act);
+						});
+					},
+					i === 0,
+				)}
+			{/each}
+			{@render tile('aim', m.board_shot_open(), () => {
+				show('shot');
+			})}
+		{:else}
+			{@render tile(
+				'game',
+				m.hall_go_play(),
+				() => {
+					act(onplay);
 				},
 				true,
 			)}
@@ -175,7 +224,7 @@
 			})}
 		{/if}
 		{#if seat}
-			{@render tile('stand', m.cafe_stand_up(), () => {
+			{@render tile('stand', match ? m.board_leave() : m.cafe_stand_up(), () => {
 				act(onstand);
 			})}
 		{/if}
@@ -192,8 +241,8 @@
 				show('guests');
 			})}
 		{/if}
-		{#if place === 'cafe'}
-			{@render tile('door', m.cafe_go_out(), () => {
+		{#if place !== 'town'}
+			{@render tile('door', (place === 'cafe' ? m.cafe_go_out : m.hall_go_out)(), () => {
 				act(ondoor);
 			})}
 		{/if}
@@ -204,6 +253,15 @@
 			show('more');
 		})}
 	</ul>
+{:else if view === 'shot' && rooms && match}
+	<rooms.ShotForm
+		{match}
+		onshoot={() => {
+			act(() => {
+				match.shoot();
+			});
+		}}
+	/>
 {:else if view === 'seats'}
 	<ul class="places">
 		{#each places as p (p.id)}
@@ -243,8 +301,8 @@
 		}}
 	/>
 {:else if view === 'more'}
-	<p>{place === 'cafe' ? m.cafe_hint() : m.town_hint()}</p>
-	{#if onturn}
+	<p>{HINT[place]()}</p>
+	{#if onturn && !match}
 		<!-- For those who cannot drag the picture. -->
 		<div class="turns" role="group" aria-label={m.world_camera()}>
 			<button

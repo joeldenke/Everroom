@@ -3,45 +3,51 @@
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { resolve } from '$app/paths';
 	import ActionIcon from './ActionIcon.svelte';
-	import ActionSheet from './ActionSheet.svelte';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
+	import { HALL_ENTRANCE, HALL_PLACES, HALL_SEATS, type HallPlaceId } from './hallplan.js';
 	import { ENTRANCE, PLACES, SEATS, type PlaceId, type Seat } from './layout.js';
 	import { readLook, saveLook, STAND_IN, type GuestLook } from './look.js';
 	import Picker from './Picker.svelte';
+	import type { BoardAct } from '../games/table.js';
 	import type { Company } from '../rooms/company.svelte.js';
-	import { invitedTo, type Move, type Reason, type Sign } from '../rooms/protocol.js';
+	import type { LookingIn } from '../rooms/looking-in.js';
+	import type { Move, Reason } from '../rooms/protocol.js';
+	import { invitedTo, type Sign } from '../rooms/signs.js';
 	import type { QualityMode } from './quality.js';
 	import { stickVector } from './stick.js';
 	import LandmarkIcon from './LandmarkIcon.svelte';
 	import { landmarkName } from './landmarks.js';
+	import { edition } from './news.js';
 	import {
-		CAFE_DOORWAY,
-		CAFE_STEPS,
+		doorwayOf,
 		LANDMARKS,
+		stepsOf,
 		TOWN_GROUND,
 		TOWN_PLACES,
 		TOWN_SEATS,
 		type Landmark,
 		type LandmarkId,
+		type OpenHouse,
 		type TownPlaceId,
 	} from './townplan.js';
 	import type { GuestView, World, WorldPlace } from './world.js';
 
 	interface Props {
-		/** Where the guest is: the town or the café. */
+		/** Where the guest is: the town, the café or the games hall. */
 		place: WorldPlace;
-		/** The guest went through the café's door (in from the town, or out of the café, there perhaps on its way to a place). */
+		/** The guest went through a door: from the town into a house, or out of one, there perhaps on its way to a place. */
 		ondoor: (to?: LandmarkId) => void;
 	}
 	let { place, ondoor }: Props = $props();
-	// in the town, a guest who has just come out of the café stands on its steps
-	let fromCafe = false;
-	/** Where the map in the café sent the guest. */
+	/** In the town, a guest who has just come out of a house stands on its steps. */
+	let cameFrom: OpenHouse | undefined;
+	/** Where the map in a house sent the guest. */
 	let sentTo: Landmark | undefined;
 
-	const placeName: Record<PlaceId | TownPlaceId, () => string> = {
+	type AnyPlaceId = PlaceId | TownPlaceId | HallPlaceId;
+	const placeName: Record<AnyPlaceId, () => string> = {
 		doorTable: m.place_doorTable,
 		sofaCorner: m.place_sofaCorner,
 		armchairs: m.place_armchairs,
@@ -61,8 +67,12 @@
 		terraceWest: m.place_terraceWest,
 		terraceMiddle: m.place_terraceMiddle,
 		terraceEast: m.place_terraceEast,
+		shuffleboard: m.place_shuffleboard,
+		highWest: m.place_highWest,
+		highEast: m.place_highEast,
+		mirrors: m.place_mirrors,
 	};
-	// the words that differ between the town and the café
+	// the words that differ between the places
 	const TEXT = {
 		cafe: {
 			title: m.cafe_title,
@@ -78,13 +88,20 @@
 			no3d: m.town_no_3d,
 			standing: m.town_status_standing,
 		},
+		hall: {
+			title: m.hall_title,
+			view: m.hall_view_label,
+			loading: m.hall_loading,
+			no3d: m.hall_no_3d,
+			standing: m.hall_status_standing,
+		},
 	} as const;
 	// svelte-ignore state_referenced_locally
 	const text = TEXT[place];
 	// svelte-ignore state_referenced_locally
-	const seats: readonly Seat<PlaceId | TownPlaceId>[] = place === 'cafe' ? SEATS : TOWN_SEATS;
+	const seats: readonly Seat<AnyPlaceId>[] = { cafe: SEATS, town: TOWN_SEATS, hall: HALL_SEATS }[place];
 	// svelte-ignore state_referenced_locally
-	const placeIds: readonly (PlaceId | TownPlaceId)[] = place === 'cafe' ? PLACES : TOWN_PLACES;
+	const placeIds: readonly AnyPlaceId[] = { cafe: PLACES, town: TOWN_PLACES, hall: HALL_PLACES }[place];
 	const places = placeIds.map((id) => ({
 		id,
 		name: placeName[id](),
@@ -93,8 +110,10 @@
 
 	let view: GuestView = $state({ mode: 'standing', seat: null });
 	let world: World | undefined = $state();
-	/** At the café's door already: no need to show the way there. */
-	let nearCafe = $state(false);
+	/** The house whose door the guest is at already: no need to show the way there. */
+	let near: OpenHouse | null = $state(null);
+	/** Near enough the café's windows to make out who is inside. */
+	let nearWindows = $state(false);
 	let stage: 'loading' | 'shown' | 'failed' = $state('loading');
 	let quality: QualityMode = $state('auto');
 
@@ -123,8 +142,9 @@
 
 	// only the browser knows: read once the page runs (the page itself is prerendered)
 	onMount(() => {
-		fromCafe = place === 'town' && page.state.fromCafe === true;
+		if (place === 'town') cameFrom = page.state.cameFrom;
 		if (place === 'town') sentTo = LANDMARKS.find((l) => l.id === page.state.goTo);
+		if (sentTo?.id === 'news') readNews();
 		const store = storage();
 		kept = canKeep(store);
 		look = readLook(store);
@@ -172,6 +192,7 @@
 
 	const status = $derived.by(() => {
 		const seat = seatOf(view.seat);
+		if (view.mode === 'sitting' && atBoard && seat) return m.hall_status_board(seat);
 		if (view.mode === 'sitting' && seat) return m.cafe_status_sitting(seat);
 		if (view.mode === 'walking' && seat) return m.cafe_status_to_seat({ place: seat.place });
 		if (view.mode === 'walking') return m.cafe_status_walking();
@@ -185,6 +206,7 @@
 	let acted = false;
 	/** A place the room gave back before the 3D view was ready. */
 	let kept3d: Move | null = null;
+	let ActionSheet: typeof import('./ActionSheet.svelte').default | undefined = $state.raw();
 	let sheetOpen = $state(false);
 	let sheet: HTMLDialogElement | undefined = $state();
 	let cup = $state(false);
@@ -203,7 +225,8 @@
 
 	/** Where the guest is without the 3D view: at the way in, or on the seat it chose from the list. */
 	function whereInList(): Move {
-		const at = fromCafe ? CAFE_STEPS : place === 'cafe' ? ENTRANCE : TOWN_GROUND.entrance;
+		const door = { cafe: ENTRANCE, hall: HALL_ENTRANCE, town: TOWN_GROUND.entrance }[place];
+		const at = cameFrom ? stepsOf(cameFrom) : door;
 		const from = [at.x, at.z, at.ry] as const;
 		return view.seat ? { do: 'sit', from, seat: view.seat } : { do: 'be', from };
 	}
@@ -221,12 +244,13 @@
 				storage: storage(),
 				tab: tab(),
 				invited: invitedTo(location.search),
+				reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
 				cup: () => cup,
 				onCup: (has) => {
 					cup = has;
 					world?.setCup(has);
 				},
-				where: () => (acted || fromCafe ? (world?.where() ?? whereInList()) : null),
+				where: () => (acted || cameFrom ? (world?.where() ?? whereInList()) : null),
 				onPlace: (move) => {
 					acted = true;
 					if (world) world.place(move);
@@ -296,6 +320,35 @@
 			void w.meet().then((hear) => {
 				if (company === c && world === w) c.draw(hear);
 			}, nothing);
+	});
+
+	// in the town, who is in the café is seen through its windows; without the 3D view the page says how many
+	let inCafe: number | null = $state(null);
+	let atWindow: LookingIn | undefined = $state.raw();
+	const looking = $derived.by(() => place === 'town' && phase === 'in' && (stage === 'failed' || nearWindows));
+	$effect(() => {
+		if (!looking || !rooms) return;
+		const looks = rooms.lookIn({
+			storage: storage(),
+			onCount: (count) => {
+				inCafe = count;
+			},
+		});
+		atWindow = looks;
+		return () => {
+			atWindow = undefined;
+			looks.stop();
+		};
+	});
+	let hearWithin: Promise<Parameters<LookingIn['draw']>[0]> | undefined;
+	$effect(() => {
+		const w = world;
+		const looks = atWindow;
+		if (!w || !looks) return;
+		hearWithin ??= w.lookIn();
+		void hearWithin.then((hear) => {
+			if (atWindow === looks && world === w) looks.draw(hear);
+		}, nothing);
 	});
 
 	function mayTake(seat: string): boolean {
@@ -382,7 +435,16 @@
 	let mapOpen = $state(false);
 	let mapDialog: HTMLDialogElement | undefined = $state();
 
-	function openSheet(): void {
+	/** Fetched as soon as the guest is in, so that it is there at the first tap. */
+	const loadSheet = async (): Promise<void> => {
+		ActionSheet ??= (await import('./ActionSheet.svelte')).default;
+	};
+	$effect(() => {
+		if (phase === 'in') loadSheet().catch(nothing);
+	});
+
+	async function openSheet(): Promise<void> {
+		await loadSheet();
 		sheetOpen = true;
 		queueMicrotask(() => sheet?.showModal());
 	}
@@ -392,10 +454,18 @@
 		sheetOpen = false;
 	}
 
-	/** Into the café the guest walks, when there is a picture to walk in and some way to go. */
-	function throughDoor(): void {
-		if (place === 'town' && world && !nearCafe) world.go(CAFE_DOORWAY);
-		else ondoor();
+	/** Into a house the guest walks, when there is a picture to walk in and some way to go. */
+	function throughDoor(house: OpenHouse = 'cafe'): void {
+		if (place !== 'town') ondoor();
+		else if (world && near !== house) world.go(doorwayOf(house));
+		else ondoor(house);
+	}
+
+	/** Takes the first free place to play at the shuffleboard. */
+	function toBoard(): void {
+		const free = HALL_SEATS.find((s) => s.place === 'shuffleboard' && (company?.isFree(s.id) ?? true));
+		if (free) sit(free.id);
+		else company?.tell(m.hall_board_full());
 	}
 
 	/** A tap beside a dialog closes it. */
@@ -403,9 +473,9 @@
 		if (e.target === e.currentTarget) e.currentTarget.close();
 	}
 
-	/** Where the map shows the guest: in the café, at its door. */
+	/** Where the map shows the guest: in a house, at its door. */
 	const onMap = (): readonly [number, number, number] =>
-		place === 'cafe' ? [CAFE_DOORWAY.x, CAFE_DOORWAY.z, 0] : (world?.where().from ?? whereInList().from);
+		place === 'town' ? (world?.where().from ?? whereInList().from) : [doorwayOf(place).x, doorwayOf(place).z, 0];
 
 	async function openMap(): Promise<void> {
 		TownMap = (await import('./TownMap.svelte')).default;
@@ -420,9 +490,43 @@
 
 	function goTo(landmark: Landmark): void {
 		closeMap();
-		if (place === 'town') world?.go(landmark);
-		else if (landmark.id !== 'cafe') ondoor(landmark.id);
+		if (place === 'town') {
+			world?.go(landmark);
+			if (landmark.id === 'news') readNews();
+		} else if (landmark.id !== place) ondoor(landmark.id);
 	}
+
+	// ------------------------------------------------------------------ the good news on the square
+	const news = edition();
+	let NewsReader: typeof import('./NewsReader.svelte').default | undefined = $state.raw();
+	let newsOpen = $state(false);
+	let newsDialog: HTMLDialogElement | undefined = $state();
+
+	function readNews(): void {
+		void import('./NewsReader.svelte').then((loaded) => {
+			NewsReader = loaded.default;
+			newsOpen = true;
+			queueMicrotask(() => {
+				if (!newsDialog?.open) newsDialog?.showModal();
+				// read from the top: the only button is at the end, and a dialog would open scrolled down to it
+				newsDialog?.querySelector('h2')?.focus();
+			});
+		}, nothing);
+	}
+
+	function closeNews(): void {
+		newsDialog?.close();
+		newsOpen = false;
+	}
+
+	/** Has a place at the game table: the camera is over it, and a thumb aims instead of walking. */
+	const atBoard = $derived(
+		(view.mode === 'sitting' || view.mode === 'sittingDown') &&
+			seats.some((s) => s.id === view.seat && s.place === 'shuffleboard'),
+	);
+	$effect(() => {
+		company?.match?.setHere(atBoard);
+	});
 
 	const seated = $derived(view.seat !== null && (view.mode === 'sitting' || view.mode === 'sittingDown'));
 
@@ -487,16 +591,22 @@
 				chosen = view.mode === 'sitting' && !kept3d ? view.seat : null;
 				return mountWorld(canvas, {
 					place,
-					fromCafe,
+					from: cameFrom,
 					onDoor: ondoor,
 					reduced,
 					look: look ?? STAND_IN,
 					onGuest: (v) => {
 						view = v;
 					},
-					onNearCafe: (near) => {
-						nearCafe = near;
+					onNear: (house) => {
+						near = house;
 					},
+					onWindows: (near) => {
+						nearWindows = near;
+					},
+					board: (now) => company?.match?.picture(now) ?? null,
+					news,
+					onNews: readNews,
 					onMove: told,
 					onServed: served,
 					mayTake,
@@ -541,9 +651,13 @@
 						<canvas {@attach mount}></canvas>
 					</div>
 				{/if}
+				{#if stage === 'shown' && atBoard && rooms && company?.match}
+					<rooms.Aimer match={company.match} spot={(x: number, y: number) => world?.spot(x, y) ?? null} />
+				{/if}
 				{#if stage === 'shown' && !playing}
 					<!-- Touch only: the keyboard has the arrow keys and screen readers the action sheet. -->
 					<div
+						hidden={atBoard}
 						class="stick"
 						aria-hidden="true"
 						onpointerdown={stickDown}
@@ -588,19 +702,23 @@
 								</div>
 							{/each}
 						</div>
-						{#if company.greeting}
-							<div class="greetings">
+						<div class="greetings">
+							{#if company.match && atBoard}
+								<rooms.Score {company} match={company.match} pictured />
+							{/if}
+							{#if company.greeting}
 								{#key company.greeting.key}
 									<rooms.Greeting
 										greeting={company.greeting}
 										{cup}
 										onsign={sign}
 										oninvite={() => void invite()}
+										onact={(act: BoardAct) => company?.match?.act(act)}
 										onretry={() => company?.retry()}
 									/>
 								{/key}
-							</div>
-						{/if}
+							{/if}
+						</div>
 					{/if}
 				{/if}
 				{#if stage === 'loading'}
@@ -614,7 +732,13 @@
 						<p>{text.no3d()}</p>
 					{/if}
 					<p role="status">{status}</p>
+					{#if inCafe !== null}
+						<p>{m.town_inside_cafe({ count: String(inCafe) })}</p>
+					{/if}
 					<p role="log">{company?.news ?? ''}</p>
+					{#if stage === 'failed' && atBoard && rooms && company?.match}
+						<rooms.Score {company} match={company.match} />
+					{/if}
 					<p aria-live="polite">{cup ? m.coffee_have() : ''}</p>
 				</div>
 
@@ -627,7 +751,12 @@
 						<ActionIcon id="map" />
 						{m.map_heading()}
 					</button>
-					<button type="button" class="act" aria-haspopup="dialog" onclick={openSheet}>
+					<button
+						type="button"
+						class="act"
+						aria-haspopup="dialog"
+						onclick={() => void openSheet().catch(nothing)}
+					>
 						<ActionIcon id="animal" />
 						{m.actions_open()}
 					</button>
@@ -637,7 +766,7 @@
 	{/if}
 
 	<dialog class="sheet" bind:this={sheet} aria-labelledby="actions-heading" onclose={closeSheet} onclick={onBeside}>
-		{#if sheetOpen}
+		{#if sheetOpen && ActionSheet}
 			<div class="inside">
 				<ActionSheet
 					{place}
@@ -657,7 +786,15 @@
 					}}
 					onsit={sit}
 					onstand={stand}
-					ondoor={throughDoor}
+					ondoor={() => {
+						throughDoor();
+					}}
+					onhall={() => {
+						throughDoor('hall');
+					}}
+					onplay={toBoard}
+					onact={(act: BoardAct) => company?.match?.act(act)}
+					onnews={readNews}
 					onsign={sign}
 					oninvite={() => void invite()}
 					onguest={openGuest}
@@ -684,6 +821,12 @@
 	<dialog bind:this={rulesDialog} aria-labelledby="rules-card" onclose={closeRules}>
 		{#if rooms && rulesOpen !== 'no'}
 			<rooms.RulesCard asks={rulesOpen === 'offered'} onclose={closeRules} />
+		{/if}
+	</dialog>
+
+	<dialog bind:this={newsDialog} class="paper" aria-labelledby="news-heading" onclose={closeNews}>
+		{#if newsOpen && NewsReader}
+			<NewsReader {news} onclose={closeNews} />
 		{/if}
 	</dialog>
 
@@ -772,6 +915,10 @@
 		touch-action: none;
 	}
 
+	.stick[hidden] {
+		display: none;
+	}
+
 	.knob {
 		inline-size: 3.25rem;
 		block-size: 3.25rem;
@@ -819,6 +966,8 @@
 	.greetings {
 		position: absolute;
 		inset: 0.75rem 0.75rem auto;
+		display: grid;
+		gap: 0.5rem;
 		pointer-events: none;
 	}
 
@@ -826,7 +975,7 @@
 		inset-block-start: 4.5rem;
 	}
 
-	.greetings > :global(*) {
+	.greetings > :global(.greeting) {
 		pointer-events: auto;
 	}
 
@@ -925,6 +1074,12 @@
 		border-radius: 1rem;
 		background: var(--night);
 		color: var(--linen);
+	}
+
+	.paper {
+		border-color: transparent;
+		background: var(--linen);
+		color: var(--night-deep);
 	}
 
 	dialog::backdrop {

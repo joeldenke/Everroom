@@ -9,7 +9,13 @@ test.setTimeout(60_000);
 test.use({ actionTimeout: 10_000 });
 
 async function comeIn(browser: Browser, animal: string, scarf: string, path = '/cafe', knows = true): Promise<Page> {
-	const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+	const context = await browser.newContext({
+		viewport: { width: 360, height: 740 },
+		isMobile: true,
+		hasTouch: true,
+		// in the hall shots are shown by where they end, so that a whole match takes seconds
+		reducedMotion: path === '/hall' ? 'reduce' : null,
+	});
 	const page = await context.newPage();
 	await page.addInitScript(
 		({ knows, ...look }) => {
@@ -47,6 +53,14 @@ async function openGuest(page: Page, name: string): Promise<void> {
 async function unblock(page: Page, name: string): Promise<Locator> {
 	await (await openActions(page)).getByRole('button', { name: /^Gäster/ }).click();
 	return page.getByRole('button', { name: `Sluta blockera ${name}` });
+}
+/**
+ * Walks out of the café, so the place is free at once. A guest whose browser just closes keeps its place for two minutes,
+ * and enough of them fill the first copy of the room: the next two guests would then not meet.
+ */
+async function walkOut(page: Page): Promise<void> {
+	await choose(page, 'Gå ut på torget');
+	await expect(page.getByRole('heading', { level: 1, name: 'Torget' })).toBeAttached({ timeout: 20_000 });
 }
 const news = (page: Page) => page.getByRole('log');
 
@@ -98,6 +112,9 @@ test('two guests meet, sit at the same table, wave and say hi', async ({ browser
 	await expect(hare.getByRole('status')).toHaveText(`Du sitter: ${TABLE}, plats 1.`, { timeout: 20_000 });
 	await choose(hare, 'Res dig');
 	await expect(await findSeat(fox, TABLE, 'Plats 1')).toBeVisible();
+	await closeActions(fox);
+	await walkOut(hare);
+	await walkOut(fox);
 	await hare.context().close();
 	await fox.context().close();
 });
@@ -131,6 +148,8 @@ test('an invitation leads to the same room, and guests with coffee raise their c
 	await choose(hare, 'Ställ ifrån dig koppen');
 	await expect((await openActions(hare)).getByRole('button', { name: 'Skåla' })).toBeHidden();
 	await closeActions(hare);
+	await walkOut(hare);
+	await walkOut(fox);
 	await hare.context().close();
 	await fox.context().close();
 });
@@ -191,6 +210,26 @@ test('a report reaches the owner, behind a password, and blocks the guest', asyn
 		.analyze();
 	expect(desk.violations).toEqual([]);
 	await badger.context().close();
+	await fox.context().close();
+});
+
+test('someone on the square sees who is in the café, but never a guest it has blocked', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'lamplight');
+	const fox = await comeIn(browser, 'fox', 'linen', '/town');
+	await expect(fox.getByText('Gäster inne på kaféet just nu: 1')).toBeVisible({ timeout: 15_000 });
+
+	// they meet inside, the hare blocks the fox, and the fox goes back out
+	const foxName = 'En räv med linnevit halsduk';
+	await fox.goto('/cafe');
+	await expect(news(hare)).toHaveText(`${foxName} kom in.`, { timeout: 20_000 });
+	await openGuest(hare, foxName);
+	await hare.getByRole('button', { name: 'Blockera', exact: true }).click();
+	await expect(await unblock(hare, foxName)).toBeVisible();
+	await closeActions(hare);
+	await walkOut(fox);
+	await expect(fox.getByText('Gäster inne på kaféet just nu: 0')).toBeVisible({ timeout: 20_000 });
+	await walkOut(hare);
+	await hare.context().close();
 	await fox.context().close();
 });
 
@@ -283,7 +322,7 @@ test('two guests play vändtia while a third watches, and one more', async ({ br
 
 test('two guests see each other in the 3D café', async ({ browser }) => {
 	// software WebGL keeps the page busy, above all on CI: a click can take long to land
-	test.setTimeout(180_000);
+	test.setTimeout(400_000);
 	const fox = await comeIn(browser, 'fox', 'fjord');
 	const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
 	// software WebGL can hold a click up for longer than the ten seconds the list tests allow; the test's own limit holds
@@ -299,7 +338,7 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 		localStorage.setItem('everroom.rules', 'vandtia');
 	});
 	await page.goto('/cafe');
-	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 40_000 });
+	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 120_000 });
 	await expectGuest(page, 'En räv med fjordblå halsduk');
 	// a wave shows in the picture, with one tap to wave back
 	await choose(fox, 'Vinka');
@@ -334,5 +373,49 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await expect(page.locator('.stick')).toBeVisible();
 	expect(errors).toEqual([]);
 	await context.close();
+	await fox.context().close();
+});
+
+/** Shoots when it is this guest's turn, with the sliders in the action sheet. */
+async function shootOnTurn(page: Page, power: string): Promise<void> {
+	await expect(page.locator('.score')).toContainText('Din tur', { timeout: 15_000 });
+	await choose(page, 'Skjut med reglage');
+	const sheet = page.getByRole('dialog');
+	await sheet.getByRole('slider', { name: /^Kraft/ }).fill(power);
+	await sheet.getByRole('button', { name: 'Skjut', exact: true }).click();
+	await expect(sheet).toBeHidden();
+}
+
+test('two guests play a match of shuffleboard in the games hall', async ({ browser }) => {
+	test.setTimeout(120_000);
+	const hare = await comeIn(browser, 'hare', 'fjord', '/hall');
+	const fox = await comeIn(browser, 'fox', 'lamplight', '/hall');
+	await choose(hare, 'Spela shuffleboard');
+	await choose(fox, 'Spela shuffleboard');
+	await expect(hare.getByRole('status')).toHaveText('Du är vid shuffleboarden, plats 1.');
+	await expect(fox.getByRole('status')).toHaveText('Du är vid shuffleboarden, plats 2.');
+
+	// one proposes, the other joins, the first starts
+	await choose(hare, 'Föreslå en match');
+	await expect(hare.locator('.score')).toHaveText('Väntar på fler: 1 med.');
+	await expect(news(fox)).toContainText('En hare med fjordblå halsduk vill spela shuffleboard.');
+	await choose(fox, 'Var med');
+	await expect(news(hare)).toContainText(`${FOX} är med.`);
+	await choose(hare, 'Starta matchen');
+	await expect(fox.locator('.score')).toContainText('En hare med fjordblå halsduk skjuter.');
+
+	// three rounds of four pucks each, the second round started by the other
+	const guests = [hare, fox];
+	for (let round = 0; round < 3; round++)
+		for (let shot = 0; shot < 8; shot++) await shootOnTurn(guests[(shot + round) % 2], shot % 2 ? '520' : '560');
+	for (const page of guests) await expect(page.locator('.score')).toContainText(/vann!|lika!/, { timeout: 15_000 });
+	expect(await hare.locator('.score p').textContent()).toBe(await fox.locator('.score p').textContent());
+
+	// one more, and a game ends when someone leaves the board
+	await choose(fox, 'En gång till');
+	await expect(hare.locator('.score')).toContainText('Omgång 1 av 3');
+	await choose(hare, 'Lämna bordet');
+	await expect(fox.locator('.score')).toContainText('Matchen är slut. Någon gick från bordet.');
+	await hare.context().close();
 	await fox.context().close();
 });

@@ -1,6 +1,7 @@
 // A ground is somewhere a guest can walk: a floor with things to walk around, seats, a way in, and how the camera
 // may follow there. The café is one (indoors, walls all round); the town square is another (open sky, houses).
 // Walking, paths and the camera (guest.ts, nav.ts, camera.ts) take the ground they are on.
+import type { CameraPose } from './camera.js';
 import { ENTRANCE, FLOOR, FOOTPRINTS, ROOM, SEATS, type Footprint, type Placed, type Seat } from './layout.js';
 
 export interface Bounds {
@@ -44,6 +45,8 @@ export interface Ground {
 	readonly entrance: Placed;
 	readonly pace: Pace;
 	readonly view: View;
+	/** Where the camera goes while the guest has a seat at this place, instead of behind it: over a game's table. */
+	readonly over?: Readonly<Record<string, CameraPose>>;
 }
 
 /** How far the café camera may go: inside the walls and under the ceiling beams. */
@@ -51,23 +54,28 @@ export const CAMERA_BOUNDS = { x: ROOM.x - 0.28, z: ROOM.z - 0.28, minY: 0.3, ma
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-const CAFE_VIEW: View = {
+/** The follow camera in a room with four walls. */
+export const roomView = (b: {
+	readonly x: number;
+	readonly z: number;
+	readonly minY: number;
+	readonly maxY: number;
+}): View => ({
 	back: 3.2,
 	up: 1.2,
 	ahead: 1.4,
-	minY: CAMERA_BOUNDS.minY,
-	maxY: CAMERA_BOUNDS.maxY,
+	minY: b.minY,
+	maxY: b.maxY,
 	behind(x, z, dx, dz, max) {
-		const b = CAMERA_BOUNDS;
 		const tx = dx > 0 ? (b.x - x) / dx : dx < 0 ? (-b.x - x) / dx : Infinity;
 		const tz = dz > 0 ? (b.z - z) / dz : dz < 0 ? (-b.z - z) / dz : Infinity;
 		return Math.max(0, Math.min(tx, tz, max));
 	},
 	clamp: (x, z) => ({
-		x: clamp(x, -CAMERA_BOUNDS.x, CAMERA_BOUNDS.x),
-		z: clamp(z, -CAMERA_BOUNDS.z, CAMERA_BOUNDS.z),
+		x: clamp(x, -b.x, b.x),
+		z: clamp(z, -b.z, b.z),
 	}),
-};
+});
 
 export const CAFE_GROUND: Ground = {
 	floor: FLOOR,
@@ -76,7 +84,7 @@ export const CAFE_GROUND: Ground = {
 	seats: SEATS,
 	entrance: ENTRANCE,
 	pace: { speed: 1.6, stride: 0.8 },
-	view: CAFE_VIEW,
+	view: roomView(CAMERA_BOUNDS),
 };
 
 /** The café floor with other things on it (for tests and what-ifs). */

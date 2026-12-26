@@ -15,14 +15,20 @@ still open.
   in code.
 - **Town** – the outdoor part of the world: a small Swedish town of streets and a square that a guest walks in and
   where the cafés are doors. Not a real-world place (that is a **Place**).
-- **Square** – the town's cobbled middle (*torget*), with the fountain and benches; the café is on its north side.
+- **Square** – the town's cobbled middle (*torget*), with the fountain and benches; the café and the games hall are on its north side.
 - **Stream** – the water (*ån*) at the end of Kyrkogatan, crossed on the stone bridge; quays run along it.
+- **Placard** – the paper in an iron stand by the café's door (*löpsedeln*) with the day's first good news.
+- **Notice board** – the board on the square (*anslagstavlan*) where the other four hang. Not a place for guests' own
+  notes.
+- **Edition** – the five good news that hang on the square together, the same for everyone.
 - **Terrace** – the café's wooden deck over the stream (*bryggan*), with tables like the ones indoors.
 - **Bench** – a seat outdoors in the town. Like an armchair it joins no talk.
 - **The fox host** – the fox who stands by the counter in every café and welcomes guests with a few written lines.
   A figure of the house, not a guest and not a **Host**; it does not chat.
 - **Café** – a house in the world that a guest walks into: warm, lamplit, with the orchid in the window. A café holds
   one or more rooms. Not a real-world place (that is a **Place**).
+- **Games hall** – a house on the square, next to the café, with games played standing: shuffleboard first. In the style
+  of an old fairground (*spelhallen*).
 - **Cabin** – a small house in the forest with one room for at most six guests, open to anyone like a café: the
   quiet place to be a few together.
 - **Barista** – a guest who has put on the apron and stands behind a café's counter, serving cups and talking with
@@ -32,6 +38,9 @@ still open.
 - **Game** – something played together at a table: a card game (vändtia first), patience with others
   watching, a board game, billiards, or pinball at a machine (one at a time while others watch). Nothing is kept
   between games: no wins counted, no list of people's scores.
+- **Shuffleboard** – the long board in the games hall where pucks are slid towards the far edge, and its game. A
+  **match** is three **rounds**; a **side** is one player, or a pair when four play.
+- **Practice** – sliding pucks at a game nobody plays right now, without points, seen only by oneself.
 - **Player** – a guest in a chair who takes part in the table's game. Leaving the chair leaves the game.
 - **Watcher** – a guest in a chair at a table who is not in its game: sees what lies openly on the table, never a
   hidden hand, and can still talk, point and give a tip. Not a spectator in a crowd; watchers sit at the table.
@@ -43,7 +52,7 @@ still open.
   workshop). A room holds about twelve guests; when it is full, another copy of the same room opens, so nobody is
   turned away.
 - **Table** – a few chairs in a room, two to six, where guests sit down to do one thing together and talk. Sitting
-  down at a table is how guests join its talk. Some tables are played standing (a billiard table's cue places, the
+  down at a table is how guests join its talk. Some tables are played standing (the shuffleboard's places, a billiard table's cue places, the
   stools by a pinball machine); those places are its chairs.
 - **Free chair** – an empty chair at a table: the invitation to sit down.
 - **Gesture** – a small wordless sign every guest can make, with or without an account: wave, nod, raise a cup, clap,

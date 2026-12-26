@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type Vec3 = readonly [number, number, number];
-export type Tint = THREE.ColorRepresentation | ((x: number, y: number, z: number) => THREE.Color);
+/** A colour, or one worked out per vertex from where it stands and which way it faces (n). */
+export type Tint =
+	THREE.ColorRepresentation | ((x: number, y: number, z: number, nx: number, ny: number, nz: number) => THREE.Color);
 
 /** A placement: position, Euler rotation, scale. */
 export interface At {
@@ -44,7 +46,7 @@ export class Kit {
 			const x = pos.getX(i);
 			const y = pos.getY(i);
 			const z = pos.getZ(i);
-			if (typeof tint === 'function') this.c.copy(tint(x, y, z));
+			if (typeof tint === 'function') this.c.copy(tint(x, y, z, nor.getX(i), nor.getY(i), nor.getZ(i)));
 			else this.c.set(tint);
 			col.set([this.c.r, this.c.g, this.c.b], i * 3);
 			if (own) {

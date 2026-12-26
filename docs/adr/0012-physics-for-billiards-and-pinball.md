@@ -31,6 +31,12 @@ requests an hour for one machine. The room object runs in V8, and guests' phones
   log from the game's seed before today's best score may change. A log that does not replay to the same score simply
   does not count. Nobody is told off.
 
+- **Addition 2026-12-25, shuffleboard** (accepted by the owner with the games hall): the first game built this way
+  (`src/lib/games/shuffleboard/board.ts`). It follows the billiards rule: one message per shot in integers, the room
+  simulates, everyone replays. A recorded round is kept as an inline snapshot, and a test allows only `min`, `round` and
+  `sqrt` from `Math`. The shooter's own phone starts the glide at once, before the room answers; if the room says no, the
+  puck goes back. Billiards and pinball move to the games hall and stay proposed.
+
 ## Considered options
 - *A physics engine library* (Rapier, Box2D, Matter.js): far more than two tables of balls need, hundreds of KB
   against the world's 250 KB budget, and not deterministic across engines without its WebAssembly build.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEATS } from '../world/layout.js';
 import type { GuestSays, Move, RoomSays, Sign } from './protocol.js';
+import type { BoardAct } from '../games/table.js';
 import { HELD_MS, Room, type Post } from './room.js';
 
 const tag = (n: number): string => String(n).padStart(32, '0');
@@ -35,6 +36,17 @@ describe('coming and going', () => {
 		const { id, posts } = room.join(hello(), tag(2), 500);
 		expect(to(posts, id)).toMatchObject([{ t: 'room', you: id, copy: 1, guests: [{ id: ids[0], ago: 500 }] }]);
 		expect(to(posts, ids[0])).toMatchObject([{ t: 'came', guest: { id } }]);
+	});
+
+	it('shows an onlooker at the window who is here, but nobody blocked either way, lost or itself', () => {
+		const { room, ids } = cafe(4);
+		const blocker = room.join(hello({ blocks: [tag(50)] }), tag(5), 0).id;
+		room.leave(ids[3], true, 100);
+		const seen = room.seenFromOutside(tag(50), [tag(2)], 500);
+		expect(seen.map((g) => g.id)).toEqual([ids[0], ids[2]]);
+		expect(seen[0].ago).toBe(500);
+		expect(JSON.stringify(seen)).not.toMatch(/0{20}/);
+		expect(room.seenFromOutside(tag(1), [], 500).map((g) => g.id)).toEqual([ids[1], ids[2], blocker]);
 	});
 
 	it('never sends a fingerprint to anyone who has not blocked', () => {
@@ -275,5 +287,117 @@ describe('reporting', () => {
 		expect(report(1234567)).toBeUndefined();
 		for (let i = 0; i < 10; i++) expect(report(ids[1])).toBeDefined();
 		expect(report(ids[1])).toBeUndefined();
+	});
+});
+
+describe('a game table', () => {
+	const place = (n: number): GuestSays => ({
+		t: 'move',
+		move: { do: 'sit', from: [0, 2, 0], seat: `shuffleboard-${String(n)}` },
+	});
+	const act = (a: BoardAct): GuestSays => ({ t: 'board', act: a });
+	const shot: GuestSays = { t: 'play', shot: { at: 0, dir: 0, power: 500 } };
+	const up: GuestSays = { t: 'move', move: { do: 'be', from: [0, 2, 0] } };
+	const table = (posts: readonly Post[], id: number) =>
+		to(posts, id)
+			.filter((s) => s.t === 'board')
+			.at(-1);
+
+	function hall(guests: number, atTable = guests): { room: Room; ids: number[] } {
+		const room = new Room('hall', 1);
+		const ids = Array.from({ length: guests }, (_, i) => room.join(hello(), tag(i + 1), 0).id);
+		for (const id of ids.slice(0, atTable)) room.hear(id, place(ids.indexOf(id) + 1), 0);
+		return { room, ids };
+	}
+	function playing(guests = 2, others = 0): { room: Room; ids: number[] } {
+		const { room, ids } = hall(guests + others, guests);
+		room.hear(ids[0], act('propose'), 1);
+		for (const id of ids.slice(1, guests)) room.hear(id, act('join'), 2);
+		room.hear(ids[0], act('start'), 3);
+		return { room, ids };
+	}
+
+	it('has no card game at the board, but one at a high table in the same room', () => {
+		const { room, ids } = hall(1);
+		const propose: GuestSays = { t: 'ask', ask: { do: 'propose', game: 'vandtia' } };
+		expect(room.hear(ids[0], propose, 0).posts).toEqual([]);
+		expect(room.unsaved()).toEqual([]);
+		room.hear(ids[0], { t: 'move', move: { do: 'sit', from: [0, 2, 0], seat: 'highEast-1' } }, 0);
+		expect(room.hear(ids[0], propose, 0).posts).toMatchObject([
+			{ say: { t: 'table', table: { stage: 'proposed' } } },
+		]);
+		expect(room.boards().size).toBe(0);
+	});
+
+	it('is played by those who have a place at it, and seen by everyone in the room', () => {
+		const { room, ids } = hall(3, 2);
+		const [a, b, c] = ids;
+		expect(room.hear(c, act('propose'), 1).posts).toEqual([]);
+		const proposed = room.hear(a, act('propose'), 1).posts;
+		for (const id of ids) expect(table(proposed, id)).toMatchObject({ table: { phase: 'proposed', joined: [a] } });
+		room.hear(b, act('join'), 2);
+		room.hear(a, act('start'), 3);
+		const { posts } = room.hear(a, shot, 10);
+		for (const id of ids)
+			expect(table(posts, id)).toMatchObject({
+				table: { phase: 'playing', players: [a, b], ago: 0 },
+				event: { player: 0, side: 0, scored: null },
+			});
+	});
+
+	it('answers a shot out of turn with the table as it is, to that guest alone', () => {
+		const { room, ids } = playing();
+		const { posts } = room.hear(ids[1], shot, 10);
+		expect(posts.map((p) => p.to)).toEqual([ids[1]]);
+		expect(table(posts, ids[1])).toMatchObject({ table: { phase: 'playing' }, event: null });
+	});
+
+	it('shows a newcomer the game that is going on', () => {
+		const { room } = playing();
+		const { id, posts } = room.join(hello(), tag(9), 50);
+		expect(table(posts, id)).toMatchObject({ table: { phase: 'playing', ago: 47 }, event: null });
+	});
+
+	it('ends the game when a player gets up, and forgets it when the table is empty', () => {
+		const { room, ids } = playing();
+		expect(table(room.hear(ids[1], up, 20).posts, ids[0])).toMatchObject({ table: { phase: 'over' } });
+		expect(table(room.hear(ids[0], up, 21).posts, ids[1])).toMatchObject({ table: { phase: 'open' } });
+		expect(room.boards().size).toBe(0);
+	});
+
+	it('forgets a game that is over once none of its players is there to see it', () => {
+		const { room, ids } = playing(2, 1);
+		room.hear(ids[2], place(5), 10);
+		room.hear(ids[1], up, 20);
+		expect(table(room.leave(ids[0], true, 21), ids[2])).toMatchObject({ table: { phase: 'open' } });
+		expect(room.boards().size).toBe(0);
+	});
+
+	it('waits two minutes for a player who lost the connection', () => {
+		const { room, ids } = playing();
+		expect(table(room.leave(ids[0], true, 20), ids[1])).toBeUndefined();
+		const back = room.join(hello(), tag(1), 5000);
+		expect(table(back.posts, ids[0])).toMatchObject({ table: { phase: 'playing', players: ids } });
+		room.leave(ids[0], true, 6000);
+		expect(table(room.expire(6000 + HELD_MS).posts, ids[1])).toMatchObject({ table: { phase: 'over' } });
+	});
+
+	it('goes on after the room has slept', () => {
+		const { room, ids } = playing();
+		room.hear(ids[0], shot, 10);
+		const members = ids.map((id) => room.get(id)).filter((m) => m !== undefined);
+		const tables = structuredClone([...room.boards()]);
+		const woken = new Room('hall', 1, structuredClone(members), Math.random, [], tables);
+		expect(table(woken.hear(ids[1], shot, 20).posts, ids[0])).toMatchObject({ event: { player: 1 } });
+	});
+
+	it('looks empty to a guest who has blocked someone at it', () => {
+		const { room, ids } = playing(2, 1);
+		const watcher = ids[2];
+		const { posts } = room.hear(watcher, { t: 'block', id: ids[0] }, 10);
+		expect(table(posts, watcher)).toMatchObject({ table: { phase: 'open' } });
+		const after = room.hear(ids[0], shot, 20).posts;
+		expect(to(after, watcher)).toEqual([]);
+		expect(table(after, ids[1])).toMatchObject({ event: { player: 0 } });
 	});
 });

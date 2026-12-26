@@ -8,7 +8,8 @@ export const ROOM = { x: 6, z: 4.5, h: 3.6 } as const;
 /** The guest's body seen from above, for keeping clear of furniture and walls. */
 export const GUEST_RADIUS = 0.18;
 
-export type SeatKind = 'chair' | 'stool' | 'sofa' | 'armchair' | 'bench';
+/** `standing`: a place at a table played on one's feet; the guest stops there but does not sit. */
+export type SeatKind = 'standing' | 'chair' | 'stool' | 'sofa' | 'armchair' | 'bench';
 
 /** Places that group seats in the 2D view; a table's seats share one talk once talk exists. */
 export type PlaceId =
