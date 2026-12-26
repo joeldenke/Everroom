@@ -26,6 +26,8 @@
       "Edit(./.claude/settings.json)",
       "Edit(./.claude/settings.local.json)",
       "Edit(./scripts/check-q.sh)",
+      "Edit(./scripts/verify.mjs)",
+      "Edit(./scripts/receipt.mjs)",
       "Edit(./.github/workflows/**)"
     ]
   },

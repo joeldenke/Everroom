@@ -50,13 +50,15 @@ Every line read stays for the rest of the session, and this file is in every cal
 - Never push to `main`: branch and PR. The PR title becomes a line in the release notes. GitHub: REST only
   (`gh api repos/.../pulls`); GraphQL and `gh pr create` don't work here.
 - **Guards** (`.claude/settings.json`): deny rules for what can't be undone (lost work, force pushes, pushes to
-  `main`, `.env` files); editing the hooks, settings, `scripts/check-q.sh` or the workflows asks the owner first,
-  because they decide what passes. The Stop hook runs `scripts/check-q.sh quick` in cloud sessions and sends Claude
-  back while it fails (three tries). CI (`Check`) runs the full check on every PR. Reviews follow `REVIEW.md`.
-- **Done** means `scripts/check-q.sh` green for the PR's latest commit (lint, types, unit and component tests, build,
-  end-to-end with axe), then merged and deployed to Cloudflare. Never say something works without one; say what was not
-  tested (a real phone, until the owner has tried it).
-- **Merge** only when the owner asks.
+  `main`, `.env` files); editing the hooks, settings, `scripts/check-q.sh`, `scripts/verify.mjs`, `scripts/receipt.mjs`
+  or a workflow asks the owner first, because they decide what passes. The Stop hook runs `scripts/check-q.sh quick` in
+  cloud sessions and sends Claude back while it fails (three tries). Reviews follow `REVIEW.md`.
+- **Nothing runs on GitHub** (owner's decision, ADR 0013): no workflows. A PR is checked in a cloud session, merged with
+  the latest `main`, by the pool or by your own session: skill `pool-request`. The receipt lands in the PR's description.
+- **Done** means a receipt that holds for the PR (`node scripts/verify.mjs check <pr>`: `scripts/check-q.sh` green, with
+  lint, types, unit and component tests, build, end-to-end with axe), then merged and deployed to Cloudflare. Never say something
+  works without one; say what was not tested (a real phone, until the owner has tried it).
+- **Merge** only when the owner asks, and only with `node scripts/verify.mjs merge <pr>` (a hook stops other ways).
 
 ## Quality
 - Every warning fails the check (`svelte-check --fail-on-warnings`, ESLint `strictTypeChecked`). No `any`, no
