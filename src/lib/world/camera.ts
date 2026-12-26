@@ -33,7 +33,7 @@ const ROUND_PX = 900;
 const LIFT_PER_PX = 0.008;
 const LIFT = { min: -0.9, max: 1.6 } as const;
 /** Seconds to close most of the gap while dragging. */
-export const HELD_EASE = 0.06;
+const HELD_EASE = 0.06;
 
 /** The picture follows the finger: dragging right turns the view to the left, dragging down looks from higher up. */
 export function drag(swing: Swing, dx: number, dy: number): Swing {
@@ -50,7 +50,7 @@ export function settle(swing: Swing, walking: boolean, dt: number): Swing {
 }
 
 /** Seconds for the camera to close most of the gap to its goal. */
-export const EASE = 0.45;
+const EASE = 0.45;
 
 /** The same when a wall or house has come between the camera and the guest. */
 const HURRY = 0.12;
@@ -146,8 +146,7 @@ export function follow(
 	return closer(current, goal, k, yaw);
 }
 
-/** A part `k` of the way from one pose to another. */
-export function closer(current: CameraPose, goal: CameraPose, k: number, yaw: number): CameraPose {
+function closer(current: CameraPose, goal: CameraPose, k: number, yaw: number): CameraPose {
 	const mix = (a: number, b: number): number => a + (b - a) * k;
 	return {
 		x: mix(current.x, goal.x),
@@ -158,4 +157,9 @@ export function closer(current: CameraPose, goal: CameraPose, k: number, yaw: nu
 		tz: mix(current.tz, goal.tz),
 		yaw,
 	};
+}
+
+/** One frame closer to a pose that is not behind the guest; under reduced motion, straight there. */
+export function glide(current: CameraPose, goal: CameraPose, dt: number, reduced: boolean, held: boolean): CameraPose {
+	return reduced ? goal : closer(current, goal, 1 - Math.exp(-dt / (held ? HELD_EASE : EASE)), goal.yaw);
 }

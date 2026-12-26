@@ -2,9 +2,29 @@
 // and the pile in the middle, clear of the lantern and the cups that stand there. Pure; `cards.ts` draws them.
 import type { VandtiaView } from '../games/vandtia/rules.js';
 import type { Ground } from './ground.js';
-import { CAFE_TABLE_RADIUS, CAFE_TABLES, COFFEE_TABLES, TABLE_THINGS, type Seat } from './layout.js';
+import { CAFE_TABLE_RADIUS, CAFE_TABLES, COFFEE_TABLES, type PlaceId, type Seat } from './layout.js';
 import type { Point } from './nav.js';
 import { TERRACE_TABLES } from './townplan.js';
+
+/** What stands on the tables where guests sit, from the table's middle: cards keep clear of it. */
+const TABLE_THINGS: readonly {
+	readonly table: PlaceId;
+	readonly kind: 'cup' | 'lantern' | 'books';
+	readonly dx: number;
+	readonly dz: number;
+	readonly r: number;
+}[] = [
+	...CAFE_TABLES.flatMap((t, i) => [
+		...(t.lantern ? [{ table: t.id, kind: 'lantern', dx: 0.08, dz: -0.06, r: 0.065 } as const] : []),
+		...(i % 2 === 0 ? [{ table: t.id, kind: 'cup', dx: -0.15, dz: 0.12, r: 0.06 } as const] : []),
+		...(i === 1 || i === 4 ? [{ table: t.id, kind: 'cup', dx: 0.1, dz: 0.2, r: 0.06 } as const] : []),
+		...(i === 3 ? [{ table: t.id, kind: 'books', dx: 0.05, dz: 0.12, r: 0.1 } as const] : []),
+	]),
+	{ table: 'sofaCorner', kind: 'books', dx: -0.15, dz: -0.35, r: 0.1 },
+	{ table: 'sofaCorner', kind: 'cup', dx: 0.15, dz: 0.35, r: 0.06 },
+	{ table: 'sofaCorner', kind: 'cup', dx: -0.05, dz: 0.5, r: 0.06 },
+	{ table: 'sofaCorner', kind: 'lantern', dx: 0.15, dz: -0.1, r: 0.07 },
+];
 
 /** A real playing card, in metres. */
 export const CARD = { w: 0.063, h: 0.088, gap: 0.004 } as const;

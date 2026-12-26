@@ -72,7 +72,7 @@ describe('the follow camera', () => {
 	it('looks down on the whole table while a game is played, high in the picture', () => {
 		const table = { x: -2.2, y: 0.747, z: 1.6, hx: 0.38, hz: 0.38 };
 		const lens = { fov: 52, aspect: 360 / 740 };
-		const c = overTable(at(-1.9, 2.1, 0), table, lens);
+		const c = overTable(at(-1.9, 2.1, 0), table, lens, NO_SWING);
 		expect(c.y).toBeGreaterThan(2);
 		expect(c.y).toBeLessThanOrEqual(CAMERA_BOUNDS.maxY);
 		// from the guest's own side

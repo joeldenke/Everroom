@@ -1,6 +1,7 @@
 // The camera above a card game (docs/specs/world.md). Pure, and apart from camera.ts, because it loads with the cards
-// (cards.ts) when a game starts and not with the first step into the café.
-import { closer, EASE, HELD_EASE, NO_SWING, type CameraPose, type Swing } from './camera.js';
+// (cards.ts) when a game starts and not with the first step into the café. Only types come from camera.ts: importing its
+// code here would split it off into a file of its own, and the café would load more.
+import type { CameraPose, Swing } from './camera.js';
 import type { TableTop } from './cardplaces.js';
 import type { Guest } from './guest.js';
 
@@ -23,7 +24,7 @@ export function overTable(
 	guest: Guest,
 	table: Pick<TableTop, 'x' | 'y' | 'z' | 'hx' | 'hz'>,
 	lens: Lens,
-	swing: Swing = NO_SWING,
+	swing: Swing,
 ): CameraPose {
 	const { view } = guest.ground;
 	const half = Math.tan((lens.fov * Math.PI) / 360);
@@ -45,9 +46,4 @@ export function overTable(
 		tz: at.z + Math.cos(yaw) * ahead,
 		yaw,
 	};
-}
-
-/** One frame closer to a pose that is not behind the guest; under reduced motion, straight there. */
-export function glide(current: CameraPose, goal: CameraPose, dt: number, reduced: boolean, held: boolean): CameraPose {
-	return reduced ? goal : closer(current, goal, 1 - Math.exp(-dt / (held ? HELD_EASE : EASE)), goal.yaw);
 }

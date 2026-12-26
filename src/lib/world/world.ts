@@ -7,7 +7,7 @@ import type { RinkPicture } from '../games/airhockey/picture.js';
 import type { BoardPicture } from '../games/shuffleboard/picture.js';
 import type { CafeStage } from './cafe/stage.js';
 import type { GameShown, TableCards } from './cards.js';
-import { drag, follow, framing, NO_SWING, settle, type CameraPose, type Swing } from './camera.js';
+import { drag, follow, framing, glide, NO_SWING, settle, type CameraPose, type Swing } from './camera.js';
 import { atCounter, cupPose, ORDER_SPOT, sipAt } from './coffee.js';
 import { lightAt } from './daylight.js';
 import { loadAnimal } from './animals/load.js';
@@ -445,11 +445,12 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		const walks = guest.x !== before.x || guest.z !== before.z;
 		swing = settle(swing, walks, dt);
 		const { fov, aspect } = stage.camera;
-		const fromAbove =
-			game && cards && guest.mode === 'sitting' ? cards.look(pose, guest, { fov, aspect }, dt, swing) : null;
+		const fromAbove = game && cards && guest.mode === 'sitting' ? cards.look(guest, { fov, aspect }, swing) : null;
 		// from above, the guest's own head would hide its own cards
 		if (guestFigure) guestFigure.object.visible = !fromAbove;
-		const next = fromAbove ?? follow(pose, guest, dt, reduced, swing);
+		const next = fromAbove
+			? glide(pose, fromAbove, dt, reduced, swing.held)
+			: follow(pose, guest, dt, reduced, swing);
 		// less than a millimetre is not worth drawing again for (the camera eases in ever smaller steps)
 		const cameraMoved =
 			Math.abs(next.x - pose.x) + Math.abs(next.y - pose.y) + Math.abs(next.z - pose.z) > 1e-3 ||

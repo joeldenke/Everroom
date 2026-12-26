@@ -6,7 +6,7 @@ import { isRed, SUIT_PATHS } from '../games/suits.js';
 import type { VandtiaView } from '../games/vandtia/rules.js';
 import { cardIndex } from '../games/words.js';
 import type { CameraPose, Swing } from './camera.js';
-import { glide, overTable, type Lens } from './cardcamera.js';
+import { overTable, type Lens } from './cardcamera.js';
 import { BACK, CARD, layCards, layTable, type Laid, type Places } from './cardplaces.js';
 import type { Ground } from './ground.js';
 import type { Guest } from './guest.js';
@@ -22,8 +22,8 @@ export interface GameShown {
 export interface TableCards {
 	/** Lays the table for those who sit there, and the cards as they lie now. */
 	show(game: GameShown): void;
-	/** One frame of the camera above the table, on its way from `pose`; null at a table where nothing can lie. */
-	look(pose: CameraPose, guest: Guest, lens: Lens, dt: number, swing: Swing): CameraPose | null;
+	/** Where the camera belongs, above the table; null at a table where nothing can lie. */
+	look(guest: Guest, lens: Lens, swing: Swing): CameraPose | null;
 	/** Moves the cards on; true when something changed. */
 	frame(dt: number): boolean;
 	dispose(): void;
@@ -191,8 +191,7 @@ export function createTableCards(scene: THREE.Scene, ground: Ground, reduced: bo
 			turn = view.turn;
 			dirty = true;
 		},
-		look: (pose, guest, lens, dt, swing) =>
-			places && glide(pose, overTable(guest, places.top, lens, swing), dt, reduced, swing.held),
+		look: (guest, lens, swing) => places && overTable(guest, places.top, lens, swing),
 		frame(dt) {
 			let moving = dirty;
 			for (const card of cards.values())
