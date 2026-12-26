@@ -3,6 +3,9 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { m } from '../paraglide/messages.js';
 import type { GuestLook } from '../world/look.js';
+import type { Duel } from '../games/airhockey/duel.js';
+import type { Live } from '../games/airhockey/live.js';
+import { airhockeyNews } from '../games/airhockey/words.js';
 import { vandtiaNews } from '../games/vandtia/words.js';
 import type { OthersSay } from '../world/others.js';
 import { winners, type ShotEvent } from '../games/shuffleboard/rules.js';
@@ -13,6 +16,8 @@ import { Match } from './match.svelte.js';
 import {
 	DOTS,
 	isPhrase,
+	gameAt,
+	playsFrom,
 	tableOf,
 	type GuestSeen,
 	type Move,
@@ -23,8 +28,8 @@ import {
 	type BoardSeen,
 	type TableSeen,
 } from './protocol.js';
-import type { Ask } from './tables.js';
-import { boardScore, describe, scoreText, SIDE, signName, signNews, TROUBLE } from './words.js';
+import type { Ask, GameName } from './tables.js';
+import { boardScore, describe, GAME, scoreText, SIDE, signName, signNews, TROUBLE } from './words.js';
 
 /** A lost guest is often back in a moment: only then do the others see it go. */
 const LOST_MS = 4000;
@@ -104,6 +109,8 @@ export class Company {
 	paused = $state(false);
 	/** The game table, where the place has one. */
 	readonly match: Match | null;
+	/** The guest's place at the air hockey table, while it has one (AirHockey.svelte). */
+	rink: Duel | null = null;
 
 	readonly #options: CompanyOptions;
 	readonly #line: Line;
@@ -198,6 +205,11 @@ export class Company {
 	/** Asks something of the game at the guest's table; the room answers with the table as it then is, or not at all. */
 	ask(ask: Ask): void {
 		this.#line.say({ t: 'ask', ask });
+	}
+
+	/** Tells the others at the table something from the middle of a rally. */
+	live(live: Live): void {
+		this.#line.say({ t: 'live', live });
 	}
 
 	/** A player in words. One who has left the table is no longer known. */
@@ -337,6 +349,12 @@ export class Company {
 			case 'table':
 				this.#atTable(say.table);
 				return;
+			case 'live': {
+				const view = this.table?.game === 'airhockey' ? this.table.view : null;
+				const side = view?.players.indexOf(say.by);
+				if (side === 0 || side === 1) this.rink?.hear(side, say.n, say.live, performance.now());
+				return;
+			}
 			case 'closed':
 				this.closed = say.seats;
 				return;
@@ -372,14 +390,22 @@ export class Company {
 			const joined = before?.stage === 'proposed' ? table.players.filter((p) => !isPlayer(before, p.id)) : [];
 			if (before?.stage !== 'proposed')
 				news.push(
-					table.by === this.me ? m.game_proposed_you() : m.game_proposed({ guest: this.nameOf(table.by) }),
+					table.by === this.me
+						? GAME[table.game].proposedYou()
+						: GAME[table.game].proposed({ guest: this.nameOf(table.by) }),
 				);
 			for (const p of joined) if (p.id !== this.me) news.push(m.game_joined({ guest: this.nameOf(p.id) }));
 		} else {
-			if (table.stage === 'playing' && before?.stage === 'proposed') news.push(m.game_begins());
-			news.push(...table.events.map((e) => vandtiaNews(e, nameOf)));
+			if (table.stage === 'playing' && before?.stage === 'proposed') news.push(GAME[table.game].begins());
+			if (table.game === 'vandtia') news.push(...table.events.map((e) => vandtiaNews(e, nameOf)));
+			else {
+				const players = before?.game === 'airhockey' ? (before.view?.players ?? null) : null;
+				news.push(...table.events.map((e) => airhockeyNews(e, nameOf, players, this.me)));
+			}
 			if (table.stage === 'over') news.push(m.game_over());
-			else if (table.view?.turn === this.me) news.push(m.vandtia_your_turn());
+			else if (table.game === 'vandtia') {
+				if (table.view?.turn === this.me) news.push(m.vandtia_your_turn());
+			} else if (table.view?.players[table.view.serve] === this.me) news.push(m.airhockey_your_puck());
 		}
 		if (news.length === 0) return;
 		this.told = news.join(' ');
@@ -519,3 +545,11 @@ const isPlayer = (table: TableSeen, id: number): boolean => table.players.some((
 
 /** The table the guest sits at, where kind phrases can be said. */
 export const atTable = (place: RoomPlace, seat: string | null): boolean => tableOf(place, seat) !== null;
+
+/** The game a guest in this seat may suggest to its table, and what to call it; null when there is none. */
+export function gameFrom(place: RoomPlace, seat: string | null): { game: GameName; label: string } | null {
+	const table = tableOf(place, seat);
+	if (table === null || !playsFrom(place, seat)) return null;
+	const game = gameAt(table);
+	return { game, label: GAME[game].propose() };
+}

@@ -1,6 +1,7 @@
 // The calm camera from above and behind the guest, like looking into a dollhouse (docs/specs/world.md). Pure: the
 // frame loop eases the three.js camera to the pose it returns.
 import type { Guest } from './guest.js';
+import { overSeat } from './ground.js';
 import { seatedness } from './guest.js';
 
 export interface CameraPose {
@@ -93,7 +94,7 @@ function chooseYaw(guest: Guest, current: number): number {
 }
 
 function poseFrom(guest: Guest, yaw: number, lift = 0): CameraPose {
-	const over = seatedness(guest) > 0 && guest.seat ? guest.ground.over?.[guest.seat.place] : undefined;
+	const over = seatedness(guest) > 0 && guest.seat ? overSeat(guest.ground, guest.seat) : undefined;
 	if (over) return over;
 	const { view } = guest.ground;
 	const head = 1.05 - 0.4 * seatedness(guest);

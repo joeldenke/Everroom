@@ -1,11 +1,13 @@
 // The games hall drawn: renderer, the warm light of the bulbs, and the room merged into a few meshes. Same shape as the
-// café's and the town's stages (world.ts drives any of them), plus `board` for the pucks on the shuffleboard.
+// café's and the town's stages (world.ts drives any of them), plus `board` for the pucks on the
+// shuffleboard and `rink` for the air hockey table.
 import * as THREE from 'three';
 import type { LightPreset } from '../cafe/stage';
 import { HALL, TABLE } from '../hallplan';
 import { disposeShapes, Kit, matrix, seeded, SHAPES } from '../town/kit';
 import type { Stage } from '../world';
 import { buildCradle, createBoard } from './board';
+import { buildCabinet, createRink } from './rink';
 import { buildRoom, disposeRoom } from './room';
 
 /** The hall is lit by its own bulbs day and night; by day a little light comes in through the cloth. */
@@ -98,6 +100,7 @@ export function createHallStage(canvas: HTMLCanvasElement, options: { reduced: b
 	kit.put('floor', SHAPES.box, matrix({ p: [0, -0.05, 0], s: [HALL.x * 2, 0.1, HALL.z * 2] }), '#ffffff', FLOOR);
 	buildRoom(kit);
 	buildCradle(kit);
+	buildCabinet(kit);
 	const built = kit.build(hall, materials);
 	// what glows, and the cloth overhead, throw no shadow
 	for (const id of ['bulb', 'dusk', 'cloth', 'floor', 'mirror']) {
@@ -108,7 +111,9 @@ export function createHallStage(canvas: HTMLCanvasElement, options: { reduced: b
 	disposeRoom();
 	const board = createBoard();
 	scene.add(board.object);
-	const pickable = [...built.values(), board.face];
+	const rink = createRink();
+	scene.add(rink.object);
+	const pickable = [...built.values(), board.face, rink.face];
 
 	const hemi = new THREE.HemisphereLight('#ffe9c9', '#7a3a2a', 1);
 	// the lamp in the canopy over the board: the one light that throws shadows
@@ -157,6 +162,9 @@ export function createHallStage(canvas: HTMLCanvasElement, options: { reduced: b
 		board(picture) {
 			board.show(picture);
 		},
+		rink(picture) {
+			rink.show(picture);
+		},
 		setPreset: applyPreset,
 		setQuality(pr, fine) {
 			renderer.setPixelRatio(pr);
@@ -202,6 +210,7 @@ export function createHallStage(canvas: HTMLCanvasElement, options: { reduced: b
 			for (const mesh of built.values()) mesh.geometry.dispose();
 			for (const m of Object.values(materials)) m.dispose();
 			board.dispose();
+			rink.dispose();
 			floorMap.dispose();
 			caught?.dispose();
 			pmrem.dispose();

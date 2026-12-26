@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Move } from '../rooms/protocol.js';
 import { isGesture, type Gesture, type Sign } from '../rooms/signs.js';
+import type { RinkPicture } from '../games/airhockey/picture.js';
 import type { BoardPicture } from '../games/shuffleboard/picture.js';
 import type { CafeStage } from './cafe/stage.js';
 import { drag, follow, framing, NO_SWING, settle, type CameraPose, type Swing } from './camera.js';
@@ -25,7 +26,7 @@ import {
 	type GuestMode,
 } from './guest.js';
 import { stickToWorld, type StickInput } from './stick.js';
-import { CAFE_GROUND, type Ground } from './ground.js';
+import { CAFE_GROUND, overSeat, type Ground } from './ground.js';
 import { atHallExit, HALL_GROUND } from './hallplan.js';
 import { atCafeExit, FOX_HOST, type Placed, type Seat } from './layout.js';
 import type { Point } from './nav.js';
@@ -65,6 +66,8 @@ export type WorldPlace = 'cafe' | 'town' | 'hall';
 export interface Stage extends CafeStage {
 	/** Shows the pucks on the hall's shuffleboard. */
 	board?(picture: BoardPicture): void;
+	/** Shows the hall's air hockey table; null puts everything back in its place. */
+	rink?(picture: RinkPicture | null): void;
 }
 
 export interface World {
@@ -93,8 +96,8 @@ export interface World {
 	meet(): Promise<(say: OthersSay) => void>;
 	/** In the town: shows the guests seen through the café's windows; `say` what changes from then on. */
 	lookIn(): Promise<(say: OthersSay) => void>;
-	/** What lies under a point of the screen. */
-	spot(clientX: number, clientY: number): Point | null;
+	/** What lies under a point of the screen: the first thing in the way, or the spot at this height. */
+	spot(clientX: number, clientY: number, height?: number): Point | null;
 	/** The guest's own gesture. */
 	sign(sign: Sign): void;
 	/** Keeps an element over a spot in the world, seen past houses, until the returned function is called. */
@@ -124,6 +127,8 @@ export interface WorldOptions {
 	readonly onNear?: (house: OpenHouse | null) => void;
 	/** The shuffleboard as it looks now; the same object while nothing changes. */
 	readonly board?: (now: number) => BoardPicture | null;
+	/** The air hockey table as it looks now; the same object while nothing changes, null while the guest is elsewhere. */
+	readonly rink?: (now: number) => RinkPicture | null;
 	/** In the town: the guest came near enough to see who is in the café, or went out of sight of it. */
 	readonly onWindows?: (near: boolean) => void;
 	/** In the town: what hangs on the placard and the notice board. */
@@ -273,9 +278,9 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		options.onNear?.(next);
 	};
 	/** At a game's table the arrow keys and drags aim (rooms/Aimer.svelte), so they do not walk. */
-	const atGame = (): boolean =>
-		guest.seat !== null && ground.over?.[guest.seat.place] !== undefined && isSeated(guest);
+	const atGame = (): boolean => guest.seat !== null && overSeat(ground, guest.seat) !== undefined && isSeated(guest);
 	let board: BoardPicture | null = null;
+	let rink: RinkPicture | null = null;
 	let others: Others | null = null;
 	/** The guests in the café, seen from the square. */
 	let within: Others | null = null;
@@ -284,6 +289,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	const followers = new Map<HTMLElement, number | Spot3>();
 	const over = new THREE.Vector3();
 	const ray = new THREE.Raycaster();
+	const ndc = new THREE.Vector2();
 	const report = (): void => {
 		const view: GuestView = { mode: guest.mode, seat: guest.seat?.id ?? null };
 		const key = `${view.mode}|${view.seat ?? ''}`;
@@ -464,11 +470,22 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		const boardMoved = onTable !== null && onTable !== board;
 		if (boardMoved) stage.board?.(onTable);
 		board = onTable;
+		const onRink = options.rink?.(now) ?? null;
+		const rinkMoved = onRink !== rink;
+		if (rinkMoved) stage.rink?.(onRink);
+		rink = onRink;
 		const othersMoved = others?.frame(now) ?? false;
 		const withinMoved = within?.frame(now) ?? false;
 		const drinking = guestFigure?.settling === true || (cup !== null && !reduced && sipAt(cup).reach > 0);
 		const moving =
-			guestMoved || cameraMoved || othersMoved || withinMoved || boardMoved || gesture !== null || drinking;
+			guestMoved ||
+			cameraMoved ||
+			othersMoved ||
+			withinMoved ||
+			boardMoved ||
+			rinkMoved ||
+			gesture !== null ||
+			drinking;
 		stage.camera.position.set(pose.x, pose.y, pose.z);
 		stage.camera.lookAt(pose.tx, pose.ty, pose.tz);
 		if (moving) stage.invalidate();
@@ -574,8 +591,14 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 				within?.dispose();
 				within = met;
 			}),
-		spot(clientX, clientY) {
-			return pick(clientX, clientY).hit;
+		spot(clientX, clientY, height) {
+			if (height === undefined) return pick(clientX, clientY).hit;
+			const rect = canvas.getBoundingClientRect();
+			ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2);
+			ray.setFromCamera(ndc, stage.camera);
+			const { origin, direction } = ray.ray;
+			const far = (height - origin.y) / direction.y;
+			return far > 0 ? { x: origin.x + direction.x * far, z: origin.z + direction.z * far } : null;
 		},
 		sign(sign) {
 			if (isGesture(sign)) gesture = { name: sign, t: 0 };
