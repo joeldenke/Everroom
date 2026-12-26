@@ -43,11 +43,16 @@ it('ends a recorded glide at exactly the same spot', () => {
 it('keeps the puck on the table except through a goal', () => {
 	for (let k = 0; k < 400; k++) {
 		let p: Puck = { x: 0, y: HALF, vx: Math.sin(k) * FASTEST, vy: Math.cos(k) * FASTEST };
+		// every step is measured, and the furthest out checked: an expect per step takes seconds
+		let widest = 0;
+		let widestInGoal = 0;
 		for (let i = 0; i < 10 * RATE && scoredOn(p) === null; i++) {
 			p = glide(p);
-			expect(Math.abs(p.x)).toBeLessThanOrEqual(RINK.w / 2 - PUCK);
-			if (p.y < PUCK || p.y > RINK.l - PUCK) expect(Math.abs(p.x)).toBeLessThan(RINK.goal / 2);
+			widest = Math.max(widest, Math.abs(p.x));
+			if (p.y < PUCK || p.y > RINK.l - PUCK) widestInGoal = Math.max(widestInGoal, Math.abs(p.x));
 		}
+		expect(widest).toBeLessThanOrEqual(RINK.w / 2 - PUCK);
+		expect(widestInGoal).toBeLessThan(RINK.goal / 2);
 	}
 });
 
