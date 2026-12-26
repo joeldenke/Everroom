@@ -16,6 +16,7 @@ const LATER = [
 	'src/lib/world/TownMap.svelte',
 	'src/lib/world/NewsReader.svelte',
 	'src/lib/games/vandtia/Vandtia.svelte',
+	'src/lib/world/cards.ts',
 	'src/lib/games/airhockey/AirHockey.svelte',
 ];
 const dir = '.svelte-kit/output/client';

@@ -6,7 +6,8 @@ import { isGesture, type Gesture, type Sign } from '../rooms/signs.js';
 import type { RinkPicture } from '../games/airhockey/picture.js';
 import type { BoardPicture } from '../games/shuffleboard/picture.js';
 import type { CafeStage } from './cafe/stage.js';
-import { drag, follow, framing, NO_SWING, settle, type CameraPose, type Swing } from './camera.js';
+import type { GameShown, TableCards } from './cards.js';
+import { drag, follow, framing, glide, NO_SWING, settle, type CameraPose, type Swing } from './camera.js';
 import { atCounter, cupPose, ORDER_SPOT, sipAt } from './coffee.js';
 import { lightAt } from './daylight.js';
 import { loadAnimal } from './animals/load.js';
@@ -104,8 +105,11 @@ export interface World {
 	pin(at: Spot3, element: HTMLElement): () => void;
 	/** Keeps an element over a guest's head (0 is one's own), until the returned function is called. */
 	follow(id: number, element: HTMLElement): () => void;
-	/** While a game is played, taps on the floor and the arrow keys no longer walk the guest away from it. */
-	setPlaying(playing: boolean): void;
+	/**
+	 * The game at the guest's table, or null: its cards lie on the table, the camera looks down on them, and taps on
+	 * the floor and the arrow keys no longer walk the guest away from it.
+	 */
+	showGame(game: GameShown | null): void;
 	/** Stops drawing while something covers the café (the picker's dialog), so one 3D view runs at a time. */
 	setPaused(paused: boolean): void;
 	dispose(): void;
@@ -145,6 +149,8 @@ export interface WorldOptions {
 
 /** A pin this near its spot (metres on the ground) has done its work and hides. */
 const PIN_NEAR = 5;
+/** A drawing that did not load leaves the cards on the screen, which say the same. */
+const nothingShown = (): void => undefined;
 /** Room for a pin's tip under the picture's top (CSS pixels). */
 const PIN_TOP = 12;
 
@@ -282,6 +288,8 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 	let board: BoardPicture | null = null;
 	let rink: RinkPicture | null = null;
 	let others: Others | null = null;
+	let game: GameShown | null = null;
+	let cards: TableCards | null = null;
 	/** The guests in the café, seen from the square. */
 	let within: Others | null = null;
 	let gesture: { name: Gesture; t: number } | null = null;
@@ -351,7 +359,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 				return;
 			}
 		}
-		if (playing) return;
+		if (game) return;
 		const stand = place === 'town' && point ? newsStandAt(point) : null;
 		if (stand) {
 			go(readingSpot(stand));
@@ -366,12 +374,11 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			go(errand.point);
 		}
 	};
-	let playing = false;
 	const held = new Set<string>();
 	const typing = (t: EventTarget | null): boolean =>
 		t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName));
 	const onKeyDown = (e: KeyboardEvent): void => {
-		if (playing || atGame() || !(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+		if (game || atGame() || !(e.key in ARROWS) || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
 		e.preventDefault();
 		held.add(e.key);
 	};
@@ -437,7 +444,13 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 
 		const walks = guest.x !== before.x || guest.z !== before.z;
 		swing = settle(swing, walks, dt);
-		const next = follow(pose, guest, dt, reduced, swing);
+		const { fov, aspect } = stage.camera;
+		const fromAbove = game && cards && guest.mode === 'sitting' ? cards.look(guest, { fov, aspect }, swing) : null;
+		// from above, the guest's own head would hide its own cards
+		if (guestFigure) guestFigure.object.visible = !fromAbove;
+		const next = fromAbove
+			? glide(pose, fromAbove, dt, reduced, swing.held)
+			: follow(pose, guest, dt, reduced, swing);
 		// less than a millimetre is not worth drawing again for (the camera eases in ever smaller steps)
 		const cameraMoved =
 			Math.abs(next.x - pose.x) + Math.abs(next.y - pose.y) + Math.abs(next.z - pose.z) > 1e-3 ||
@@ -475,6 +488,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		if (rinkMoved) stage.rink?.(onRink);
 		rink = onRink;
 		const othersMoved = others?.frame(now) ?? false;
+		const cardsMoved = cards?.frame(dt) ?? false;
 		const withinMoved = within?.frame(now) ?? false;
 		const drinking = guestFigure?.settling === true || (cup !== null && !reduced && sipAt(cup).reach > 0);
 		const moving =
@@ -483,6 +497,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			othersMoved ||
 			withinMoved ||
 			boardMoved ||
+			cardsMoved ||
 			rinkMoved ||
 			gesture !== null ||
 			drinking;
@@ -623,9 +638,23 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 		setLook(next) {
 			dress(next);
 		},
-		setPlaying(next) {
-			playing = next;
+		showGame(next) {
+			if (!next !== !game) swing = NO_SWING;
+			game = next;
+			if (!next) {
+				cards?.dispose();
+				cards = null;
+				stage.invalidate();
+				return;
+			}
 			held.clear();
+			if (cards) cards.show(next);
+			else
+				void import('./cards.js').then((drawing) => {
+					if (disposed || !game || cards) return;
+					cards = drawing.createTableCards(stage.scene, ground, reduced);
+					cards.show(game);
+				}, nothingShown);
 		},
 		setPaused(next) {
 			paused = next;
@@ -644,6 +673,7 @@ function start(canvas: HTMLCanvasElement, stage: Stage, options: WorldOptions): 
 			removeEventListener('keyup', onKeyUp);
 			removeEventListener('blur', onBlur);
 			others?.dispose();
+			cards?.dispose();
 			within?.dispose();
 			guestFigure?.dispose();
 			fox?.dispose();

@@ -143,6 +143,10 @@ export function follow(
 	// over a game's board the camera has a yaw of its own
 	const yaw = goal.yaw === turned ? turned : current.yaw + turn(current.yaw, goal.yaw) * kYaw;
 	const k = 1 - Math.exp(-dt / (blocked(current, guest) ? Math.min(HURRY, ease) : ease));
+	return closer(current, goal, k, yaw);
+}
+
+function closer(current: CameraPose, goal: CameraPose, k: number, yaw: number): CameraPose {
 	const mix = (a: number, b: number): number => a + (b - a) * k;
 	return {
 		x: mix(current.x, goal.x),
@@ -153,4 +157,9 @@ export function follow(
 		tz: mix(current.tz, goal.tz),
 		yaw,
 	};
+}
+
+/** One frame closer to a pose that is not behind the guest; under reduced motion, straight there. */
+export function glide(current: CameraPose, goal: CameraPose, dt: number, reduced: boolean, held: boolean): CameraPose {
+	return reduced ? goal : closer(current, goal, 1 - Math.exp(-dt / (held ? HELD_EASE : EASE)), goal.yaw);
 }

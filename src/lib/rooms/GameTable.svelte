@@ -2,6 +2,7 @@
 	// The game at the guest's table: propose, join, play, one more? The same for every game (spec, *Games*); each game's
 	// own cards or board load when it starts.
 	import { m } from '../paraglide/messages.js';
+	import { fits } from '../games/vandtia/rules.js';
 	import type { Company } from './company.svelte.js';
 	import type { VandtiaMove } from '../games/vandtia/rules.js';
 	import { GAMES, QUIET_MS, type GameName } from './tables.js';
@@ -11,12 +12,14 @@
 		company: Company;
 		/** Laid over the 3D picture: small, and only what is needed now. Proposing and the rules are in the action sheet. */
 		over: boolean;
+		/** Shows how the game is played. */
+		onrules: () => void;
 		/** What the guest may suggest from its seat; whoever only watches may not join either. */
 		propose: { readonly game: GameName; readonly label: string } | null;
 		/** Fetches the cards; from the page, like every game's view, so that they load apart from this. */
 		loadCards: () => Promise<typeof import('../games/vandtia/Vandtia.svelte')>;
 	}
-	let { company, over, propose, loadCards }: Props = $props();
+	let { company, over, propose, loadCards, onrules }: Props = $props();
 
 	const table = $derived(company.table);
 	const me = $derived(company.me);
@@ -108,6 +111,9 @@
 			{:else if propose}
 				<p class="soft">{m.game_full()}</p>
 			{/if}
+			{#if table.game === 'vandtia'}
+				<button type="button" onclick={onrules}>{m.vandtia_rules_short()}</button>
+			{/if}
 		</div>
 	{:else if table?.game === 'vandtia' && table.stage === 'playing' && table.view}
 		{@const view = table.view}
@@ -117,6 +123,7 @@
 		{#if Vandtia}
 			<Vandtia
 				{view}
+				{fits}
 				{over}
 				{me}
 				{nameOf}

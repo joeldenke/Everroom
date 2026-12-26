@@ -16,7 +16,7 @@ import { isGesture, isPhrase, type Sign } from './signs.js';
 
 export * from './signs.js';
 
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 
 /** The places that are rooms, how many guests one copy holds and the ground they walk on. */
 export const ROOMS = {
@@ -114,6 +114,7 @@ export type BoardSeen =
 export interface PlayerSeen {
 	readonly id: number;
 	readonly look: GuestLook;
+	readonly seat: string;
 	readonly here: boolean;
 }
 
@@ -389,14 +390,15 @@ function parseOutcome(x: unknown): Outcome | null {
 		: { order: x.order, last: x.last };
 }
 
-function parseTable(x: unknown): TableSeen | null {
+function parseTable(x: unknown, place: RoomPlace): TableSeen | null {
 	if (!isRaw(x) || !isGameName(x.game) || !isCount(x.version) || !isId(x.by) || !isCount(x.idle)) return null;
 	const { game, version, stage, by, idle, waiting } = x;
 	if (stage !== 'proposed' && stage !== 'playing' && stage !== 'over') return null;
 	if (!Array.isArray(x.players) || !Array.isArray(x.events) || !isList(waiting, isId, 10)) return null;
 	const players = x.players.flatMap((p: unknown) => {
 		const look = isRaw(p) ? parseLook(p.look) : null;
-		return isRaw(p) && isId(p.id) && look ? [{ id: p.id, look, here: p.here === true }] : [];
+		const seat = isRaw(p) ? ROOMS[place].ground.seats.find((s) => s.id === p.seat)?.id : undefined;
+		return isRaw(p) && isId(p.id) && look && seat ? [{ id: p.id, look, seat, here: p.here === true }] : [];
 	});
 	const rules = rulesOf(game);
 	const view = rules.parseView(x.view);
@@ -444,7 +446,7 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 			if (!isId(x.id) || !(isGesture(x.sign) || isPhrase(x.sign) || x.sign === DOTS)) return null;
 			return { t: 'sign', id: x.id, sign: x.sign };
 		case 'table':
-			return { t: 'table', table: parseTable(x.table) };
+			return { t: 'table', table: parseTable(x.table, place) };
 		case 'live': {
 			const live = parseLive(x.live);
 			return live && isId(x.by) && isCount(x.n) ? { t: 'live', by: x.by, n: x.n, live } : null;

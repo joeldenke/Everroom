@@ -30,6 +30,8 @@
 		leave: string;
 		/** Suggests a game to the table. */
 		onpropose: (game: GameName) => void;
+		/** Shows how the card game is played. */
+		onrules: () => void;
 		/** Turns the camera, or null when there is no picture. */
 		onturn: ((radians: number) => void) | null;
 		onorder: () => void;
@@ -63,6 +65,7 @@
 		quality,
 		leave,
 		onpropose,
+		onrules,
 		onturn,
 		onorder,
 		onputdown,
@@ -102,8 +105,9 @@
 	const choices = $derived(rooms && company && match ? rooms.gameChoices(company) : []);
 	const HINT = { cafe: m.cafe_hint, town: m.town_hint, hall: m.hall_hint } as const;
 	const here = $derived(company?.line === 'in' || company?.line === 'back');
+	const from = $derived(here && !match ? rooms?.gameFrom(place, seat) : null);
 	/** The game to suggest, at a table with none under way. */
-	const propose = $derived(here && !match && company?.table === null ? rooms?.gameFrom(place, seat) : null);
+	const propose = $derived(company?.table === null ? from : null);
 	const atRink = $derived(places.some((p) => p.id === 'airhockey' && p.seats.some((s) => s.id === seat)));
 	const seatName = (id: string): string => places.find((p) => p.seats.some((s) => s.id === id))?.name ?? '';
 
@@ -239,6 +243,11 @@
 				});
 			})}
 		{/if}
+		{#if from?.game === 'vandtia'}
+			{@render tile('rules', m.vandtia_rules(), () => {
+				act(onrules);
+			})}
+		{/if}
 		{#if seat}
 			{@render tile('stand', match || atRink ? m.board_leave() : m.cafe_stand_up(), () => {
 				act(onstand);
@@ -318,7 +327,6 @@
 	/>
 {:else if view === 'more'}
 	<p>{HINT[place]()}</p>
-	{#if rooms}<rooms.Rules />{/if}
 	{#if onturn && !match && !atRink}
 		<!-- For those who cannot drag the picture. -->
 		<div class="turns" role="group" aria-label={m.world_camera()}>

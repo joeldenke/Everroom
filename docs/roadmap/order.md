@@ -70,8 +70,8 @@ part (ADR 0007).
 11. ~~**The game table**~~ – done: the shared game framework in the room (ADR 0011, `src/lib/rooms/tables.ts`,
     `src/lib/games/`): proposing, players and watchers, turns, leaving, held chairs, *One more?*, the 2D game layer,
     and vändtia as the first game (the owner's choice, 2026-12-25).
-11a. **Cards on the 3D table** – the played pile and card backs on the table for everyone in the room to see, and the
-    camera above the table while playing. Dragging a card as well as tapping it.
+    Then the cards on the 3D table: open cards, backs, stock and pile, the camera above them, and the rules on a card
+    of their own. Left for later: dragging a card to the pile, and guests at other tables seeing a game under way.
 11b. **The puzzle table** – a big jigsaw that stays out in the café for days: any guest lays a few pieces and walks on,
     and the next one continues. A finished puzzle's picture hangs on the café wall. No names on who laid what.
 11c. **Conversation cards** – a deck of kind questions at a table (*Which food reminds you of childhood?*), drawn one at

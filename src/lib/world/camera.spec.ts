@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drag, follow, framing, NO_SWING, settle } from './camera.js';
+import { overTable } from './cardcamera.js';
 import { CAFE_GROUND, CAMERA_BOUNDS } from './ground.js';
 import { arrive, drive, type Guest } from './guest.js';
 import { TOWN_GROUND } from './townplan.js';
@@ -66,6 +67,22 @@ describe('the follow camera', () => {
 		expect(high.y).toBeGreaterThan(framing(g).y + 0.5);
 		expect(high.y).toBeLessThanOrEqual(CAMERA_BOUNDS.maxY);
 		expect(Math.abs(drag(NO_SWING, 5000, 0).yaw)).toBeLessThanOrEqual(Math.PI);
+	});
+
+	it('looks down on the whole table while a game is played, high in the picture', () => {
+		const table = { x: -2.2, y: 0.747, z: 1.6, hx: 0.38, hz: 0.38 };
+		const lens = { fov: 52, aspect: 360 / 740 };
+		const c = overTable(at(-1.9, 2.1, 0), table, lens, NO_SWING);
+		expect(c.y).toBeGreaterThan(2);
+		expect(c.y).toBeLessThanOrEqual(CAMERA_BOUNDS.maxY);
+		// from the guest's own side
+		expect(Math.hypot(c.x + 1.9, c.z - 2.1)).toBeLessThan(Math.hypot(c.x - table.x, c.z - table.z));
+		// where the table's middle lands in the picture, from −1 at the bottom to 1 at the top
+		const pitch = (tx: number, y: number, tz: number): number =>
+			Math.atan2(c.y - y, Math.hypot(tx - c.x, tz - c.z));
+		const up =
+			Math.tan(pitch(c.tx, c.ty, c.tz) - pitch(table.x, table.y, table.z)) / Math.tan((26 * Math.PI) / 180);
+		expect(up).toBeCloseTo(0.45, 1);
 	});
 
 	it('jumps straight there under reduced motion', () => {

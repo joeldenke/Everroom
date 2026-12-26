@@ -5,6 +5,7 @@ export type ActionIconId =
 	| 'aim'
 	| 'coffee'
 	| 'cards'
+	| 'rules'
 	| 'sit'
 	| 'stand'
 	| 'invite'

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A card in Everroom's own deck, drawn in code. Only the look: whoever shows it says its name.
 	import { suitOf } from './cards.js';
+	import { isRed, SUIT_PATHS } from './suits.js';
 	import { cardIndex } from './words.js';
 
 	interface Props {
@@ -10,25 +11,13 @@
 	}
 	let { card, small = false }: Props = $props();
 
-	const PATHS = {
-		hearts: 'M12 21C5 15.5 2.5 12 2.5 8.3A5 5 0 0 1 12 6.2a5 5 0 0 1 9.5 2.1C21.5 12 19 15.5 12 21Z',
-		diamonds: 'M12 2 20 12 12 22 4 12Z',
-		spades: 'M12 2C6 8 3 10.7 3 14a4.4 4.4 0 0 0 7.8 2.700L9 22h6l-1.8-5.300A4.4 4.4 0 0 0 21 14C21 10.7 18 8 12 2Z',
-		clubs: 'M12 2a4.5 4.5 0 0 0-3.9 6.700A4.5 4.5 0 1 0 10.9 15.500L9 22h6l-1.9-6.500A4.5 4.5 0 1 0 15.9 8.7 4.5 4.5 0 0 0 12 2Z',
-	} as const;
 	const suit = $derived(card === null ? null : suitOf(card));
 </script>
 
-<span
-	class="card"
-	class:small
-	class:back={card === null}
-	class:red={suit === 'hearts' || suit === 'diamonds'}
-	aria-hidden="true"
->
+<span class="card" class:small class:back={card === null} class:red={suit !== null && isRed(suit)} aria-hidden="true">
 	{#if card !== null && suit}
 		<span>{cardIndex(card)}</span>
-		<svg viewBox="0 0 24 24" focusable="false"><path d={PATHS[suit]} /></svg>
+		<svg viewBox="0 0 24 24" focusable="false"><path d={SUIT_PATHS[suit]} /></svg>
 	{/if}
 </span>
 

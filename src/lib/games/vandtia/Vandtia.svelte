@@ -2,12 +2,14 @@
 	import { m } from '../../paraglide/messages.js';
 	import { rankOf } from '../cards.js';
 	import Card from '../Card.svelte';
-	import { cardName, upperFirst } from '../words.js';
-	import { fits, type VandtiaMove, type VandtiaView } from './rules.js';
+	import { cardName, upperFirst, yourTurn } from '../words.js';
+	import type { fits as Fits, VandtiaMove, VandtiaView } from './rules.js';
 
 	interface Props {
 		view: VandtiaView;
-		/** Laid over the 3D picture: tighter, each part on a ground of its own. */
+		/** The rule for what goes on the pile, handed in: the rules are loaded with the room already, not again with this. */
+		fits: typeof Fits;
+		/** Laid over the 3D picture, where the table's cards lie on the table: here they are only words. */
 		over: boolean;
 		/** The guest's own number; a watcher's is not among the players. */
 		me: number;
@@ -16,7 +18,7 @@
 		isHere: (id: number) => boolean;
 		onmove: (move: VandtiaMove) => void;
 	}
-	let { view, over, me, nameOf, isHere, onmove }: Props = $props();
+	let { view, fits, over, me, nameOf, isHere, onmove }: Props = $props();
 
 	const mine = $derived(view.players.find((p) => p.id === me));
 	const others = $derived.by(() => {
@@ -68,7 +70,7 @@
 		if (view.phase === 'swap') return mine.ready ? m.vandtia_ready_wait() : m.vandtia_swap();
 		if (blind) return m.vandtia_your_turn_blind();
 		if (stuck) return m.vandtia_your_turn_stuck();
-		if (myTurn) return m.vandtia_your_turn();
+		if (myTurn) return yourTurn();
 		if (isOut(mine)) return m.vandtia_you_out();
 		return view.turn === null ? '' : m.vandtia_turn({ guest: nameOf(view.turn) });
 	});
@@ -107,7 +109,7 @@
 					{/if}
 				</span>
 				{#if p.up.length > 0}
-					<ul class="row" aria-label={m.vandtia_up()}>
+					<ul class="row" class:hidden={over} aria-label={m.vandtia_up()}>
 						{#each p.up as card (card)}
 							<li><Card {card} small /><span class="hidden">{cardName(card)}</span></li>
 						{/each}
@@ -119,17 +121,19 @@
 
 	<div class="middle">
 		<div>
-			{#if view.stock > 0}<Card card={null} />{/if}
+			{#if view.stock > 0 && !over}<Card card={null} />{/if}
 			<p>{m.vandtia_stock({ count: String(view.stock) })}</p>
 		</div>
 		<div>
 			{#if top !== undefined}
-				<div class="pile">
-					{#each view.pile as card (card)}<Card {card} />{/each}
-				</div>
+				{#if !over}
+					<div class="pile">
+						{#each view.pile as card (card)}<Card {card} />{/each}
+					</div>
+				{/if}
 				<p>{m.vandtia_pile({ count: String(view.piled), card: cardName(top) })}</p>
 			{:else}
-				<div class="empty"></div>
+				{#if !over}<div class="empty"></div>{/if}
 				<p>{m.vandtia_pile_empty()}</p>
 			{/if}
 		</div>
@@ -182,7 +186,12 @@
 				{/if}
 			{/if}
 		</div>
-		{#if up.length > 0}
+		{#if over && !swapping && hand.length > 0 && up.length > 0}
+			<!-- they lie on the table until the hand is empty -->
+			<ul class="hidden" aria-label={m.vandtia_my_up()}>
+				{#each up as card (card)}<li>{cardName(card)}</li>{/each}
+			</ul>
+		{:else if up.length > 0}
 			<h3 id="my-up">{m.vandtia_my_up()}</h3>
 			<ul class="row" aria-labelledby="my-up">
 				{#each up as card (card)}<li>{@render choice(card, up)}</li>{/each}
@@ -370,8 +379,22 @@
 		margin-block-start: 0.6rem;
 	}
 
+	.over .others,
 	.over .middle {
-		margin-block: 0.4rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+		margin-block: 0.3rem;
+	}
+
+	.over .middle > div {
+		display: block;
+	}
+
+	.over .others > li {
+		display: flex;
+		gap: 0.4rem;
+		padding-block: 0.1rem;
 	}
 
 	.over .others > li,
@@ -393,10 +416,6 @@
 		inline-size: fit-content;
 		padding: 0.1rem 0.6rem;
 		border-radius: 0.6rem;
-	}
-
-	.over .empty {
-		background: rgb(15 24 19 / 0.5);
 	}
 
 	.over h3 {

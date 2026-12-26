@@ -8,7 +8,7 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(60_000);
 test.use({ actionTimeout: 10_000 });
 
-async function comeIn(browser: Browser, animal: string, scarf: string, path = '/cafe'): Promise<Page> {
+async function comeIn(browser: Browser, animal: string, scarf: string, path = '/cafe', knows = true): Promise<Page> {
 	const context = await browser.newContext({
 		viewport: { width: 360, height: 740 },
 		isMobile: true,
@@ -18,7 +18,8 @@ async function comeIn(browser: Browser, animal: string, scarf: string, path = '/
 	});
 	const page = await context.newPage();
 	await page.addInitScript(
-		(look) => {
+		({ knows, ...look }) => {
+			if (knows) localStorage.setItem('everroom.rules', 'vandtia');
 			localStorage.setItem('everroom.look', JSON.stringify({ v: 1, ...look }));
 			const original: unknown = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value;
 			Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
@@ -28,7 +29,7 @@ async function comeIn(browser: Browser, animal: string, scarf: string, path = '/
 				},
 			});
 		},
-		{ animal, scarf },
+		{ animal, scarf, knows },
 	);
 	await page.goto(path);
 	// the gestures are there once the room has let the guest in
@@ -258,7 +259,7 @@ test('a lost connection is said plainly, and the guest comes back by itself', as
 
 test('two guests play vändtia while a third watches, and one more', async ({ browser }) => {
 	const hare = await comeIn(browser, 'hare', 'wood');
-	const fox = await comeIn(browser, 'fox', 'moss');
+	const fox = await comeIn(browser, 'fox', 'moss', '/cafe', false);
 	const badger = await comeIn(browser, 'badger', 'fjord');
 	const [hareName, foxName] = ['En hare med träbrun halsduk', 'En räv med mossgrön halsduk'];
 	await expect((await openActions(hare)).getByRole('button', { name: 'Föreslå vändtia' })).toBeHidden();
@@ -271,6 +272,15 @@ test('two guests play vändtia while a third watches, and one more', async ({ br
 	await fox.getByRole('button', { name: 'Var med', exact: true }).click();
 	await expect(news(hare)).toHaveText(`${foxName} är med.`);
 	await hare.getByRole('button', { name: 'Börja spela' }).click();
+
+	// whoever has not played here before is asked about the rules, once
+	const rules = fox.getByRole('dialog', { name: 'Vändtia börjar' });
+	await rules.getByRole('button', { name: 'Visa reglerna' }).click();
+	await expect(fox.getByRole('dialog', { name: 'Så spelar man' })).toContainText('En tvåa går på allt.');
+	const card = await new AxeBuilder({ page: fox }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+	expect(card.violations).toEqual([]);
+	await fox.getByRole('button', { name: 'Till spelet' }).click();
+	await expect(hare.getByRole('dialog')).toBeHidden();
 
 	const hand = (page: Page) => page.getByRole('list', { name: 'Din hand' }).getByRole('button');
 	const open = (page: Page) => page.getByRole('list', { name: 'Dina öppna kort' }).getByRole('button');
@@ -318,6 +328,8 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	// software WebGL can hold a click up for longer than the ten seconds the list tests allow; the test's own limit holds
 	context.setDefaultTimeout(0);
 	const page = await context.newPage();
+	// what is drawn may take many seconds there too; what is checked is the same
+	const patient = expect.configure({ timeout: 60_000 });
 	const errors: string[] = [];
 	page.on('console', (msg) => {
 		if (msg.type() === 'error') errors.push(msg.text());
@@ -325,6 +337,7 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	page.on('pageerror', (e) => errors.push(e.message));
 	await page.addInitScript(() => {
 		localStorage.setItem('everroom.look', JSON.stringify({ v: 1, animal: 'badger', scarf: 'moss' }));
+		localStorage.setItem('everroom.rules', 'vandtia');
 	});
 	await page.goto('/cafe');
 	await expect(page.getByText('Tänder lampan')).toBeHidden({ timeout: 120_000 });
@@ -355,11 +368,11 @@ test('two guests see each other in the 3D café', async ({ browser }) => {
 	await choose(fox, 'Föreslå vändtia');
 	await page.getByRole('button', { name: 'Var med', exact: true }).click();
 	await fox.getByRole('button', { name: 'Börja spela' }).click();
-	await expect(page.getByRole('list', { name: 'Din hand' }).getByRole('button')).toHaveCount(3);
-	await expect(page.locator('.stick')).toBeHidden();
+	await patient(page.getByRole('list', { name: 'Din hand' }).getByRole('button')).toHaveCount(3);
+	await patient(page.locator('.stick')).toBeHidden();
 	// every other choice is still one tap away
 	await choose(page, 'Res dig');
-	await expect(page.locator('.stick')).toBeVisible();
+	await patient(page.locator('.stick')).toBeVisible();
 	expect(errors).toEqual([]);
 	await context.close();
 	await fox.context().close();

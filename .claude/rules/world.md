@@ -7,9 +7,9 @@ paths:
 ---
 # World (the town, the café and the games hall)
 
-- Logic (`layout`, `townplan`, `hallplan`, `fronts`, `ground`, `nav`, `guest`, `stick`, `camera`, `tap`, `quality`, `daylight`,
+- Logic (`layout`, `townplan`, `hallplan`, `fronts`, `ground`, `nav`, `guest`, `stick`, `camera`, `cardcamera`, `cardplaces`, `tap`, `quality`, `daylight`,
   `look`, `coffee`, `animals/`) never imports three.js (`architecture.spec.ts`); only `cafe/`, `town/`, `hall/`, `figures.ts`,
-  `others.ts`, `preview.ts` and the glue `world.ts` draw.
+  `others.ts`, `cards.ts`, `preview.ts` and the glue `world.ts` draw.
 - Walking, paths, seats and the camera take a `Ground` (`ground.ts`); never reach for the café's `FOOTPRINTS` or
   `SEATS` directly. `townplan.ts` is the one source of where houses, lamps, trees, benches, the stream
   and the terrace stand, `fronts.ts` of each front's windows and roses (the pictures share `isRed`). The

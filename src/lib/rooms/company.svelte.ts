@@ -2,6 +2,7 @@
 // the 3D view hears it. Loaded when the guest steps into a place, not with the page.
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { m } from '../paraglide/messages.js';
+import { yourTurn } from '../games/words.js';
 import type { GuestLook } from '../world/look.js';
 import type { Duel } from '../games/airhockey/duel.js';
 import type { Live } from '../games/airhockey/live.js';
@@ -404,7 +405,7 @@ export class Company {
 			}
 			if (table.stage === 'over') news.push(m.game_over());
 			else if (table.game === 'vandtia') {
-				if (table.view?.turn === this.me) news.push(m.vandtia_your_turn());
+				if (table.view?.turn === this.me) news.push(yourTurn());
 			} else if (table.view?.players[table.view.serve] === this.me) news.push(m.airhockey_your_puck());
 		}
 		if (news.length === 0) return;
