@@ -45,6 +45,9 @@ Every line read stays for the rest of the session, and this file is in every cal
   read and bash guards, the Stop check) and permission rules don't load, and nothing stops a slip.
 - **Latest main first:** the SessionStart hook `.claude/hooks/sync-main.sh` puts the session branch on the latest
   `origin/main`. If it warns, sync by hand before any work.
+- **Auriga** (the owner's overview of every agent; MCP connector `Auriga`, when the session has it): `report` when a
+  task starts, changes course or ends, with the branch name as `task`; `ask_owner` when only the owner can decide,
+  then `get_answer`. Without the connector, work as usual and ask in the chat.
 - **Design before code:** a new feature or open question starts with `/grill-with-docs`; logic is written with
   `/tdd`, test first. Ship with skill `ship`.
 - Never push to `main`: branch and PR. The PR title becomes a line in the release notes. GitHub: REST only
