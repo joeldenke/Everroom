@@ -1,6 +1,6 @@
 // Everything about being together, in one piece the page loads when the guest steps in (World.svelte).
 export { default as Aimer } from './Aimer.svelte';
-export { atTable, Company } from './company.svelte.js';
+export { atTable, Company, gameFrom } from './company.svelte.js';
 export { gameChoices } from './choices.js';
 export { default as GameTable } from './GameTable.svelte';
 export { default as Greeting } from './Greeting.svelte';

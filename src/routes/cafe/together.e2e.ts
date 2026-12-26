@@ -408,3 +408,62 @@ test('two guests play a match of shuffleboard in the games hall', async ({ brows
 	await hare.context().close();
 	await fox.context().close();
 });
+
+/** Draws the mallet in the flat picture of the air hockey table: across −1…1, up from one's own goal 0…1 of the half. */
+async function mallet(page: Page, across: number, up: number, steps = 1): Promise<void> {
+	const box = await page.getByRole('img', { name: /^Airhockeybordet uppifrån/ }).boundingBox();
+	if (!box) throw new Error('no table');
+	const x = box.x + box.width * (0.5 + across * 0.45);
+	await page.mouse.move(x, box.y + box.height * (0.975 - up * 0.475), { steps });
+}
+
+test('two guests play air hockey while a third watches, and the match ends when one leaves', async ({ browser }) => {
+	const hare = await comeIn(browser, 'hare', 'orchid', '/hall');
+	const fox = await comeIn(browser, 'fox', 'wood', '/hall');
+	const badger = await comeIn(browser, 'badger', 'moss', '/hall');
+	const names = new Map([
+		[hare, 'En hare med orkidérosa halsduk'],
+		[fox, 'En räv med träbrun halsduk'],
+	]);
+	for (const page of [hare, fox, badger]) await choose(page, 'Spela airhockey');
+	await expect(hare.getByRole('status')).toHaveText('Du är vid airhockeybordet, plats 1.');
+	await expect(badger.getByRole('status')).toHaveText('Du är vid airhockeybordet, plats 3.');
+	await expect(hare.locator('.bar')).toHaveText('Öva så länge: dra klubban med fingret.');
+
+	// whoever watches can neither suggest nor join
+	await expect((await openActions(badger)).getByRole('button', { name: 'Föreslå airhockey' })).toBeHidden();
+	await closeActions(badger);
+	await choose(hare, 'Föreslå airhockey');
+	await expect(news(fox)).toHaveText('En hare med orkidérosa halsduk föreslår airhockey.');
+	await expect(badger.getByRole('button', { name: 'Var med', exact: true })).toBeHidden();
+	const axe = await new AxeBuilder({ page: fox }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+	expect(axe.violations).toEqual([]);
+	await fox.getByRole('button', { name: 'Var med', exact: true }).click();
+	await hare.getByRole('button', { name: 'Börja spela' }).click();
+	await expect(news(badger)).toContainText('Matchen börjar.');
+	for (const page of [hare, fox]) await expect(page.locator('.points')).toHaveText('0–0');
+
+	// one steps aside, the other shoots straight ahead
+	const begins = (await news(hare).innerText()).includes('Du har pucken.') ? hare : fox;
+	const lets = begins === hare ? fox : hare;
+	await mallet(lets, 0.8, 0.1);
+	await mallet(begins, 0, 0.1);
+	await lets.waitForTimeout(500);
+	await mallet(begins, 0, 0.75, 3);
+	await expect(news(lets)).toContainText(`${names.get(begins) ?? ''} gjorde mål! 0–1. Du har pucken.`, {
+		timeout: 15_000,
+	});
+	await expect(begins.locator('.points')).toHaveText('1–0');
+	await expect(news(badger)).toContainText('gjorde mål!');
+
+	// a player's page is loaded again: the match waits, and goes on
+	await lets.reload();
+	await expect(lets.locator('.points')).toHaveText('0–1', { timeout: 20_000 });
+	await choose(begins, 'Lämna bordet');
+	await expect(lets.getByRole('heading', { name: 'Spelet är slut' })).toBeVisible();
+	await expect(lets.getByText('Ingen vann och ingen förlorade.')).toBeVisible();
+	for (const page of [hare, fox, badger]) {
+		await walkOut(page);
+		await page.context().close();
+	}
+});

@@ -1,4 +1,4 @@
-# 0013 – Real good news: open feeds, a sieve of words, and the owner picks
+# 0014 – Real good news: open feeds, a sieve of words, and the owner picks
 
 Date: 2026-12-26. Status: proposed (accepted when the owner merges it).
 

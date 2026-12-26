@@ -1,6 +1,7 @@
 // What a guest's browser and a room say to each other (ADR 0005): small JSON messages, parsed on both sides through
 // the functions here, so neither trusts the other. Guests send intentions (where to walk, which chair), never a
 // stream of positions. No free text anywhere: signs and reasons are names from fixed lists.
+import { parseLive, type Live } from '../games/airhockey/live.js';
 import type { Outcome } from '../games/game.js';
 import { isCount, isId, isList, isRaw, type Raw } from '../games/read.js';
 import { CAFE_GROUND, type Ground } from '../world/ground.js';
@@ -10,12 +11,12 @@ import { TOWN_GROUND } from '../world/townplan.js';
 import { isShot, type Puck, type Shot } from '../games/shuffleboard/board.js';
 import type { ShotEvent, State } from '../games/shuffleboard/rules.js';
 import { BOARD_ACTS, type BoardTable, type BoardAct } from '../games/table.js';
-import { GAMES, isGameName, parseAsk, type Ask, type GameEvent, type GameName, type GameView } from './tables.js';
+import { isGameName, parseAsk, rulesOf, type Ask, type GameName, type Shown } from './tables.js';
 import { isGesture, isPhrase, type Sign } from './signs.js';
 
 export * from './signs.js';
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** The places that are rooms, how many guests one copy holds and the ground they walk on. */
 export const ROOMS = {
@@ -42,6 +43,7 @@ const TABLES: ReadonlySet<string> = new Set([
 	'terraceMiddle',
 	'terraceEast',
 	'shuffleboard',
+	'airhockey',
 	'highWest',
 	'highEast',
 ]);
@@ -59,6 +61,15 @@ export function boardOf(place: RoomPlace, seatId: string | null): GameBoard | nu
 export function tableOf(place: RoomPlace, seatId: string | null): string | null {
 	const at = ROOMS[place].ground.seats.find((s) => s.id === seatId)?.place;
 	return at !== undefined && TABLES.has(at) ? at : null;
+}
+
+/** Tables made for one game; at the others guests play cards. */
+const MADE_FOR: Readonly<Partial<Record<string, GameName>>> = { airhockey: 'airhockey' };
+export const gameAt = (table: string): GameName => MADE_FOR[table] ?? 'vandtia';
+/** Whether the guest in a seat can play its table's game: at a table made for one, only from the places to stand. */
+export function playsFrom(place: RoomPlace, seatId: string | null): boolean {
+	const seat = ROOMS[place].ground.seats.find((s) => s.id === seatId);
+	return seat !== undefined && (!(seat.place in MADE_FOR) || seat.kind === 'standing');
 }
 
 /** Where coffee is served, so where a guest can have a cup (spec, *Coffee*). */
@@ -107,8 +118,9 @@ export interface PlayerSeen {
 }
 
 /** The game at the guest's own table, as this guest may see it. */
-export interface TableSeen {
-	readonly game: GameName;
+export type TableSeen = { readonly [G in GameName]: TableOf<G> }[GameName];
+export interface TableOf<G extends GameName> {
+	readonly game: G;
 	readonly version: number;
 	readonly stage: 'proposed' | 'playing' | 'over';
 	/** Who proposed it, and may start it. */
@@ -118,11 +130,11 @@ export interface TableSeen {
 	readonly waiting: readonly number[];
 	readonly idle: number;
 	/** Only while playing. */
-	readonly view: GameView | null;
+	readonly view: Shown[G]['view'] | null;
 	/** Only once it is over. */
 	readonly outcome: Outcome | null;
 	/** What the latest change was, to tell and to show. */
-	readonly events: readonly GameEvent[];
+	readonly events: readonly Shown[G]['event'][];
 }
 
 /** From the guest's browser to the room. */
@@ -148,6 +160,8 @@ export type GuestSays =
 	| { readonly t: 'play'; readonly shot: Shot }
 	/** Something about the game at the guest's own table. */
 	| { readonly t: 'ask'; readonly ask: Ask }
+	/** In the middle of a rally at the air hockey table. */
+	| { readonly t: 'live'; readonly live: Live }
 	| { readonly t: 'block'; readonly id: number }
 	| { readonly t: 'unblock'; readonly tag: string }
 	| { readonly t: 'report'; readonly id: number; readonly reason: Reason };
@@ -175,6 +189,8 @@ export type RoomSays =
 	| { readonly t: 'sign'; readonly id: number; readonly sign: Sign | typeof DOTS }
 	/** The game at the guest's own table; null when there is none, or none any more. */
 	| { readonly t: 'table'; readonly table: TableSeen | null }
+	/** What a player at the guest's own table told, and which hit is the latest the room has taken. */
+	| { readonly t: 'live'; readonly by: number; readonly n: number; readonly live: Live }
 	/** Seats that cannot be taken although nobody is seen in them (see *Blocking at a table* in the spec). */
 	| { readonly t: 'closed'; readonly seats: readonly string[] }
 	/** A game table as it is now, with the shot that led there, if one did. */
@@ -291,6 +307,10 @@ export function parseGuestSays(text: string, place: RoomPlace): GuestSays | null
 			const ask = parseAsk(x.ask);
 			return ask && { t: 'ask', ask };
 		}
+		case 'live': {
+			const live = parseLive(x.live);
+			return live && { t: 'live', live };
+		}
 		case 'block':
 			return isId(x.id) ? { t: 'block', id: x.id } : null;
 		case 'unblock':
@@ -364,7 +384,9 @@ function parseShot(x: unknown): ShotEvent | null {
 
 function parseOutcome(x: unknown): Outcome | null {
 	if (!isRaw(x) || !isList(x.order, isId, 10) || (x.last !== null && !isId(x.last))) return null;
-	return { order: x.order, last: x.last };
+	return isList(x.points, isCount, 10)
+		? { order: x.order, last: x.last, points: x.points }
+		: { order: x.order, last: x.last };
 }
 
 function parseTable(x: unknown): TableSeen | null {
@@ -376,11 +398,13 @@ function parseTable(x: unknown): TableSeen | null {
 		const look = isRaw(p) ? parseLook(p.look) : null;
 		return isRaw(p) && isId(p.id) && look ? [{ id: p.id, look, here: p.here === true }] : [];
 	});
-	const view = GAMES[game].parseView(x.view);
+	const rules = rulesOf(game);
+	const view = rules.parseView(x.view);
 	const outcome = parseOutcome(x.outcome);
 	if ((stage === 'playing' && !view) || (stage === 'over' && !outcome)) return null;
-	const events = x.events.map((e) => GAMES[game].parseEvent(e)).filter((e) => e !== null);
-	return { game, version, stage, by, players, waiting, idle, view, outcome, events };
+	const events = x.events.map((e) => rules.parseEvent(e)).filter((e) => e !== null);
+	// the game's own rules have just read the view and the events
+	return { game, version, stage, by, players, waiting, idle, view, outcome, events } as TableSeen;
 }
 
 const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s) => typeof s === 'string') : []);
@@ -421,6 +445,10 @@ export function parseRoomSays(text: string, place: RoomPlace): RoomSays | null {
 			return { t: 'sign', id: x.id, sign: x.sign };
 		case 'table':
 			return { t: 'table', table: parseTable(x.table) };
+		case 'live': {
+			const live = parseLive(x.live);
+			return live && isId(x.by) && isCount(x.n) ? { t: 'live', by: x.by, n: x.n, live } : null;
+		}
 		case 'closed':
 			return { t: 'closed', seats: strings(x.seats) };
 		case 'board': {

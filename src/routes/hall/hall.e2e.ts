@@ -53,6 +53,28 @@ test('a guest practises alone in the picture: draws back, lets go, and the puck 
 	expect(errors).toEqual([]);
 });
 
+test('a guest practises air hockey alone in the picture, with a finger and with the arrow keys', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.goto('/hall');
+	await lit(page);
+	await choose(page, 'Spela airhockey');
+	await expect(page.getByRole('status')).toHaveText('Du är vid airhockeybordet, plats 1.', { timeout: 120_000 });
+	await expect(page.locator('.bar')).toHaveText('Öva så länge: dra klubban med fingret.', { timeout: 120_000 });
+	await expect(page.locator('.stick')).toBeHidden();
+	await page.mouse.move(180, 600);
+	await page.mouse.down();
+	await page.mouse.move(180, 420, { steps: 4 });
+	await page.mouse.up();
+	await page.keyboard.press('ArrowLeft', { delay: 200 });
+	expect((await axe(page)).violations).toEqual([]);
+	// the arrow keys did not walk the guest away
+	await expect(page.getByRole('status')).toHaveText('Du är vid airhockeybordet, plats 1.');
+	await choose(page, 'Lämna bordet');
+	await expect(page.getByRole('status')).toHaveText('Du står i spelhallen.', { timeout: 120_000 });
+	expect(errors).toEqual([]);
+});
+
 test('without WebGL the games hall is still there, and the board is played with sliders', async ({ page }) => {
 	await page.addInitScript(() => {
 		const original: unknown = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value;

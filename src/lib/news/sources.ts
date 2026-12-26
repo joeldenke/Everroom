@@ -1,4 +1,4 @@
-// Where the good news comes from: open Swedish sites with a feed, asked once a day (ADR 0013, with what each of them
+// Where the good news comes from: open Swedish sites with a feed, asked once a day (ADR 0014, with what each of them
 // says about it). Only a headline, the source's name and a link are ever shown; a source that says no is taken out here.
 
 export interface Source {

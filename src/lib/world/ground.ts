@@ -45,9 +45,14 @@ export interface Ground {
 	readonly entrance: Placed;
 	readonly pace: Pace;
 	readonly view: View;
-	/** Where the camera goes while the guest has a seat at this place, instead of behind it: over a game's table. */
+	/** Where the camera goes while the guest has this seat, or one at this place, instead of behind it: over a game's
+	 * table. */
 	readonly over?: Readonly<Record<string, CameraPose>>;
 }
+
+/** The camera's place over the table a seat stands at, if it has one. */
+export const overSeat = (ground: Ground, seat: Seat): CameraPose | undefined =>
+	ground.over?.[seat.id] ?? ground.over?.[seat.place];
 
 /** How far the café camera may go: inside the walls and under the ceiling beams. */
 export const CAMERA_BOUNDS = { x: ROOM.x - 0.28, z: ROOM.z - 0.28, minY: 0.3, maxY: ROOM.h - 0.25 } as const;

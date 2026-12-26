@@ -46,7 +46,7 @@ cosy cafés and hang out together. The website (milestone 1) is its front door.
     the square and the stream (`npm run render:town`, `docs/art/`), and in the walkable town the pictures' climbing
     roses, flower boxes, café sign and setts in arcs.
 7g. **Good news on the square** – *started:* the placard and the notice board (`docs/specs/world.md`), and real news
-    (ADR 0013): five Swedish sources read once a day, a sieve of fixed words, the owner picking five at `/newsdesk`.
+    (ADR 0014): five Swedish sources read once a day, a sieve of fixed words, the owner picking five at `/newsdesk`.
     Left: the owner tries it for a week; asking the sources that say nothing about feeds; news from across the
     country (more sources); news in English for English guests.
 
@@ -80,11 +80,10 @@ part (ADR 0007).
     nothing is counted or collected.
 11e. **The games hall** – (the owner's wish, 2026-12-25) a house of its own beside the café, an old fairground in
     looks (spec, *The games hall*). ~~Shuffleboard for two to four, alone as practice~~ – done, with the hall itself.
-    Next, one game per PR, each starting with `/grill-with-docs`: air hockey (needs quick answers between two phones)
-    and bowling. Billiards (20) and pinball (22) come here too.
+    ~~Air hockey for two, live~~ – done (ADR 0013). Next, one game per PR, each starting with `/grill-with-docs`: bowling. Billiards (20) and pinball (22) come here too.
 11f. **One framework for tables and boards** – vändtia (`rooms/tables.ts`) and the shuffleboard (`games/table.ts`) were
     built side by side and each has its own proposal, turns and stored row. Make the shuffleboard a game of ADR 0011's
-    framework before the next game.
+    framework before the next game (air hockey already is one; the owner chose it first).
 12. **Accounts** – a name and a passkey, 18 and over (declared), its own ADR (what is kept, what happens when the key is
     lost); hosts named by the owner on their accounts (mute, move out, suspend); the privacy text says what is stored.
 13. **Table talk** – free text at a table (ADR 0010): the talk strip, bubbles over animals, the phone keyboard, the word

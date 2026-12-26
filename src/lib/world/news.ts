@@ -1,5 +1,5 @@
 // The good news on the square: five at a time, the first on the placard by the café's door and the rest on the notice
-// board. The owner picks them at the news desk (/newsdesk, ADR 0013); until something real hangs there, made-up
+// board. The owner picks them at the news desk (/newsdesk, ADR 0014); until something real hangs there, made-up
 // examples set in the town itself, marked as examples wherever they are shown.
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';

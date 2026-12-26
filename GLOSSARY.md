@@ -30,7 +30,7 @@ still open.
   A figure of the house, not a guest and not a **Host**; it does not chat.
 - **Café** – a house in the world that a guest walks into: warm, lamplit, with the orchid in the window. A café holds
   one or more rooms. Not a real-world place (that is a **Place**).
-- **Games hall** – a house on the square, next to the café, with games played standing: shuffleboard first. In the style
+- **Games hall** – a house on the square, next to the café, with games played standing: shuffleboard first, then air hockey. In the style
   of an old fairground (*spelhallen*).
 - **Cabin** – a small house in the forest with one room for at most six guests, open to anyone like a café: the
   quiet place to be a few together.
@@ -43,7 +43,9 @@ still open.
   between games: no wins counted, no list of people's scores.
 - **Shuffleboard** – the long board in the games hall where pucks are slid towards the far edge, and its game. A
   **match** is three **rounds**; a **side** is one player, or a pair when four play.
-- **Practice** – sliding pucks at a game nobody plays right now, without points, seen only by oneself.
+- **Air hockey** – the games hall's quick game for two at once: a puck, a **mallet** each (*klubban*) and a goal at each
+  end. A **rally** is the play from the moment someone gets the puck until the next goal.
+- **Practice** – playing alone at a game nobody plays right now, without points, seen only by oneself.
 - **Player** – a guest in a chair who takes part in the table's game. Leaving the chair leaves the game.
 - **Watcher** – a guest in a chair at a table who is not in its game: sees what lies openly on the table, never a
   hidden hand, and can still talk, point and give a tip. Not a spectator in a crowd; watchers sit at the table.

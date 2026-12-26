@@ -75,3 +75,7 @@ rooms.
 - A row is stored from the proposal on. When the game is over the cards are dropped from it at once, and only the order
   the players went out in stays until the table empties.
 - A new version of the site restarts the rooms, and a running game is then lost.
+
+## Addition, 2026-12-26 (air hockey, ADR 0013)
+- A game may have moves that only the room makes; its `parseMove` refuses them from guests.
+- A game may say what a lost connection does at once (`away`), and its outcome may carry the match's `points`.

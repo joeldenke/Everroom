@@ -1,4 +1,4 @@
-// The good news on the square (ADR 0013): asks the sources once a day, keeps what there is to choose from and the five
+// The good news on the square (ADR 0014): asks the sources once a day, keeps what there is to choose from and the five
 // that hang. Nothing about any guest is kept.
 import { DurableObject } from 'cloudflare:workers';
 import { hangUp, type HungEdition, type NewsDeskAnswer, type Pick } from '../lib/news/edition';
