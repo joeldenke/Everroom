@@ -11,13 +11,23 @@
 </script>
 
 <h2 id="news-heading" tabindex="-1">{news.title}</h2>
-<p class="intro">{m.news_intro()}</p>
+<p class="intro">{news.intro}</p>
 
 {#each [news.lead, ...news.notes] as story (story.id)}
 	<article class:lead={story === news.lead}>
-		<h3>{story.headline}</h3>
-		<p>{story.text}</p>
-		<p class="mark">{news.mark}</p>
+		<h3 lang={news.lang}>{story.headline}</h3>
+		{#if story.text}
+			<p lang={news.lang}>{story.text}</p>
+		{/if}
+		{#if story.url}
+			<p>
+				<a href={story.url} target="_blank" rel="external noopener noreferrer">
+					{m.news_read_at({ source: story.mark })}
+				</a>
+			</p>
+		{:else}
+			<p class="mark">{story.mark}</p>
+		{/if}
 	</article>
 {/each}
 
@@ -59,6 +69,12 @@
 	.lead h3 {
 		font-size: clamp(2.5rem, 11vw, 3.75rem);
 		line-height: 0.98;
+	}
+
+	a {
+		display: inline-block;
+		padding-block: 0.6rem;
+		color: inherit;
 	}
 
 	.mark {

@@ -21,6 +21,9 @@ still open.
 - **Notice board** – the board on the square (*anslagstavlan*) where the other four hang. Not a place for guests' own
   notes.
 - **Edition** – the five good news that hang on the square together, the same for everyone.
+- **News desk** – the owner's page (*redaktionen*, `/newsdesk`) for picking the edition.
+- **Sieve** – the fixed words that find possible good news among everything the sources publish. It suggests; the owner
+  decides.
 - **Terrace** – the café's wooden deck over the stream (*bryggan*), with tables like the ones indoors.
 - **Bench** – a seat outdoors in the town. Like an armchair it joins no talk.
 - **The fox host** – the fox who stands by the counter in every café and welcomes guests with a few written lines.

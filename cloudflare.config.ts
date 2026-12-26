@@ -6,6 +6,24 @@ import { worldIsOn } from './src/lib/sandbox.ts';
 // Only the end-to-end checks set this. In the sandbox the password is a secret in Cloudflare (docs/specs/world.md).
 const testPassword = process.env.EVERROOM_E2E_DESK_PASSWORD;
 
+/** News for the checks, which never reach the sources: six good stories and one that is not, dated now. */
+function testFeed(): string {
+	const titles = [
+		'Uttern är tillbaka i Mälaren',
+		'Färre dör i trafikolyckor',
+		'Nytt naturreservat i Värmland',
+		'Ny behandling mot cancer ger bättre livskvalitet',
+		'Rekord för havsörnen',
+		'Biblioteket i Kiruna firar hundra år',
+		'Man död efter skottlossning',
+	];
+	const items = titles.map(
+		(title, i) =>
+			`<item><title>${title}</title><link>https://www.forskning.se/prov/${String(i)}</link><pubDate>${new Date().toUTCString()}</pubDate></item>`,
+	);
+	return `<rss><channel>${items.join('')}</channel></rss>`;
+}
+
 export default {
 	worker: {
 		name: 'everroom',
@@ -14,8 +32,14 @@ export default {
 			exports: {
 				RoomObject: { type: 'durable-object', storage: 'sqlite' },
 				DeskObject: { type: 'durable-object', storage: 'sqlite' },
+				NewsObject: { type: 'durable-object', storage: 'sqlite' },
 			},
-			...(testPassword && { env: { EVERROOM_DESK_PASSWORD: { type: 'text', value: testPassword } } }),
+			...(testPassword && {
+				env: {
+					EVERROOM_DESK_PASSWORD: { type: 'text', value: testPassword },
+					EVERROOM_E2E_FEED: { type: 'text', value: testFeed() },
+				},
+			}),
 		}),
 	},
 };

@@ -127,7 +127,7 @@ export interface WorldOptions {
 	/** In the town: the guest came near enough to see who is in the café, or went out of sight of it. */
 	readonly onWindows?: (near: boolean) => void;
 	/** In the town: what hangs on the placard and the notice board. */
-	readonly news: Edition;
+	readonly news: Promise<Edition>;
 	/** The placard or the notice board was tapped: the guest walks up to it, and the page shows the words. */
 	readonly onNews?: () => void;
 	/** The guest set off somewhere: the room is told. */

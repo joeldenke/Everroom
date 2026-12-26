@@ -111,7 +111,7 @@ void main() {
 
 export function createTownStage(
 	canvas: HTMLCanvasElement,
-	options: { reduced: boolean; preset: LightPreset; news: Edition },
+	options: { reduced: boolean; preset: LightPreset; news: Promise<Edition> },
 ): CafeStage {
 	let needsRender = true;
 	let width = canvas.clientWidth || canvas.width;

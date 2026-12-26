@@ -9,10 +9,12 @@ import {
 	toJson,
 	type RoomPlace,
 } from '../lib/rooms/protocol';
-import { DESK, ownExports, type Env } from './env';
+import { parseHang } from '../lib/news/edition';
+import { DESK, NEWS, ownExports, type Env } from './env';
 import site from './site.js';
 
 export { DeskObject } from './desk-object';
+export { NewsObject } from './news-object';
 export { RoomObject } from './room-object';
 
 /** A browser cannot read why a WebSocket was refused, so it is opened and closed with the reason. */
@@ -84,6 +86,30 @@ async function desk(request: Request, ctx: ExecutionContext): Promise<Response> 
 	});
 }
 
+/** What hangs on the square, for everyone; the same for five minutes, so that walking in and out costs nothing. */
+async function news(ctx: ExecutionContext): Promise<Response> {
+	try {
+		const hung = await ownExports(ctx).NewsObject.getByName(NEWS).hung();
+		return new Response(toJson({ hung }), {
+			headers: { ...PRIVATE_JSON, 'cache-control': 'public, max-age=300' },
+		});
+	} catch {
+		return new Response(null, { status: 503 });
+	}
+}
+
+/** The owner's news desk: what there is to choose from, or five chosen to hang. */
+async function newsdesk(request: Request, url: URL, ctx: ExecutionContext): Promise<Response> {
+	if (request.headers.get('origin') !== url.origin) return new Response(null, { status: 403 });
+	if (Number(request.headers.get('content-length') ?? Infinity) > 10_000) return new Response(null, { status: 413 });
+	const asked = parseHang(await request.text());
+	if (!asked) return new Response(null, { status: 400 });
+	const lock = await ownExports(ctx).DeskObject.getByName(DESK).unlock(asked.password);
+	const desk = ownExports(ctx).NewsObject.getByName(NEWS);
+	const answer = lock.state !== 'open' ? lock : asked.picks ? await desk.hang(asked.picks) : await desk.choices();
+	return new Response(toJson(answer), { headers: PRIVATE_JSON });
+}
+
 export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
@@ -91,6 +117,8 @@ export default {
 			return site.fetch(request as Parameters<typeof site.fetch>[0], env, ctx);
 		const at = url.pathname.slice('/rooms/'.length);
 		if (at === 'desk' && request.method === 'POST') return desk(request, ctx);
+		if (at === 'news' && request.method === 'GET') return news(ctx);
+		if (at === 'news' && request.method === 'POST') return newsdesk(request, url, ctx);
 		if (at === 'cafe' && request.method === 'POST') return lookIn(request, url, ctx);
 		if (isRoomPlace(at) && request.headers.get('upgrade') === 'websocket') return enter(request, url, at, ctx);
 		return new Response(null, { status: 404 });

@@ -7,6 +7,7 @@ import {
 	recentTries,
 	WRONG_PASSWORDS_PER_HOUR,
 	type DeskAnswer,
+	type Unlocked,
 } from '../lib/rooms/desk';
 import type { Report } from '../lib/rooms/room';
 import { fingerprint, type Env } from './env';
@@ -28,8 +29,8 @@ export class DeskObject extends DurableObject<Env> {
 		return true;
 	}
 
-	/** The reports, newest first, for whoever knows the password. */
-	async read(password: string): Promise<DeskAnswer> {
+	/** Whether the owner's password is right: one count of wrong tries for every page it opens. */
+	async unlock(password: string): Promise<Unlocked> {
 		const right = this.env.EVERROOM_DESK_PASSWORD;
 		if (!right) return { state: 'closed' };
 		const now = Date.now();
@@ -40,6 +41,13 @@ export class DeskObject extends DurableObject<Env> {
 			await this.ctx.storage.put('tries', [...tries, now]);
 			return { state: 'wrong' };
 		}
+		return { state: 'open' };
+	}
+
+	/** The reports, newest first, for whoever knows the password. */
+	async read(password: string): Promise<DeskAnswer> {
+		const lock = await this.unlock(password);
+		if (lock.state !== 'open') return lock;
 		const rows = this.ctx.storage.sql
 			.exec<{ report: string }>('SELECT report FROM reports ORDER BY at DESC LIMIT 200')
 			.toArray();
