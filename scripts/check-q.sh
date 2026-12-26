@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Quiet check: runs lint, test, build and e2e (each only if package.json defines it), keeps the full log in
 # .cache/check.log and prints one line per step, or the failing step's errors. `scripts/check-q.sh quick` leaves out
-# the end-to-end tests (what the Stop hook runs; CI and the full check run them).
+# the end-to-end tests (what the Stop hook runs; scripts/verify.mjs runs them all on every PR).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [ ! -f package.json ]; then
